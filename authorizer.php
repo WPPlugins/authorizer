@@ -3,7 +3,7 @@
 Plugin Name: Authorizer
 Plugin URI: https://github.com/figureone/authorizer
 Description: Authorizer limits login attempts, restricts access to specified users, and authenticates against external sources (e.g., Google, LDAP, or CAS).
-Version: 2.3.0
+Version: 2.3.1
 Author: Paul Ryan
 Author URI: http://www.linkedin.com/in/paulrryan/
 License: GPL2
@@ -397,7 +397,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 
 			// Check this external user's access against the access lists
 			// (pending, approved, blocked)
-			$result = $this->check_user_access( $user, $externally_authenticated_email );
+			$result = $this->check_user_access( $user, $externally_authenticated_email, $result );
 
 			// Fail with message if error.
 			if ( is_wp_error( $result ) ) {
@@ -425,11 +425,12 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		 *
 		 * @param WP_User $user       User to check
 		 * @param [type]  $user_email User's plaintext email (in case current user doesn't have a WP account)
+		 * @param [type]  $user_data Array of keys for user email, first_name, last_name, and authenticated_by
 		 * @return  WP_Error if there was an error on user creation / adding user to blog
 		 *    wp_die() if user does not have access
 		 *    null if user has access (success)
 		 */
-		private function check_user_access( $user, $user_email ) {
+		private function check_user_access( $user, $user_email, $user_data = array() ) {
 			// Grab plugin settings.
 			$auth_settings = $this->get_plugin_options( 'single admin', 'allow override' );
 			$auth_settings_access_users_pending = $this->sanitize_user_list(
@@ -473,6 +474,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 					foreach ( $auth_settings_access_users_pending as $key => $pending_user ) {
 						if ( $pending_user['email'] === $user_email ) {
 							unset( $auth_settings_access_users_pending[ $key ] );
+							update_option( 'auth_settings_access_users_pending', $auth_settings_access_users_pending );
 							break;
 						}
 					}
@@ -510,8 +512,8 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 						array(
 							'user_login' => strtolower( $username ),
 							'user_pass' => wp_generate_password(), // random password
-							'first_name' => '',
-							'last_name' => '',
+							'first_name' => array_key_exists( 'first_name', $user_data ) ? $user_data['first_name'] : '',
+							'last_name' => array_key_exists( 'last_name', $user_data ) ? $user_data['last_name'] : '',
 							'user_email' => strtolower( $user_info['email'] ),
 							'user_registered' => date( 'Y-m-d H:i:s' ),
 							'role' => $user_info['role'],
@@ -525,6 +527,23 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 
 					// Authenticate as new user
 					$user = new WP_User( $result );
+				} else {
+					// Update first/last names of WordPress user from external
+					// service if that option is set.
+					if ( ( array_key_exists( 'authenticated_by', $user_data ) && $user_data['authenticated_by'] === 'cas' && array_key_exists( 'cas_attr_update_on_login', $auth_settings )  && $auth_settings['cas_attr_update_on_login'] == 1 ) || ( array_key_exists( 'authenticated_by', $user_data ) && $user_data['authenticated_by'] === 'ldap' && array_key_exists( 'ldap_attr_update_on_login', $auth_settings )  && $auth_settings['ldap_attr_update_on_login'] == 1 ) ) {
+						if ( array_key_exists( 'first_name', $user_data ) && strlen( $user_data['first_name'] ) > 0 ) {
+							wp_update_user( array(
+								'ID' => $user->ID,
+								'first_name' => $user_data['first_name'],
+							));
+						}
+						if ( array_key_exists( 'last_name', $user_data ) && strlen( $user_data['last_name'] ) > 0 ) {
+							wp_update_user( array(
+								'ID' => $user->ID,
+								'last_name' => $user_data['last_name'],
+							));
+						}
+					}
 				}
 
 				// If this is multisite, add new user to current blog.
@@ -687,6 +706,8 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 
 			return array(
 				'email' => $email,
+				'first_name' => '',
+				'last_name' => '',
 				'authenticated_by' => 'google',
 			);
 		} // END custom_authenticate_google()
@@ -738,12 +759,16 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			// Get username that successfully authenticated against the external service (CAS).
 			$externally_authenticated_email = strtolower( phpCAS::getUser() ) . '@' . $tld;
 
-			// We'll track how this user was authenticated in user meta.
-			$authenticated_by = 'cas';
+			// Get user first name and last name.
+			$cas_attributes = phpCAS::getAttributes();
+			$first_name = array_key_exists( 'cas_attr_first_name', $auth_settings ) && strlen( $auth_settings['cas_attr_first_name'] ) > 0 && array_key_exists( $auth_settings['cas_attr_first_name'], $cas_attributes ) && strlen( $cas_attributes[$auth_settings['cas_attr_first_name']] ) > 0 ? $cas_attributes[$auth_settings['cas_attr_first_name']] : '';
+			$last_name = array_key_exists( 'cas_attr_last_name', $auth_settings ) && strlen( $auth_settings['cas_attr_last_name'] ) > 0 && array_key_exists( $auth_settings['cas_attr_last_name'], $cas_attributes ) && strlen( $cas_attributes[$auth_settings['cas_attr_last_name']] ) > 0 ? $cas_attributes[$auth_settings['cas_attr_last_name']] : '';
 
 			return array(
 				'email' => $externally_authenticated_email,
-				'authenticated_by' => $authenticated_by,
+				'first_name' => $first_name,
+				'last_name' => $last_name,
+				'authenticated_by' => 'cas',
 			);
 		} // END custom_authenticate_cas()
 
@@ -785,6 +810,8 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			// Authenticate against LDAP using options provided in plugin settings.
 			$result = false;
 			$ldap_user_dn = '';
+			$first_name = '';
+			$last_name = '';
 
 			$ldap = ldap_connect( $auth_settings['ldap_host'], $auth_settings['ldap_port'] );
 			ldap_set_option( $ldap, LDAP_OPT_PROTOCOL_VERSION, 3 );
@@ -796,14 +823,21 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				// Can't connect to LDAP, so fall back to WordPress authentication.
 				return new WP_Error( 'ldap_error', 'Could not authenticate using LDAP.' );
 			}
-			// Look up the bind DN of the user trying to log in by
-			// performing an LDAP search for the login username in the
-			// field specified in the LDAP settings. This setup is common.
+			// Look up the bind DN (and first/last name) of the user trying to
+			// log in by performing an LDAP search for the login username in
+			// the field specified in the LDAP settings. This setup is common.
+			$ldap_attributes_to_retrieve = array( 'dn' );
+			if ( array_key_exists( 'ldap_attr_first_name', $auth_settings ) && strlen( $auth_settings['ldap_attr_first_name'] ) > 0 ) {
+				array_push( $ldap_attributes_to_retrieve, $auth_settings['ldap_attr_first_name'] );
+			}
+			if ( array_key_exists( 'ldap_attr_last_name', $auth_settings ) && strlen( $auth_settings['ldap_attr_last_name'] ) > 0 ) {
+				array_push( $ldap_attributes_to_retrieve, $auth_settings['ldap_attr_last_name'] );
+			}
 			$ldap_search = ldap_search(
 				$ldap,
 				$auth_settings['ldap_search_base'],
 				"(" . $auth_settings['ldap_uid'] . "=" . $username . ")",
-				array( 'dn' ) // Just get the dn (no other attributes)
+				$ldap_attributes_to_retrieve
 			);
 			$ldap_entries = ldap_get_entries( $ldap, $ldap_search );
 
@@ -812,9 +846,17 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				return new WP_Error( 'no_ldap', 'No LDAP user found.' );
 			}
 
-			// Get the bind dn; if there are multiple results returned, just get the last one.
+			// Get the bind dn and first/last names; if there are multiple results returned, just get the last one.
 			for ( $i = 0; $i < $ldap_entries['count']; $i++ ) {
 				$ldap_user_dn = $ldap_entries[$i]['dn'];
+
+				// Get user first name and last name.
+				if ( array_key_exists( 'ldap_attr_first_name', $auth_settings ) && strlen( $auth_settings['ldap_attr_first_name'] ) > 0 && array_key_exists( $auth_settings['ldap_attr_first_name'], $ldap_entries[$i] ) && $ldap_entries[$i][$auth_settings['ldap_attr_first_name']]['count'] > 0 && strlen( $ldap_entries[$i][$auth_settings['ldap_attr_first_name']][0] ) > 0 ) {
+					$first_name = $ldap_entries[$i][$auth_settings['ldap_attr_first_name']][0];
+				}
+				if ( array_key_exists( 'ldap_attr_last_name', $auth_settings ) && strlen( $auth_settings['ldap_attr_last_name'] ) > 0 && array_key_exists( $auth_settings['ldap_attr_last_name'], $ldap_entries[$i] ) && $ldap_entries[$i][$auth_settings['ldap_attr_last_name']]['count'] > 0 && strlen( $ldap_entries[$i][$auth_settings['ldap_attr_last_name']][0] ) > 0 ) {
+					$last_name = $ldap_entries[$i][$auth_settings['ldap_attr_last_name']][0];
+				}
 			}
 
 			$result = @ldap_bind( $ldap, $ldap_user_dn, $password );
@@ -829,11 +871,10 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			// User successfully authenticated against LDAP, so set the relevant variables.
 			$externally_authenticated_email = $username . '@' . $tld;
 
-			// We'll track how this user was authenticated in user meta.
-			$authenticated_by = 'ldap';
-
 			return array(
 				'email' => $externally_authenticated_email,
+				'first_name' => $first_name,
+				'last_name' => $last_name,
 				'authenticated_by' => 'ldap',
 			);
 		} // END custom_authenticate_ldap()
@@ -1413,21 +1454,24 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		 * Add notices to the top of the options page.
 		 * Run on action hook chain: load-settings_page_authorizer > admin_notices
 		 * Description: Check for invalid settings combinations and show a warning message, e.g.:
-		 *   if (cas url inaccessible) {
-		 *     echo "<div class='updated settings-error'><p>Can't reach Sakai.</p></div>";
-		 *   }
+		 *   if ( cas url inaccessible ) : ?>
+		 *     <div class='updated settings-error'><p>Can't reach CAS server.</p></div>
+		 *   <?php endif;
 		 */
 		public function admin_notices() {
 			// Grab plugin settings.
 			$auth_settings = $this->get_plugin_options( 'single admin', 'allow override' );
 
-			if ( $auth_settings['cas'] === '1' ) {
+			if ( $auth_settings['cas'] === '1' ) :
 				// Check if provided CAS URL is accessible.
 				$protocol = $auth_settings['cas_port'] == '80' ? 'http' : 'https';
-				if ( ! $this->url_is_accessible( $protocol . '://' . $auth_settings['cas_host'] . $auth_settings['cas_path'] ) ) {
-					echo "<div class='updated settings-error'><p>Can't reach CAS server. Please provide <a href='javascript:choose_tab(\"external\");'>accurate CAS settings</a> if you intend to use it.</p></div>";
-				}
-			}
+				if ( ! $this->url_is_accessible( $protocol . '://' . $auth_settings['cas_host'] . $auth_settings['cas_path'] ) ) :
+					$authorizer_options_url = $auth_settings['advanced_admin_menu'] === 'settings' ? admin_url( 'options-general.php?page=authorizer' ) : admin_url( '?page=authorizer' );
+					?><div class='notice notice-warning is-dismissible'>
+						<p>Can't reach CAS server. Please provide <a href='<?php echo $authorizer_options_url; ?>&tab=external'>accurate CAS settings</a> if you intend to use it.</p>
+					</div><?php
+				endif;
+			endif;
 		} // END admin_notices()
 
 
@@ -1633,6 +1677,27 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				'auth_settings_external' // Section this setting is shown on
 			);
 			add_settings_field(
+				'auth_settings_cas_attr_first_name', // HTML element ID
+				'CAS attribute containing first name', // HTML element Title
+				array( $this, 'print_text_cas_attr_first_name' ), // Callback (echos form element)
+				'authorizer', // Page this setting is shown on (slug)
+				'auth_settings_external' // Section this setting is shown on
+			);
+			add_settings_field(
+				'auth_settings_cas_attr_last_name', // HTML element ID
+				'CAS attribute containing last name', // HTML element Title
+				array( $this, 'print_text_cas_attr_last_name' ), // Callback (echos form element)
+				'authorizer', // Page this setting is shown on (slug)
+				'auth_settings_external' // Section this setting is shown on
+			);
+			add_settings_field(
+				'auth_settings_cas_attr_update_on_login', // HTML element ID
+				'CAS attribute update', // HTML element Title
+				array( $this, 'print_checkbox_cas_attr_update_on_login' ), // Callback (echos form element)
+				'authorizer', // Page this setting is shown on (slug)
+				'auth_settings_external' // Section this setting is shown on
+			);
+			add_settings_field(
 				'auth_settings_external_ldap', // HTML element ID
 				'LDAP Logins', // HTML element Title
 				array( $this, 'print_checkbox_auth_external_ldap' ), // Callback (echos form element)
@@ -1692,6 +1757,27 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				'auth_settings_ldap_lostpassword_url', // HTML element ID
 				'Custom lost password URL', // HTML element Title
 				array( $this, 'print_text_ldap_lostpassword_url' ), // Callback (echos form element)
+				'authorizer', // Page this setting is shown on (slug)
+				'auth_settings_external' // Section this setting is shown on
+			);
+			add_settings_field(
+				'auth_settings_ldap_attr_first_name', // HTML element ID
+				'LDAP attribute containing first name', // HTML element Title
+				array( $this, 'print_text_ldap_attr_first_name' ), // Callback (echos form element)
+				'authorizer', // Page this setting is shown on (slug)
+				'auth_settings_external' // Section this setting is shown on
+			);
+			add_settings_field(
+				'auth_settings_ldap_attr_last_name', // HTML element ID
+				'LDAP attribute containing last name', // HTML element Title
+				array( $this, 'print_text_ldap_attr_last_name' ), // Callback (echos form element)
+				'authorizer', // Page this setting is shown on (slug)
+				'auth_settings_external' // Section this setting is shown on
+			);
+			add_settings_field(
+				'auth_settings_ldap_attr_update_on_login', // HTML element ID
+				'LDAP attribute update', // HTML element Title
+				array( $this, 'print_checkbox_ldap_attr_update_on_login' ), // Callback (echos form element)
 				'authorizer', // Page this setting is shown on (slug)
 				'auth_settings_external' // Section this setting is shown on
 			);
@@ -1852,6 +1938,15 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			if ( ! array_key_exists( 'cas_path', $auth_settings ) ) {
 				$auth_settings['cas_path'] = '';
 			}
+			if ( ! array_key_exists( 'cas_attr_first_name', $auth_settings ) ) {
+				$auth_settings['cas_attr_first_name'] = '';
+			}
+			if ( ! array_key_exists( 'cas_attr_last_name', $auth_settings ) ) {
+				$auth_settings['cas_attr_last_name'] = '';
+			}
+			if ( ! array_key_exists( 'cas_attr_update_on_login', $auth_settings ) ) {
+				$auth_settings['cas_attr_update_on_login'] = '';
+			}
 
 			if ( ! array_key_exists( 'ldap_host', $auth_settings ) ) {
 				$auth_settings['ldap_host'] = '';
@@ -1876,6 +1971,15 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			}
 			if ( ! array_key_exists( 'ldap_lostpassword_url', $auth_settings ) ) {
 				$auth_settings['ldap_lostpassword_url'] = '';
+			}
+			if ( ! array_key_exists( 'ldap_attr_first_name', $auth_settings ) ) {
+				$auth_settings['ldap_attr_first_name'] = '';
+			}
+			if ( ! array_key_exists( 'ldap_attr_last_name', $auth_settings ) ) {
+				$auth_settings['ldap_attr_last_name'] = '';
+			}
+			if ( ! array_key_exists( 'ldap_attr_update_on_login', $auth_settings ) ) {
+				$auth_settings['ldap_attr_update_on_login'] = '';
 			}
 
 			// Advanced defaults.
@@ -1969,6 +2073,15 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				if ( ! array_key_exists( 'cas_path', $auth_multisite_settings ) ) {
 					$auth_multisite_settings['cas_path'] = '';
 				}
+				if ( ! array_key_exists( 'cas_attr_first_name', $auth_multisite_settings ) ) {
+					$auth_multisite_settings['cas_attr_first_name'] = '';
+				}
+				if ( ! array_key_exists( 'cas_attr_last_name', $auth_multisite_settings ) ) {
+					$auth_multisite_settings['cas_attr_last_name'] = '';
+				}
+				if ( ! array_key_exists( 'cas_attr_update_on_login', $auth_multisite_settings ) ) {
+					$auth_multisite_settings['cas_attr_update_on_login'] = '';
+				}
 				if ( ! array_key_exists( 'ldap_host', $auth_multisite_settings ) ) {
 					$auth_multisite_settings['ldap_host'] = '';
 				}
@@ -1992,6 +2105,15 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				}
 				if ( ! array_key_exists( 'ldap_lostpassword_url', $auth_multisite_settings ) ) {
 					$auth_multisite_settings['ldap_lostpassword_url'] = '';
+				}
+				if ( ! array_key_exists( 'ldap_attr_first_name', $auth_multisite_settings ) ) {
+					$auth_multisite_settings['ldap_attr_first_name'] = '';
+				}
+				if ( ! array_key_exists( 'ldap_attr_last_name', $auth_multisite_settings ) ) {
+					$auth_multisite_settings['ldap_attr_last_name'] = '';
+				}
+				if ( ! array_key_exists( 'ldap_attr_update_on_login', $auth_multisite_settings ) ) {
+					$auth_multisite_settings['ldap_attr_update_on_login'] = '';
 				}
 				// Advanced defaults.
 				if ( ! array_key_exists( 'advanced_lockouts', $auth_multisite_settings ) ) {
@@ -2090,6 +2212,11 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			// Sanitize CAS Port (int)
 			$auth_settings['cas_port'] = filter_var( $auth_settings['cas_port'], FILTER_SANITIZE_NUMBER_INT );
 
+			// Sanitize CAS attribute update (checkbox: value can only be '1' or empty string)
+			if ( array_key_exists( 'cas_attr_update_on_login', $auth_settings ) && strlen( $auth_settings['cas_attr_update_on_login'] ) > 0 ) {
+				$auth_settings['cas_attr_update_on_login'] = '1';
+			}
+
 			// Sanitize LDAP Host setting
 			$auth_settings['ldap_host'] = filter_var( $auth_settings['ldap_host'], FILTER_SANITIZE_URL );
 
@@ -2111,6 +2238,11 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			if ( strlen( $auth_settings['ldap_password'] ) > 0 ) {
 				// encrypt the directory user password for some minor obfuscation in the database.
 				$auth_settings['ldap_password'] = base64_encode( $this->encrypt( $auth_settings['ldap_password'] ) );
+			}
+
+			// Sanitize LDAP attribute update (checkbox: value can only be '1' or empty string)
+			if ( array_key_exists( 'ldap_attr_update_on_login', $auth_settings ) && strlen( $auth_settings['ldap_attr_update_on_login'] ) > 0 ) {
+				$auth_settings['ldap_attr_update_on_login'] = '1';
 			}
 
 			// Make sure public pages is an empty array if it's empty
@@ -2230,9 +2362,9 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 							<select name="auth_settings_<?php echo $option; ?>[<?php echo $key; ?>][role]" class="auth-role">
 								<?php $this->wp_dropdown_permitted_roles( $pending_user['role'] ); ?>
 							</select>
-							<input type="button" class="button-primary" id="approve_user_<?php echo $key; ?>" onclick="auth_add_user( this, 'approved', false ); auth_ignore_user( this, 'pending' );" value="Approve" />
-							<input type="button" class="button-primary" id="block_user_<?php echo $key; ?>" onclick="auth_add_user( this, 'blocked', false ); auth_ignore_user( this, 'pending' );" value="Block" />
-							<a class="button" id="ignore_user_<?php echo $key; ?>" onclick="auth_ignore_user( this, 'pending' );" title="Remove user"><span class="glyphicon glyphicon-remove"></span></a>
+							<a href="javascript:void(0);" class="button-primary" id="approve_user_<?php echo $key; ?>" onclick="auth_add_user( this, 'approved', false ); auth_ignore_user( this, 'pending' );"><span class="glyphicon glyphicon-ok"></span> Approve</a>
+							<a href="javascript:void(0);" class="button-primary" id="block_user_<?php echo $key; ?>" onclick="auth_add_user( this, 'blocked', false ); auth_ignore_user( this, 'pending' );"><span class="glyphicon glyphicon-ban-circle"></span> Block</a>
+							<a href="javascript:void(0);" class="button button-secondary" id="ignore_user_<?php echo $key; ?>" onclick="auth_ignore_user( this, 'pending' );" title="Remove user"><span class="glyphicon glyphicon-remove"></span> Ignore</a>
 						</li>
 					<?php endforeach; ?>
 				<?php else: ?>
@@ -2355,7 +2487,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 					<?php $this->wp_dropdown_permitted_roles( $access_default_role ); ?>
 				</select>
 				<div class="btn-group">
-					<input type="button" class="btn button-primary dropdown-toggle" id="approve_user_new" onclick="<?php echo $js_function_prefix; ?>add_user(this, 'approved');" value="Approve" />
+					<a href="javascript:void(0);" class="btn button-primary dropdown-toggle" id="approve_user_new" onclick="<?php echo $js_function_prefix; ?>add_user(this, 'approved');"><span class="glyphicon glyphicon-ok"></span> Approve</a>
 					<button type="button" class="btn button-primary dropdown-toggle" data-toggle="dropdown">
 						<span class="caret"></span>
 						<span class="sr-only">Toggle Dropdown</span>
@@ -2404,7 +2536,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				<select name="new_blocked_user_role" id="new_blocked_user_role" class="auth-role">
 					<option value="<?php echo $access_default_role; ?>"><?php echo ucfirst( $access_default_role ); ?></option>
 				</select>
-				<input class="button-primary" type="button" id="block_user_new" onclick="auth_add_user(this, 'blocked');" value="Block" /><br />
+				<a href="javascript:void(0);" class="button-primary" id="block_user_new" onclick="auth_add_user(this, 'blocked');"><span class="glyphicon glyphicon-ban-circle"></span> Block</a>
 			</div>
 			<?php
 		} // END print_combo_auth_access_users_blocked()
@@ -2747,6 +2879,37 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="/cas" /><?php
 		} // END print_text_cas_path()
 
+		function print_text_cas_attr_first_name( $args = '' ) {
+			// Get plugin option.
+			$option = 'cas_attr_first_name';
+			$admin_mode = ( is_array( $args ) && array_key_exists( 'multisite_admin', $args ) && $args['multisite_admin'] === true ) ? 'multisite admin' : 'single admin';
+			$auth_settings_option = $this->get_plugin_option( $option, $admin_mode, 'allow override', 'print overlay' );
+
+			// Print option elements.
+			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="givenName" /><?php
+		} // END print_text_cas_attr_first_name()
+
+		function print_text_cas_attr_last_name( $args = '' ) {
+			// Get plugin option.
+			$option = 'cas_attr_last_name';
+			$admin_mode = ( is_array( $args ) && array_key_exists( 'multisite_admin', $args ) && $args['multisite_admin'] === true ) ? 'multisite admin' : 'single admin';
+			$auth_settings_option = $this->get_plugin_option( $option, $admin_mode, 'allow override', 'print overlay' );
+
+			// Print option elements.
+			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="sn" /><?php
+		} // END print_text_cas_attr_last_name()
+
+		function print_checkbox_cas_attr_update_on_login( $args = '' ) {
+			// Get plugin option.
+			$option = 'cas_attr_update_on_login';
+			$admin_mode = ( is_array( $args ) && array_key_exists( 'multisite_admin', $args ) && $args['multisite_admin'] === true ) ? 'multisite admin' : 'single admin';
+			$auth_settings_option = $this->get_plugin_option( $option, $admin_mode, 'allow override', 'print overlay' );
+
+			// Print option elements.
+			?><input type="checkbox" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="1"<?php checked( 1 == $auth_settings_option ); ?> /><label for="auth_settings_<?php echo $option; ?>">Update first and last name fields on login (will overwrite any name the user has supplied in their profile)</label><?php
+		} // END print_checkbox_cas_attr_update_on_login()
+
+
 		function print_checkbox_auth_external_ldap( $args = '' ) {
 			// Get plugin option.
 			$option = 'ldap';
@@ -2840,6 +3003,36 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			// Print option elements.
 			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="https://myschool.example.edu:8888/am-forgot-password" style="width: 400px;" /><?php
 		} // END print_text_ldap_lostpassword_url()
+
+		function print_text_ldap_attr_first_name( $args = '' ) {
+			// Get plugin option.
+			$option = 'ldap_attr_first_name';
+			$admin_mode = ( is_array( $args ) && array_key_exists( 'multisite_admin', $args ) && $args['multisite_admin'] === true ) ? 'multisite admin' : 'single admin';
+			$auth_settings_option = $this->get_plugin_option( $option, $admin_mode, 'allow override', 'print overlay' );
+
+			// Print option elements.
+			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="givenname" /><?php
+		} // END print_text_ldap_attr_first_name()
+
+		function print_text_ldap_attr_last_name( $args = '' ) {
+			// Get plugin option.
+			$option = 'ldap_attr_last_name';
+			$admin_mode = ( is_array( $args ) && array_key_exists( 'multisite_admin', $args ) && $args['multisite_admin'] === true ) ? 'multisite admin' : 'single admin';
+			$auth_settings_option = $this->get_plugin_option( $option, $admin_mode, 'allow override', 'print overlay' );
+
+			// Print option elements.
+			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="sn" /><?php
+		} // END print_text_ldap_attr_last_name()
+
+		function print_checkbox_ldap_attr_update_on_login( $args = '' ) {
+			// Get plugin option.
+			$option = 'ldap_attr_update_on_login';
+			$admin_mode = ( is_array( $args ) && array_key_exists( 'multisite_admin', $args ) && $args['multisite_admin'] === true ) ? 'multisite admin' : 'single admin';
+			$auth_settings_option = $this->get_plugin_option( $option, $admin_mode, 'allow override', 'print overlay' );
+
+			// Print option elements.
+			?><input type="checkbox" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="1"<?php checked( 1 == $auth_settings_option ); ?> /><label for="auth_settings_<?php echo $option; ?>">Update first and last name fields on login (will overwrite any name the user has supplied in their profile)</label><?php
+		} // END print_checkbox_ldap_attr_update_on_login()
 
 
 		function print_section_info_advanced( $args = '' ) {
@@ -3021,6 +3214,9 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 					<li><strong>CAS server hostname</strong>: Enter the hostname of the CAS server you authenticate against (e.g., authn.example.edu).</li>
 					<li><strong>CAS server port</strong>: Enter the port on the CAS server to connect to (e.g., 443).</li>
 					<li><strong>CAS server path/context</strong>: Enter the path to the login endpoint on the CAS server (e.g., /cas).</li>
+					<li><strong>CAS attribute containing first name</strong>: Enter the CAS attribute that has the user\'s first name. When this user first logs in, their WordPress account will have their first name retrieved from CAS and added to their WordPress profile.</li>
+					<li><strong>CAS attribute containing last name</strong>: Enter the CAS attribute that has the user\'s last name. When this user first logs in, their WordPress account will have their last name retrieved from CAS and added to their WordPress profile.</li>
+					<li><strong>CAS attribute update</strong>: Select whether the first and last names retrieved from CAS should overwrite any value the user has entered in the first and last name fields in their WordPress profile. If this is not set, this only happens the first time they log in.</li>
 				</ul>
 				<p><strong><em>If you enable LDAP logins:</em></strong></p>
 				<ul>
@@ -3031,6 +3227,10 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 					<li><strong>LDAP Directory User</strong>: Enter the name of the LDAP user that has permissions to browse the directory.</li>
 					<li><strong>LDAP Directory User Password</strong>: Enter the password for the LDAP user that has permission to browse the directory.</li>
 					<li><strong>Secure Connection (TLS)</strong>: Select whether all communication with the LDAP server should be performed over a TLS-secured connection.</li>
+					<li><strong>Custom lost password URL</strong>: The WordPress login page contains a link to recover a lost password. If you have external users who shouldn\'t change the password on their WordPress account, point them to the appropriate location to change the password on their external authentication service here.</li>
+					<li><strong>LDAP attribute containing first name</strong>: Enter the LDAP attribute that has the user\'s first name. When this user first logs in, their WordPress account will have their first name retrieved from LDAP and added to their WordPress profile.</li>
+					<li><strong>LDAP attribute containing last name</strong>: Enter the LDAP attribute that has the user\'s last name. When this user first logs in, their WordPress account will have their last name retrieved from LDAP and added to their WordPress profile.</li>
+					<li><strong>LDAP attribute update</strong>: Select whether the first and last names retrieved from LDAP should overwrite any value the user has entered in the first and last name fields in their WordPress profile. If this is not set, this only happens the first time they log in.</li>
 				</ul>';
 			$screen->add_help_tab(
 				array(
@@ -3043,7 +3243,6 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			// Add help tab for Advanced Settings
 			$help_auth_settings_advanced_content = '
 				<p><strong>Limit invalid login attempts</strong>: Choose how soon (and for how long) to restrict access to individuals (or bots) making repeated invalid login attempts. You may set a shorter delay first, and then a longer delay after repeated invalid attempts; you may also set how much time must pass before the delays will be reset to normal.</p>
-				<p><strong>Custom lost password URL</strong>: The WordPress login page contains a link to recover a lost password. If you have external users who shouldn\'t change the password on their WordPress account, point them to the appropriate location to change the password on their external authentication service here.</p>
 				<p><strong>Hide WordPress Logins</strong>: If you want to hide the WordPress username and password fields and the Log In button on the wp-login screen, enable this option. Note: You can always access the WordPress logins by adding external=wordpress to the wp-login URL, like so: <a href="' . wp_login_url() . '?external=wordpress" target="_blank">' . wp_login_url() . '?external=wordpress</a>.</p>
 				<p><strong>Custom WordPress login branding</strong>: If you\'d like to use custom branding on the WordPress login page, select that here. You will need to use the `authorizer_add_branding_option` filter in your theme to add it. You can see an example theme that implements this filter in the plugin directory under sample-theme-add-branding.</p>
 			';
@@ -3165,6 +3364,18 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 								<td><?php $this->print_text_cas_path( array( 'multisite_admin' => true ) ); ?></td>
 							</tr>
 							<tr>
+								<th scope="row">CAS attribute containing first name</th>
+								<td><?php $this->print_text_cas_attr_first_name( array( 'multisite_admin' => true ) ); ?></td>
+							</tr>
+							<tr>
+								<th scope="row">CAS attribute containing last name</th>
+								<td><?php $this->print_text_cas_attr_last_name( array( 'multisite_admin' => true ) ); ?></td>
+							</tr>
+							<tr>
+								<th scope="row">CAS attribute update</th>
+								<td><?php $this->print_checkbox_cas_attr_update_on_login( array( 'multisite_admin' => true ) ); ?></td>
+							</tr>
+							<tr>
 								<th scope="row">LDAP Logins</th>
 								<td><?php $this->print_checkbox_auth_external_ldap( array( 'multisite_admin' => true ) ); ?></td>
 							</tr>
@@ -3199,6 +3410,18 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 							<tr>
 								<th scope="row">Custom lost password URL</th>
 								<td><?php $this->print_text_ldap_lostpassword_url( array( 'multisite_admin' => true ) ); ?></td>
+							</tr>
+							<tr>
+								<th scope="row">LDAP attribute containing first name</th>
+								<td><?php $this->print_text_ldap_attr_first_name( array( 'multisite_admin' => true ) ); ?></td>
+							</tr>
+							<tr>
+								<th scope="row">LDAP attribute containing last name</th>
+								<td><?php $this->print_text_ldap_attr_last_name( array( 'multisite_admin' => true ) ); ?></td>
+							</tr>
+							<tr>
+								<th scope="row">LDAP attribute update</th>
+								<td><?php $this->print_checkbox_ldap_attr_update_on_login( array( 'multisite_admin' => true ) ); ?></td>
 							</tr>
 						</tbody></table>
 
@@ -3266,6 +3489,9 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				'cas_host',
 				'cas_port',
 				'cas_path',
+				'cas_attr_first_name',
+				'cas_attr_last_name',
+				'cas_attr_update_on_login',
 				'ldap',
 				'ldap_host',
 				'ldap_port',
@@ -3275,6 +3501,9 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				'ldap_password',
 				'ldap_tls',
 				'ldap_lostpassword_url',
+				'ldap_attr_first_name',
+				'ldap_attr_last_name',
+				'ldap_attr_update_on_login',
 				'advanced_lockouts',
 				'advanced_hide_wp_login',
 			);
@@ -3768,6 +3997,9 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 					$auth_settings['cas_host'] = $auth_multisite_settings['cas_host'];
 					$auth_settings['cas_port'] = $auth_multisite_settings['cas_port'];
 					$auth_settings['cas_path'] = $auth_multisite_settings['cas_path'];
+					$auth_settings['cas_attr_first_name'] = $auth_multisite_settings['cas_attr_first_name'];
+					$auth_settings['cas_attr_last_name'] = $auth_multisite_settings['cas_attr_last_name'];
+					$auth_settings['cas_attr_update_on_login'] = $auth_multisite_settings['cas_attr_update_on_login'];
 					$auth_settings['ldap'] = $auth_multisite_settings['ldap'];
 					$auth_settings['ldap_host'] = $auth_multisite_settings['ldap_host'];
 					$auth_settings['ldap_port'] = $auth_multisite_settings['ldap_port'];
@@ -3777,6 +4009,9 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 					$auth_settings['ldap_password'] = $auth_multisite_settings['ldap_password'];
 					$auth_settings['ldap_tls'] = $auth_multisite_settings['ldap_tls'];
 					$auth_settings['ldap_lostpassword_url'] = $auth_multisite_settings['ldap_lostpassword_url'];
+					$auth_settings['ldap_attr_first_name'] = $auth_multisite_settings['ldap_attr_first_name'];
+					$auth_settings['ldap_attr_last_name'] = $auth_multisite_settings['ldap_attr_last_name'];
+					$auth_settings['ldap_attr_update_on_login'] = $auth_multisite_settings['ldap_attr_update_on_login'];
 
 					// Override access_who_can_login and access_who_can_view
 					$auth_settings['access_who_can_login'] = $auth_multisite_settings['access_who_can_login'];
@@ -4008,6 +4243,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			// Use curl to retrieve the URL.
 			$handle = curl_init( $url );
 			curl_setopt( $handle,  CURLOPT_RETURNTRANSFER, TRUE );
+			curl_setopt( $handle, CURLOPT_SSL_VERIFYPEER, FALSE );
 			$response = curl_exec( $handle );
 			$http_code = curl_getinfo( $handle, CURLINFO_HTTP_CODE );
 			curl_close( $handle );
