@@ -3,7 +3,7 @@
 Plugin Name: Authorizer
 Plugin URI: https://github.com/figureone/authorizer
 Description: Authorizer limits login attempts, restricts access to specified users, and authenticates against external sources (e.g., Google, LDAP, or CAS).
-Version: 2.3.1
+Version: 2.3.2
 Author: Paul Ryan
 Author URI: http://www.linkedin.com/in/paulrryan/
 License: GPL2
@@ -521,12 +521,55 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 					);
 
 					// Fail with message if error.
-					if ( is_wp_error( $result ) ) {
+					if ( is_wp_error( $result ) || $result == 0 ) {
 						return $result;
 					}
 
 					// Authenticate as new user
 					$user = new WP_User( $result );
+
+					// Check if this new user has any preassigned usermeta
+					// values in their approved list entry, and apply them to
+					// their new WordPress account.
+					if ( array_key_exists( 'usermeta', $user_info ) && is_array( $user_info['usermeta'] ) ) {
+						$meta_key = $this->get_plugin_option( 'advanced_usermeta' );
+
+						if ( array_key_exists( 'meta_key', $user_info['usermeta'] ) && array_key_exists( 'meta_value', $user_info['usermeta'] ) ) {
+							// Only update the usermeta if the stored value matches
+							// the option set in authorizer settings (if they don't
+							// match it's probably old data).
+							if ( $meta_key === $user_info['usermeta']['meta_key'] ) {
+								// Update user's usermeta value for usermeta key stored in authorizer options.
+								if ( strpos( $meta_key, 'acf___' ) === 0 && class_exists( 'acf' ) ) {
+									// We have an ACF field value, so use the ACF function to update it.
+									update_field( str_replace('acf___', '', $meta_key ), $user_info['usermeta']['meta_value'], 'user_' . $user->ID );
+								} else {
+									// We have a normal usermeta value, so just update it via the WordPress function.
+									update_user_meta( $user->ID, $meta_key, $user_info['usermeta']['meta_value'] );
+								}
+							}
+						} elseif ( is_multisite() && count( $user_info['usermeta'] ) > 0 ) {
+							// Update usermeta for each multisite blog defined for this user.
+							foreach ( $user_info['usermeta'] as $blog_id => $usermeta ) {
+								if ( array_key_exists( 'meta_key', $usermeta ) && array_key_exists( 'meta_value', $usermeta ) ) {
+									// Add this new user to the blog before we create their user meta (this step typically happens below, but we need it to happen early so we can create user meta here).
+									if ( ! is_user_member_of_blog( $user->ID, $blog_id ) ) {
+										add_user_to_blog( $blog_id, $user->ID, $user_info['role'] );
+									}
+									switch_to_blog( $blog_id );
+									// Update user's usermeta value for usermeta key stored in authorizer options.
+									if ( strpos( $meta_key, 'acf___' ) === 0 && class_exists( 'acf' ) ) {
+										// We have an ACF field value, so use the ACF function to update it.
+										update_field( str_replace('acf___', '', $meta_key ), $usermeta['meta_value'], 'user_' . $user->ID );
+									} else {
+										// We have a normal usermeta value, so just update it via the WordPress function.
+										update_user_meta( $user->ID, $meta_key, $usermeta['meta_value'] );
+									}
+									restore_current_blog();
+								}
+							}
+						}
+					}
 				} else {
 					// Update first/last names of WordPress user from external
 					// service if that option is set.
@@ -759,8 +802,15 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			// Get username that successfully authenticated against the external service (CAS).
 			$externally_authenticated_email = strtolower( phpCAS::getUser() ) . '@' . $tld;
 
-			// Get user first name and last name.
+			// Retrieve the user attributes (e.g., email address, first name, last name) from the CAS server.
 			$cas_attributes = phpCAS::getAttributes();
+
+			// If a CAS attribute has been specified as containing the email address, use that instead.
+			if ( array_key_exists( 'cas_attr_email', $auth_settings ) && strlen( $auth_settings['cas_attr_email'] ) > 0 && array_key_exists( $auth_settings['cas_attr_email'], $cas_attributes ) && strlen( $cas_attributes[$auth_settings['cas_attr_email']] ) > 0 ) {
+				$externally_authenticated_email = $cas_attributes[$auth_settings['cas_attr_email']];
+			}
+
+			// Get user first name and last name.
 			$first_name = array_key_exists( 'cas_attr_first_name', $auth_settings ) && strlen( $auth_settings['cas_attr_first_name'] ) > 0 && array_key_exists( $auth_settings['cas_attr_first_name'], $cas_attributes ) && strlen( $cas_attributes[$auth_settings['cas_attr_first_name']] ) > 0 ? $cas_attributes[$auth_settings['cas_attr_first_name']] : '';
 			$last_name = array_key_exists( 'cas_attr_last_name', $auth_settings ) && strlen( $auth_settings['cas_attr_last_name'] ) > 0 && array_key_exists( $auth_settings['cas_attr_last_name'], $cas_attributes ) && strlen( $cas_attributes[$auth_settings['cas_attr_last_name']] ) > 0 ? $cas_attributes[$auth_settings['cas_attr_last_name']] : '';
 
@@ -812,6 +862,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			$ldap_user_dn = '';
 			$first_name = '';
 			$last_name = '';
+			$email = '';
 
 			$ldap = ldap_connect( $auth_settings['ldap_host'], $auth_settings['ldap_port'] );
 			ldap_set_option( $ldap, LDAP_OPT_PROTOCOL_VERSION, 3 );
@@ -832,6 +883,9 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			}
 			if ( array_key_exists( 'ldap_attr_last_name', $auth_settings ) && strlen( $auth_settings['ldap_attr_last_name'] ) > 0 ) {
 				array_push( $ldap_attributes_to_retrieve, $auth_settings['ldap_attr_last_name'] );
+			}
+			if ( array_key_exists( 'ldap_attr_email', $auth_settings ) && strlen( $auth_settings['ldap_attr_email'] ) > 0 ) {
+				array_push( $ldap_attributes_to_retrieve, $auth_settings['ldap_attr_email'] );
 			}
 			$ldap_search = ldap_search(
 				$ldap,
@@ -857,6 +911,10 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				if ( array_key_exists( 'ldap_attr_last_name', $auth_settings ) && strlen( $auth_settings['ldap_attr_last_name'] ) > 0 && array_key_exists( $auth_settings['ldap_attr_last_name'], $ldap_entries[$i] ) && $ldap_entries[$i][$auth_settings['ldap_attr_last_name']]['count'] > 0 && strlen( $ldap_entries[$i][$auth_settings['ldap_attr_last_name']][0] ) > 0 ) {
 					$last_name = $ldap_entries[$i][$auth_settings['ldap_attr_last_name']][0];
 				}
+				// Get user email if it is specified in another field.
+				if ( array_key_exists( 'ldap_attr_email', $auth_settings ) && strlen( $auth_settings['ldap_attr_email'] ) > 0 && array_key_exists( $auth_settings['ldap_attr_email'], $ldap_entries[$i] ) && $ldap_entries[$i][$auth_settings['ldap_attr_email']]['count'] > 0 && strlen( $ldap_entries[$i][$auth_settings['ldap_attr_email']][0] ) > 0 ) {
+					$email = $ldap_entries[$i][$auth_settings['ldap_attr_email']][0];
+				}
 			}
 
 			$result = @ldap_bind( $ldap, $ldap_user_dn, $password );
@@ -870,6 +928,11 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 
 			// User successfully authenticated against LDAP, so set the relevant variables.
 			$externally_authenticated_email = $username . '@' . $tld;
+
+			// If an LDAP attribute has been specified as containing the email address, use that instead.
+			if ( strlen( $email ) > 0 ) {
+				$externally_authenticated_email = $email;
+			}
 
 			return array(
 				'email' => $externally_authenticated_email,
@@ -1066,7 +1129,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		function auth_public_scripts() {
 			// Load (and localize) public scripts
 			$current_path = empty( $_SERVER['REQUEST_URI'] ) ? home_url() : $_SERVER['REQUEST_URI'];
-			wp_enqueue_script( 'auth_public_scripts', plugins_url( '/js/authorizer-public.js', __FILE__ ) );
+			wp_enqueue_script( 'auth_public_scripts', plugins_url( '/js/authorizer-public.js', __FILE__ ), array(), '2.3.2' );
 			$auth_localized = array(
 				'wp_login_url' => wp_login_url( $current_path ),
 				'public_warning' => get_option( 'auth_settings_advanced_public_notice' )
@@ -1075,7 +1138,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			//update_option( 'auth_settings_advanced_public_notice', false);
 
 			// Load public css
-			wp_register_style( 'authorizer-public-css', plugins_url( 'css/authorizer-public.css', __FILE__ ) );
+			wp_register_style( 'authorizer-public-css', plugins_url( 'css/authorizer-public.css', __FILE__ ), array(), '2.3.2' );
 			wp_enqueue_style( 'authorizer-public-css' );
 		} // END auth_public_scripts()
 
@@ -1090,10 +1153,10 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			$auth_settings = $this->get_plugin_options( 'single admin', 'allow override' );
 
 			// Enqueue scripts appearing on wp-login.php.
-			wp_enqueue_script( 'auth_login_scripts', plugins_url( '/js/authorizer-login.js', __FILE__ ), array( 'jquery' ) );
+			wp_enqueue_script( 'auth_login_scripts', plugins_url( '/js/authorizer-login.js', __FILE__ ), array( 'jquery' ), '2.3.2' );
 
 			// Enqueue styles appearing on wp-login.php.
-			wp_register_style( 'authorizer-login-css', plugins_url( '/css/authorizer-login.css', __FILE__ ) );
+			wp_register_style( 'authorizer-login-css', plugins_url( '/css/authorizer-login.css', __FILE__ ), array(), '2.3.2' );
 			wp_enqueue_style( 'authorizer-login-css' );
 
 			/**
@@ -1121,15 +1184,15 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 					continue;
 				}
 				if ( $auth_settings['advanced_branding'] === $branding_option['value'] ) {
-					wp_enqueue_script( 'auth_login_custom_scripts-' . sanitize_title( $branding_option['value'] ), $branding_option['js_url'], array( 'jquery' ) );
-					wp_register_style( 'authorizer-login-custom-css-' . sanitize_title( $branding_option['value'] ), $branding_option['css_url'] );
+					wp_enqueue_script( 'auth_login_custom_scripts-' . sanitize_title( $branding_option['value'] ), $branding_option['js_url'], array( 'jquery' ), '2.3.2' );
+					wp_register_style( 'authorizer-login-custom-css-' . sanitize_title( $branding_option['value'] ), $branding_option['css_url'], array(), '2.3.2' );
 					wp_enqueue_style( 'authorizer-login-custom-css-' . sanitize_title( $branding_option['value'] ) );
 				}
 			}
 
 			// If we're using Google logins, load those resources.
 			if ( $auth_settings['google'] === '1' ) {
-				wp_enqueue_script( 'authorizer-login-custom-google', plugins_url( '/js/authorizer-login-custom_google.js', __FILE__ ), array( 'jquery' ) ); ?>
+				wp_enqueue_script( 'authorizer-login-custom-google', plugins_url( '/js/authorizer-login-custom_google.js', __FILE__ ), array( 'jquery' ), '2.3.2' ); ?>
 				<meta name="google-signin-clientid" content="<?php echo $auth_settings['google_clientid']; ?>" />
 				<meta name="google-signin-scope" content="email" />
 				<meta name="google-signin-cookiepolicy" content="single_host_origin" />
@@ -1411,7 +1474,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			wp_enqueue_script(
 				'authorizer',
 				plugins_url( 'js/authorizer.js', __FILE__ ),
-				array( 'jquery-effects-shake' ), '5.0', true
+				array( 'jquery-effects-shake' ), '2.3.2', true
 			);
 			$js_auth_config = array( 'baseurl' => get_bloginfo( 'url' ) );
 			wp_localize_script( 'authorizer', 'auth_config',  $js_auth_config );
@@ -1422,10 +1485,10 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				array( 'jquery' ), '1.8', true
 			);
 
-			wp_register_style( 'authorizer-css', plugins_url( 'css/authorizer.css', __FILE__ ) );
+			wp_register_style( 'authorizer-css', plugins_url( 'css/authorizer.css', __FILE__ ), array(), '2.3.2' );
 			wp_enqueue_style( 'authorizer-css' );
 
-			wp_register_style( 'jquery-multi-select-css', plugins_url( 'inc/jquery.multi-select/css/multi-select.css', __FILE__ ) );
+			wp_register_style( 'jquery-multi-select-css', plugins_url( 'inc/jquery.multi-select/css/multi-select.css', __FILE__ ), array(), '1.8' );
 			wp_enqueue_style( 'jquery-multi-select-css' );
 
 			add_action( 'admin_notices', array( $this, 'admin_notices' ) ); // Add any notices to the top of the options page.
@@ -1677,6 +1740,13 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				'auth_settings_external' // Section this setting is shown on
 			);
 			add_settings_field(
+				'auth_settings_cas_attr_email', // HTML element ID
+				'CAS attribute containing email address', // HTML element Title
+				array( $this, 'print_text_cas_attr_email' ), // Callback (echos form element)
+				'authorizer', // Page this setting is shown on (slug)
+				'auth_settings_external' // Section this setting is shown on
+			);
+			add_settings_field(
 				'auth_settings_cas_attr_first_name', // HTML element ID
 				'CAS attribute containing first name', // HTML element Title
 				array( $this, 'print_text_cas_attr_first_name' ), // Callback (echos form element)
@@ -1729,6 +1799,13 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				'auth_settings_ldap_uid', // HTML element ID
 				'LDAP attribute containing username', // HTML element Title
 				array( $this, 'print_text_ldap_uid' ), // Callback (echos form element)
+				'authorizer', // Page this setting is shown on (slug)
+				'auth_settings_external' // Section this setting is shown on
+			);
+			add_settings_field(
+				'auth_settings_ldap_attr_email', // HTML element ID
+				'LDAP attribute containing email address', // HTML element Title
+				array( $this, 'print_text_ldap_attr_email' ), // Callback (echos form element)
 				'authorizer', // Page this setting is shown on (slug)
 				'auth_settings_external' // Section this setting is shown on
 			);
@@ -1938,6 +2015,9 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			if ( ! array_key_exists( 'cas_path', $auth_settings ) ) {
 				$auth_settings['cas_path'] = '';
 			}
+			if ( ! array_key_exists( 'cas_attr_email', $auth_settings ) ) {
+				$auth_settings['cas_attr_email'] = '';
+			}
 			if ( ! array_key_exists( 'cas_attr_first_name', $auth_settings ) ) {
 				$auth_settings['cas_attr_first_name'] = '';
 			}
@@ -1959,6 +2039,9 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			}
 			if ( ! array_key_exists( 'ldap_uid', $auth_settings ) ) {
 				$auth_settings['ldap_uid'] = '';
+			}
+			if ( ! array_key_exists( 'ldap_attr_email', $auth_settings ) ) {
+				$auth_settings['ldap_attr_email'] = '';
 			}
 			if ( ! array_key_exists( 'ldap_user', $auth_settings ) ) {
 				$auth_settings['ldap_user'] = '';
@@ -2073,6 +2156,9 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				if ( ! array_key_exists( 'cas_path', $auth_multisite_settings ) ) {
 					$auth_multisite_settings['cas_path'] = '';
 				}
+				if ( ! array_key_exists( 'cas_attr_email', $auth_multisite_settings ) ) {
+					$auth_multisite_settings['cas_attr_email'] = '';
+				}
 				if ( ! array_key_exists( 'cas_attr_first_name', $auth_multisite_settings ) ) {
 					$auth_multisite_settings['cas_attr_first_name'] = '';
 				}
@@ -2093,6 +2179,9 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				}
 				if ( ! array_key_exists( 'ldap_uid', $auth_multisite_settings ) ) {
 					$auth_multisite_settings['ldap_uid'] = '';
+				}
+				if ( ! array_key_exists( 'ldap_attr_email', $auth_multisite_settings ) ) {
+					$auth_multisite_settings['ldap_attr_email'] = '';
 				}
 				if ( ! array_key_exists( 'ldap_user', $auth_multisite_settings ) ) {
 					$auth_multisite_settings['ldap_user'] = '';
@@ -2410,17 +2499,27 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 						if ( empty( $approved_user ) || count( $approved_user ) < 1 ) :
 							continue;
 						endif;
-						if ( $approved_wp_user = get_user_by( 'email', $approved_user['email'] ) ) :
+						$approved_wp_user = get_user_by( 'email', $approved_user['email'] );
+						if ( $approved_wp_user ) :
 							$approved_user['email'] = $approved_wp_user->user_email;
 							$approved_user['role'] = $multisite_admin_page || count( $approved_wp_user->roles ) === 0 ? $approved_user['role'] : array_shift( $approved_wp_user->roles );
 							$approved_user['date_added'] = $approved_wp_user->user_registered;
-						endif;
-						if ( $approved_wp_user && strlen( $advanced_usermeta ) > 0 ) :
-							$approved_user['usermeta'] = get_user_meta( $approved_wp_user->ID, $advanced_usermeta, true );
-							if ( is_array( $approved_user['usermeta'] ) || is_object( $approved_user['usermeta'] ) ) :
-								$approved_user['usermeta'] = serialize( $approved_user['usermeta'] );
+							// Get usermeta field from the WordPress user's real usermeta.
+							if ( strlen( $advanced_usermeta ) > 0 ) :
+								if ( strpos( $advanced_usermeta, 'acf___' ) === 0 && class_exists( 'acf' ) ) :
+									// Get ACF Field value for the user
+									$approved_user['usermeta'] = get_field( str_replace('acf___', '', $advanced_usermeta ), 'user_' . $approved_wp_user->ID );
+								else :
+									// Get regular usermeta value for the user.
+									$approved_user['usermeta'] = get_user_meta( $approved_wp_user->ID, $advanced_usermeta, true );
+								endif;
+
+								if ( is_array( $approved_user['usermeta'] ) || is_object( $approved_user['usermeta'] ) ) :
+									$approved_user['usermeta'] = serialize( $approved_user['usermeta'] );
+								endif;
 							endif;
-						else :
+						endif;
+						if ( ! array_key_exists( 'usermeta', $approved_user ) ) :
 							$approved_user['usermeta'] = '';
 						endif; ?>
 						<li>
@@ -2429,8 +2528,24 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 								<?php $this->wp_dropdown_permitted_roles( $approved_user['role'] ); ?>
 							</select>
 							<input type="text" name="auth_multisite_settings_<?php echo $option; ?>[<?php echo $key; ?>][date_added]" value="<?php echo date( 'M Y', strtotime( $approved_user['date_added'] ) ); ?>" readonly="true" class="auth-date-added auth-multisite-date-added" disabled="disabled" />
-							<?php if ( strlen( $advanced_usermeta ) > 0 ) : ?>
-								<input type="text" name="auth_multisite_settings_<?php echo $option; ?>[<?php echo $key; ?>][usermeta]" value="<?php echo htmlspecialchars( $approved_user['usermeta'], ENT_COMPAT ); ?>" readonly="true" class="auth-usermeta auth-multisite-usermeta" disabled="disabled" />
+							<?php if ( strlen( $advanced_usermeta ) > 0 ) :
+								$should_show_usermeta_in_text_field = true; // Fallback renderer for usermeta; try to use a select first.
+								if ( strpos( $advanced_usermeta, 'acf___' ) === 0 && class_exists( 'acf' ) ) :
+									$field_object = get_field_object( str_replace('acf___', '', $advanced_usermeta ) );
+									if ( is_array( $field_object ) && array_key_exists( 'type', $field_object ) && $field_object['type'] === 'select' ) :
+										$should_show_usermeta_in_text_field = false; ?>
+										<select name="auth_settings_<?php echo $option; ?>[<?php echo $key; ?>][usermeta]" class="auth-usermeta auth-multisite-usermeta" onchange="<?php echo $js_function_prefix; ?>update_usermeta( this );">
+											<option value=""<?php if ( empty( $approved_user['usermeta'] ) ) echo ' selected="selected"'; ?>>-- None --</option>
+											<?php foreach ( $field_object['choices'] as $key => $label ) : ?>
+												<option value="<?php echo $key; ?>"<?php if ( $key === $approved_user['usermeta'] || ( is_array( $approved_user['usermeta'] ) && array_key_exists( get_current_blog_id(), $approved_user['usermeta'] ) && $key === $approved_user['usermeta'][get_current_blog_id()]['meta_value'] ) ) echo ' selected="selected"'; ?>><?php echo $label; ?></option>
+											<?php endforeach; ?>
+										</select>
+									<?php endif; ?>
+								<?php endif; ?>
+								<?php if ( $should_show_usermeta_in_text_field ) : ?>
+									<input type="text" name="auth_multisite_settings_<?php echo $option; ?>[<?php echo $key; ?>][usermeta]" value="<?php echo htmlspecialchars( $approved_user['usermeta'], ENT_COMPAT ); ?>" class="auth-usermeta auth-multisite-usermeta" />
+									<a class="button button-small button-primary update-usermeta" id="update_usermeta_<?php echo $key; ?>" onclick="<?php echo $js_function_prefix; ?>update_usermeta( this );" title="Update usermeta"><span class="glyphicon glyphicon-floppy-saved"></span></a>
+								<?php endif; ?>
 							<?php endif; ?>
 							&nbsp;&nbsp;<a title="WordPress Multisite user" class="auth-multisite-user"><span class="glyphicon glyphicon-globe"></span></a>
 						</li>
@@ -2442,22 +2557,31 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 					if ( empty( $approved_user ) || count( $approved_user ) < 1 ) :
 						continue;
 					endif;
-					$approved_user['usermeta'] = '';
-					if ( $approved_wp_user = get_user_by( 'email', $approved_user['email'] ) ) :
+					$approved_wp_user = get_user_by( 'email', $approved_user['email'] );
+					if ( $approved_wp_user ) :
 						$approved_user['email'] = $approved_wp_user->user_email;
 						$approved_user['role'] = $multisite_admin_page || count( $approved_wp_user->roles ) === 0 ? $approved_user['role'] : array_shift( $approved_wp_user->roles );
 						$approved_user['date_added'] = $approved_wp_user->user_registered;
 						$approved_user['is_wp_user'] = true;
 						$is_current_user = $approved_wp_user->ID === get_current_user_id();
+						// Get usermeta field from the WordPress user's real usermeta.
+						if ( strlen( $advanced_usermeta ) > 0 ) :
+							if ( strpos( $advanced_usermeta, 'acf___' ) === 0 && class_exists( 'acf' ) ) :
+								// Get ACF Field value for the user
+								$approved_user['usermeta'] = get_field( str_replace('acf___', '', $advanced_usermeta ), 'user_' . $approved_wp_user->ID );
+							else :
+								// Get regular usermeta value for the user.
+								$approved_user['usermeta'] = get_user_meta( $approved_wp_user->ID, $advanced_usermeta, true );
+							endif;
+
+							if ( is_array( $approved_user['usermeta'] ) || is_object( $approved_user['usermeta'] ) ) :
+								$approved_user['usermeta'] = serialize( $approved_user['usermeta'] );
+							endif;
+						endif;
 					else :
 						$approved_user['is_wp_user'] = false;
 					endif;
-					if ( $approved_wp_user && strlen( $advanced_usermeta ) > 0 ) :
-						$approved_user['usermeta'] = get_user_meta( $approved_wp_user->ID, $advanced_usermeta, true );
-						if ( is_array( $approved_user['usermeta'] ) || is_object( $approved_user['usermeta'] ) ) :
-							$approved_user['usermeta'] = serialize( $approved_user['usermeta'] );
-						endif;
-					else :
+					if ( ! array_key_exists( 'usermeta', $approved_user ) ) :
 						$approved_user['usermeta'] = '';
 					endif; ?>
 					<li>
@@ -2467,9 +2591,24 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 							<?php $this->wp_dropdown_permitted_roles( $approved_user['role'], $disable_input ); ?>
 						</select>
 						<input type="text" name="auth_settings_<?php echo $option; ?>[<?php echo $key; ?>][date_added]" value="<?php echo date( 'M Y', strtotime( $approved_user['date_added'] ) ); ?>" readonly="true" class="auth-date-added" />
-						<?php if ( strlen( $advanced_usermeta ) > 0 ) : ?>
-							<input type="text" name="auth_settings_<?php echo $option; ?>[<?php echo $key; ?>][usermeta]" value="<?php echo htmlspecialchars( $approved_user['usermeta'], ENT_COMPAT ); ?>" class="auth-usermeta" />
-							<a class="button button-small button-primary" id="update_usermeta_<?php echo $key; ?>" onclick="<?php echo $js_function_prefix; ?>update_usermeta( this );" title="Update usermeta"><span class="glyphicon glyphicon-floppy-saved"></span></a>
+						<?php if ( strlen( $advanced_usermeta ) > 0 ) :
+							$should_show_usermeta_in_text_field = true; // Fallback renderer for usermeta; try to use a select first.
+							if ( strpos( $advanced_usermeta, 'acf___' ) === 0 && class_exists( 'acf' ) ) :
+								$field_object = get_field_object( str_replace('acf___', '', $advanced_usermeta ) );
+								if ( is_array( $field_object ) && array_key_exists( 'type', $field_object ) && $field_object['type'] === 'select' ) :
+									$should_show_usermeta_in_text_field = false; ?>
+									<select name="auth_settings_<?php echo $option; ?>[<?php echo $key; ?>][usermeta]" class="auth-usermeta" onchange="<?php echo $js_function_prefix; ?>update_usermeta( this );" >
+										<option value=""<?php if ( empty( $approved_user['usermeta'] ) ) echo ' selected="selected"'; ?>>-- None --</option>
+										<?php foreach ( $field_object['choices'] as $key => $label ) : ?>
+											<option value="<?php echo $key; ?>"<?php if ( $key === $approved_user['usermeta'] || ( is_array( $approved_user['usermeta'] ) && $key === $approved_user['usermeta']['meta_value'] ) ) echo ' selected="selected"'; ?>><?php echo $label; ?></option>
+										<?php endforeach; ?>
+									</select>
+								<?php endif; ?>
+							<?php endif; ?>
+							<?php if ( $should_show_usermeta_in_text_field ) : ?>
+								<input type="text" name="auth_settings_<?php echo $option; ?>[<?php echo $key; ?>][usermeta]" value="<?php echo htmlspecialchars( $approved_user['usermeta'], ENT_COMPAT ); ?>" class="auth-usermeta" />
+								<a class="button button-small button-primary update-usermeta" id="update_usermeta_<?php echo $key; ?>" onclick="<?php echo $js_function_prefix; ?>update_usermeta( this );" title="Update usermeta"><span class="glyphicon glyphicon-floppy-saved"></span></a>
+							<?php endif; ?>
 						<?php endif; ?>
 						<?php if ( ! $is_current_user ): ?>
 							<?php if ( ! $multisite_admin_page ) : ?>
@@ -2879,6 +3018,16 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="/cas" /><?php
 		} // END print_text_cas_path()
 
+		function print_text_cas_attr_email( $args = '' ) {
+			// Get plugin option.
+			$option = 'cas_attr_email';
+			$admin_mode = ( is_array( $args ) && array_key_exists( 'multisite_admin', $args ) && $args['multisite_admin'] === true ) ? 'multisite admin' : 'single admin';
+			$auth_settings_option = $this->get_plugin_option( $option, $admin_mode, 'allow override', 'print overlay' );
+
+			// Print option elements.
+			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="mail" /><?php
+		} // END print_text_cas_attr_email()
+
 		function print_text_cas_attr_first_name( $args = '' ) {
 			// Get plugin option.
 			$option = 'cas_attr_first_name';
@@ -2962,6 +3111,16 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			// Print option elements.
 			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="uid" style="width:80px;" /><?php
 		} // END print_text_ldap_uid()
+
+		function print_text_ldap_attr_email( $args = '' ) {
+			// Get plugin option.
+			$option = 'ldap_attr_email';
+			$admin_mode = ( is_array( $args ) && array_key_exists( 'multisite_admin', $args ) && $args['multisite_admin'] === true ) ? 'multisite admin' : 'single admin';
+			$auth_settings_option = $this->get_plugin_option( $option, $admin_mode, 'allow override', 'print overlay' );
+
+			// Print option elements.
+			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="mail" /><?php
+		} // END print_text_ldap_attr_email()
 
 		function print_text_ldap_user( $args = '' ) {
 			// Get plugin option.
@@ -3137,9 +3296,59 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			// Print option elements.
 			?><select id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]">
 				<option value="">-- None --</option>
-				<?php foreach ( $this->get_all_usermeta_keys() as $meta_key ) : if ( substr( $meta_key, 0, 3 ) === 'wp_' ) continue; ?>
-					<option value="<?php echo $meta_key; ?>" <?php if ( $auth_settings_option === $meta_key ) echo ' selected="selected"'; ?>><?php echo $meta_key; ?></option>
-				<?php endforeach; ?>
+				<?php if ( class_exists( 'acf' ) ) :
+					// Get ACF 5 fields. Note: it would be much easier to use `get_field_objects()`
+					// or `get_field_objects( 'user_' . get_current_user_id() )`, but neither will
+					// list fields that have never been given values for users (i.e., new ACF
+					// fields). Therefore we fall back on finding any ACF fields applied to users
+					// (user_role or user_form location rules in the field group definition).
+					$fields = array();
+					$acf_field_group_ids = array();
+					$acf_field_groups = new WP_Query( array(
+						'post_type' => 'acf-field-group',
+					));
+					while ( $acf_field_groups->have_posts() ) : $acf_field_groups->the_post();
+						if ( strpos( get_the_content(), 's:5:"param";s:9:"user_role"' ) !== false || strpos( get_the_content(), 's:5:"param";s:9:"user_form"' ) !== false ) :
+							array_push( $acf_field_group_ids, get_the_ID() );
+						endif;
+					endwhile; wp_reset_postdata();
+					foreach ( $acf_field_group_ids as $acf_field_group_id ) :
+						$acf_fields = new WP_Query( array(
+							'post_type' => 'acf-field',
+							'post_parent' => $acf_field_group_id,
+						));
+						while ( $acf_fields->have_posts() ) : $acf_fields->the_post();
+							global $post;
+							$fields[$post->post_name] = get_field_object( $post->post_name );
+						endwhile; wp_reset_postdata();
+					endforeach;
+					// Get ACF 4 fields.
+					$acf4_field_groups = new WP_Query( array(
+						'post_type' => 'acf',
+					));
+					while ( $acf4_field_groups->have_posts() ) : $acf4_field_groups->the_post();
+						$field_group_rules = get_post_meta( get_the_ID(), 'rule', true );
+						if ( is_array( $field_group_rules ) && array_key_exists( 'param', $field_group_rules ) && $field_group_rules['param'] === 'ef_user' ) :
+							$acf4_fields = get_post_custom( get_the_ID() );
+							foreach ( $acf4_fields as $meta_key => $meta_value ) :
+								if ( strpos( $meta_key, 'field_' ) === 0 ) :
+									$meta_value = unserialize( $meta_value[0] );
+									$fields[$meta_key] = $meta_value;
+								endif;
+							endforeach;
+						endif;
+					endwhile; wp_reset_postdata(); ?>
+					<optgroup label="ACF User Fields:">
+						<?php foreach ( (array)$fields as $field => $field_object ) : ?>
+							<option value="acf___<?php echo $field_object['key']; ?>"<?php if ( $auth_settings_option === "acf___{$field_object['key']}" ) echo ' selected="selected"'; ?>><?php echo $field_object['label']; ?></option>
+						<?php endforeach; ?>
+					</optgroup>
+				<?php endif; ?>
+				<optgroup label="All Usermeta:">
+					<?php foreach ( $this->get_all_usermeta_keys() as $meta_key ) : if ( substr( $meta_key, 0, 3 ) === 'wp_' ) continue; ?>
+						<option value="<?php echo $meta_key; ?>"<?php if ( $auth_settings_option === $meta_key ) echo ' selected="selected"'; ?>><?php echo $meta_key; ?></option>
+					<?php endforeach; ?>
+				</optgroup>
 			</select><?php
 		} // END print_select_auth_advanced_usermeta()
 
@@ -3364,6 +3573,10 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 								<td><?php $this->print_text_cas_path( array( 'multisite_admin' => true ) ); ?></td>
 							</tr>
 							<tr>
+								<th scope="row">CAS attribute containing email</th>
+								<td><?php $this->print_text_cas_attr_email( array( 'multisite_admin' => true ) ); ?></td>
+							</tr>
+							<tr>
 								<th scope="row">CAS attribute containing first name</th>
 								<td><?php $this->print_text_cas_attr_first_name( array( 'multisite_admin' => true ) ); ?></td>
 							</tr>
@@ -3394,6 +3607,10 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 							<tr>
 								<th scope="row">LDAP attribute containing username</th>
 								<td><?php $this->print_text_ldap_uid( array( 'multisite_admin' => true ) ); ?></td>
+							</tr>
+							<tr>
+								<th scope="row">LDAP attribute containing email</th>
+								<td><?php $this->print_text_ldap_attr_email( array( 'multisite_admin' => true ) ); ?></td>
 							</tr>
 							<tr>
 								<th scope="row">LDAP Directory User</th>
@@ -3489,6 +3706,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				'cas_host',
 				'cas_port',
 				'cas_path',
+				'cas_attr_email',
 				'cas_attr_first_name',
 				'cas_attr_last_name',
 				'cas_attr_update_on_login',
@@ -3497,6 +3715,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				'ldap_port',
 				'ldap_search_base',
 				'ldap_uid',
+				'ldap_attr_email',
 				'ldap_user',
 				'ldap_password',
 				'ldap_tls',
@@ -3555,6 +3774,10 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		} // END add_auth_dashboard_widget()
 
 
+		// Fired on a change event from the optional usermeta field in the
+		// approved user list. Updates the selected usermeta value, or saves it
+		// in the user's approved list entry if the user hasn't logged in yet
+		// and created a WordPress account.
 		function ajax_update_auth_usermeta() {
 
 			// Fail silently if current user doesn't have permissions.
@@ -3572,21 +3795,83 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				die( '' );
 			}
 
-			// Fail if user doesn't exist.
-			if ( ! ( $wp_user = get_user_by( 'email', $_REQUEST['email'] ) ) ) {
-				die( '' );
-			}
-
-			// Update user's usermeta value for usermeta key stored in authorizer options.
-			$meta_key = $this->get_plugin_option( 'advanced_usermeta' );
+			// Get values to update from post data.
+			$email = $_REQUEST['email'];
 			$meta_value = $_REQUEST['usermeta'];
-			if ( ! update_user_meta( $wp_user->ID, $meta_key, $meta_value ) ) {
-				die( '' );
+			$meta_key = $this->get_plugin_option( 'advanced_usermeta' );
+
+			// If user doesn't exist, save usermeta selection to authorizer
+			// list. This value will get saved to usermeta when the user first
+			// logs in (i.e., when their WordPress account is created).
+			if ( ! ( $wp_user = get_user_by( 'email', $email ) ) ) {
+				// Look through multisite approved users and add a usermeta
+				// reference for the current blog if the user is found.
+				$auth_multisite_settings_access_users_approved = is_multisite() ? get_blog_option( BLOG_ID_CURRENT_SITE, 'auth_multisite_settings_access_users_approved', array() ) : array();
+				$should_update_auth_multisite_settings_access_users_approved = false;
+				foreach ( $auth_multisite_settings_access_users_approved as $index => $approved_user ) {
+					if ( $email === $approved_user['email'] ) {
+						if ( ! is_array( $auth_multisite_settings_access_users_approved[$index]['usermeta'] ) ) {
+							// Initialize the array of usermeta for each blog this user belongs to.
+							$auth_multisite_settings_access_users_approved[$index]['usermeta'] = array();
+						} else {
+							// There is already usermeta associated with this
+							// preapproved user; iterate through it and make
+							// sure it's not for old meta_keys (delete it if
+							// so). This can happen if someone changes the
+							// usermeta key in authorizer options, and we don't
+							// want to hang on to old data.
+							foreach ( $auth_multisite_settings_access_users_approved[$index]['usermeta'] as $blog_id => $usermeta ) {
+								if ( array_key_exists( 'meta_key', $usermeta ) && $usermeta['meta_key'] === $meta_key ) {
+									continue;
+								} else {
+									unset( $auth_multisite_settings_access_users_approved[$index]['usermeta'][$blog_id] );
+								}
+							}
+						}
+						$auth_multisite_settings_access_users_approved[$index]['usermeta'][get_current_blog_id()] = array(
+							'meta_key' => $meta_key,
+							'meta_value' => $meta_value,
+						);
+						$should_update_auth_multisite_settings_access_users_approved = true;
+					}
+				}
+				if ( $should_update_auth_multisite_settings_access_users_approved ) {
+					update_blog_option( BLOG_ID_CURRENT_SITE, 'auth_multisite_settings_access_users_approved', $auth_multisite_settings_access_users_approved );
+				}
+
+				// Look through the approved users (of the current blog in a
+				// multisite install, or just of the single site) and add a
+				// usermeta reference if the user is found.
+				$auth_settings_access_users_approved = $this->get_plugin_option( 'access_users_approved', 'single admin' );
+				$should_update_auth_settings_access_users_approved = false;
+				foreach ( $auth_settings_access_users_approved as $index => $approved_user ) {
+					if ( $email === $approved_user['email'] ) {
+						$auth_settings_access_users_approved[$index]['usermeta'] = array(
+							'meta_key' => $meta_key,
+							'meta_value' => $meta_value,
+						);
+						$should_update_auth_settings_access_users_approved = true;
+					}
+				}
+				if ( $should_update_auth_settings_access_users_approved ) {
+					update_option( 'auth_settings_access_users_approved', $auth_settings_access_users_approved );
+				}
+
+			} else {
+				// Update user's usermeta value for usermeta key stored in authorizer options.
+				if ( strpos( $meta_key, 'acf___' ) === 0 && class_exists( 'acf' ) ) {
+					// We have an ACF field value, so use the ACF function to update it.
+					update_field( str_replace('acf___', '', $meta_key ), $meta_value, 'user_' . $wp_user->ID );
+				} else {
+					// We have a normal usermeta value, so just update it via the WordPress function.
+					update_user_meta( $wp_user->ID, $meta_key, $meta_value );
+				}
+
 			}
 
 			// Return 'success' value to AJAX call.
 			die( 'success' );
-		}
+		} // END ajax_update_auth_usermeta()
 
 
 		function ajax_update_auth_user() {
@@ -3997,6 +4282,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 					$auth_settings['cas_host'] = $auth_multisite_settings['cas_host'];
 					$auth_settings['cas_port'] = $auth_multisite_settings['cas_port'];
 					$auth_settings['cas_path'] = $auth_multisite_settings['cas_path'];
+					$auth_settings['cas_attr_email'] = $auth_multisite_settings['cas_attr_email'];
 					$auth_settings['cas_attr_first_name'] = $auth_multisite_settings['cas_attr_first_name'];
 					$auth_settings['cas_attr_last_name'] = $auth_multisite_settings['cas_attr_last_name'];
 					$auth_settings['cas_attr_update_on_login'] = $auth_multisite_settings['cas_attr_update_on_login'];
@@ -4005,6 +4291,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 					$auth_settings['ldap_port'] = $auth_multisite_settings['ldap_port'];
 					$auth_settings['ldap_search_base'] = $auth_multisite_settings['ldap_search_base'];
 					$auth_settings['ldap_uid'] = $auth_multisite_settings['ldap_uid'];
+					$auth_settings['ldap_attr_email'] = $auth_multisite_settings['ldap_attr_email'];
 					$auth_settings['ldap_user'] = $auth_multisite_settings['ldap_user'];
 					$auth_settings['ldap_password'] = $auth_multisite_settings['ldap_password'];
 					$auth_settings['ldap_tls'] = $auth_multisite_settings['ldap_tls'];
@@ -4296,7 +4583,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		// Helper function to get a single user info array from one of the
 		// access control lists (pending, approved, or blocked).
 		// Returns: false if not found; otherwise
-		//  array( 'email' => '', 'role' => '', 'date_added' => '');
+		//  array( 'email' => '', 'role' => '', 'date_added' => '', ['usermeta' => [''|array()]] );
 		function get_user_info_from_list( $email, $list ) {
 			foreach ( $list as $user_info ) {
 				if ( $user_info['email'] === $email ) {
