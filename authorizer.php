@@ -3,7 +3,7 @@
 Plugin Name: Authorizer
 Plugin URI: https://github.com/figureone/authorizer
 Description: Authorizer limits login attempts, restricts access to specified users, and authenticates against external sources (e.g., Google, LDAP, or CAS).
-Version: 2.3.2
+Version: 2.3.3
 Author: Paul Ryan
 Author URI: http://www.linkedin.com/in/paulrryan/
 License: GPL2
@@ -1071,7 +1071,14 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			}
 
 			// Check to see if the requested page is public. If so, show it.
-			$current_page_id = empty( $wp->request ) ? 'home' : $this->get_id_from_pagename( $wp->query_vars['pagename'] );
+			$current_page_name = property_exists( $wp, 'query_vars' ) && array_key_exists( 'name', $wp->query_vars ) && strlen( $wp->query_vars['name'] ) > 0 ? $wp->query_vars['name'] : '';
+			if ( ! $current_page_name ) {
+				// Different WordPress versions store the page slug in different places; look for it elsewhere.
+				if ( property_exists( $wp, 'query_vars' ) && array_key_exists( 'pagename', $wp->query_vars ) && strlen( $wp->query_vars['pagename'] ) > 0 ) {
+					$current_page_name = $wp->query_vars['pagename'];
+				}
+			}
+			$current_page_id = empty( $wp->request ) ? 'home' : $this->get_id_from_pagename( $current_page_name );
 			if ( ! is_array( $auth_settings['access_public_pages'] ) ) {
 				$auth_settings['access_public_pages'] = array();
 			}
@@ -1082,6 +1089,19 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 					update_option( 'auth_settings_advanced_public_notice', true );
 				}
 				return;
+			}
+
+			// Check to see if any category assigned to the requested page is public. If so, show it.
+			$current_page_categories = wp_get_post_categories( $current_page_id, array( 'fields' => 'slugs' ) );
+			foreach( $current_page_categories as $current_page_category ) {
+				if ( in_array( 'cat_' . $current_page_category, $auth_settings['access_public_pages'] ) ) {
+					if ( $auth_settings['access_public_warning'] === 'no_warning' ) {
+						update_option( 'auth_settings_advanced_public_notice', false );
+					} else {
+						update_option( 'auth_settings_advanced_public_notice', true );
+					}
+					return;
+				}
 			}
 
 			$current_path = empty( $_SERVER['REQUEST_URI'] ) ? home_url() : $_SERVER['REQUEST_URI'];
@@ -2878,23 +2898,28 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			$auth_settings_option = $this->get_plugin_option( $option );
 			$auth_settings_option = is_array( $auth_settings_option ) ? $auth_settings_option : array();
 
-			$post_types = get_post_types( '', 'names' );
+			$post_types = array_merge( array( 'page', 'post' ), get_post_types( array( '_builtin' => false ), 'names' ) );
 			$post_types = is_array( $post_types ) ? $post_types : array();
 
 			// Print option elements.
 			?><select id="auth_settings_<?php echo $option; ?>" multiple="multiple" name="auth_settings[<?php echo $option; ?>][]">
-				<optgroup label="Special">
+				<optgroup label="Home">
 					<option value="home" <?php echo in_array( 'home', $auth_settings_option ) ? 'selected="selected"' : ''; ?>>Home Page</option>
 				</optgroup>
 				<?php foreach ( $post_types as $post_type ): ?>
 					<optgroup label="<?php echo ucfirst( $post_type ); ?>">
-					<?php $pages = get_pages( array( 'post_type' => $post_type ) ); ?>
+					<?php $pages = get_posts( array( 'post_type' => $post_type, 'posts_per_page' => -1 ) ); ?>
 					<?php $pages = is_array( $pages ) ? $pages : array(); ?>
 					<?php foreach ( $pages as $page ): ?>
 						<option value="<?php echo $page->ID; ?>" <?php echo in_array( $page->ID, $auth_settings_option ) ? 'selected="selected"' : ''; ?>><?php echo $page->post_title; ?></option>
 					<?php endforeach; ?>
 					</optgroup>
 				<?php endforeach; ?>
+				<optgroup label="Categories">
+					<?php foreach ( get_categories() as $category ) : ?>
+						<option value="<?php echo 'cat_' . $category->slug; ?>" <?php echo in_array( 'cat_' . $category->slug, $auth_settings_option ) ? 'selected="selected"' : ''; ?>><?php echo $category->name; ?></option>
+					<?php endforeach; ?>
+				</optgroup>
 			</select><?php
 		} // END print_multiselect_auth_access_public_pages()
 
