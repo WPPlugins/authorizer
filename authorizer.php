@@ -3,7 +3,7 @@
 Plugin Name: Authorizer
 Plugin URI: https://github.com/figureone/authorizer
 Description: Authorizer limits login attempts, restricts access to specified users, and authenticates against external sources (e.g., Google, LDAP, or CAS).
-Version: 2.3.5
+Version: 2.3.6
 Author: Paul Ryan
 Author URI: http://www.linkedin.com/in/paulrryan/
 License: GPL2
@@ -467,7 +467,10 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			// and login access is set to "All authenticated users," add them
 			// to the approved list (they'll get an account created below if
 			// they don't have one yet).
+			$is_newly_approved_user = false;
 			if ( ! $this->is_email_in_list( $user_email, 'approved' ) && $auth_settings['access_who_can_login'] === 'external_users' ) {
+				$is_newly_approved_user = true;
+
 				// If this user happens to be in the pending list (rare),
 				// remove them from pending before adding them to approved.
 				if ( $this->is_email_in_list( $user_email, 'pending' ) ) {
@@ -494,8 +497,8 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			// Check our externally authenticated user against the approved
 			// list. If they are approved, log them in (and create their account
 			// if necessary)
-			if ( $this->is_email_in_list( $user_email, 'approved' ) ) {
-				$user_info = $this->get_user_info_from_list( $user_email, $auth_settings_access_users_approved );
+			if ( $is_newly_approved_user || $this->is_email_in_list( $user_email, 'approved' ) ) {
+				$user_info = $is_newly_approved_user ? $approved_user : $this->get_user_info_from_list( $user_email, $auth_settings_access_users_approved );
 
 				// If the approved external user does not have a WordPress account, create it
 				if ( ! $user ) {
@@ -864,12 +867,23 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			$last_name = '';
 			$email = '';
 
+			// Establish LDAP connection.
 			$ldap = ldap_connect( $auth_settings['ldap_host'], $auth_settings['ldap_port'] );
 			ldap_set_option( $ldap, LDAP_OPT_PROTOCOL_VERSION, 3 );
 			if ( $auth_settings['ldap_tls'] == 1 ) {
 				ldap_start_tls( $ldap );
 			}
-			$result = @ldap_bind( $ldap, $auth_settings['ldap_user'], $this->decrypt( base64_decode( $auth_settings['ldap_password'] ) ) );
+
+			// Set bind credentials; attempt an anonymous bind if not provided.
+			$bind_rdn = NULL;
+			$bind_password = NULL;
+			if ( strlen( $auth_settings['ldap_user'] ) > 0 ) {
+				$bind_rdn = $auth_settings['ldap_user'];
+				$bind_password = $this->decrypt( base64_decode( $auth_settings['ldap_password'] ) );
+			}
+
+			// Attempt LDAP bind.
+			$result = @ldap_bind( $ldap, $bind_rdn, $bind_password );
 			if ( ! $result ) {
 				// Can't connect to LDAP, so fall back to WordPress authentication.
 				return new WP_Error( 'ldap_error', 'Could not authenticate using LDAP.' );
