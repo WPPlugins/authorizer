@@ -3,7 +3,7 @@
 Plugin Name: Authorizer
 Plugin URI: https://github.com/figureone/authorizer
 Description: Authorizer limits login attempts, restricts access to specified users, and authenticates against external sources (e.g., Google, LDAP, or CAS).
-Version: 2.3.8
+Version: 2.3.9
 Author: Paul Ryan
 Author URI: http://www.linkedin.com/in/paulrryan/
 License: GPL2
@@ -121,7 +121,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			add_action( 'login_form', array( $this, 'login_form_add_external_service_links' ) );
 
 			// Verify current user has access to page they are visiting
-			add_action( 'parse_request', array( $this, 'restrict_access' ), 1 );
+			add_action( 'parse_request', array( $this, 'restrict_access' ), 20 );
 
 			// ajax save options from dashboard widget
 			add_action( 'wp_ajax_update_auth_user', array( $this, 'ajax_update_auth_user' ) );
@@ -1027,7 +1027,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		 * @return void
 		 */
 		public function restrict_access( $wp ) {
-			remove_action( 'parse_request', array( $this, 'restrict_access' ), 1 ); // only need it the first time
+			remove_action( 'parse_request', array( $this, 'restrict_access' ), 20 ); // only need it the first time
 
 			// Grab plugin settings.
 			$auth_settings = $this->get_plugin_options( 'single admin', 'allow override' );
@@ -1070,7 +1070,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				update_option( 'auth_settings_advanced_public_notice', false );
 
 				// We've determined that the current user has access, so simply return to grant access.
-				return;
+				return $wp;
 			}
 
 			// We've determined that the current user doesn't have access, so we deal with them now.
@@ -1105,7 +1105,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				} else {
 					update_option( 'auth_settings_advanced_public_notice', true );
 				}
-				return;
+				return $wp;
 			}
 
 			// Check to see if any category assigned to the requested page is public. If so, show it.
@@ -1117,7 +1117,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 					} else {
 						update_option( 'auth_settings_advanced_public_notice', true );
 					}
-					return;
+					return $wp;
 				}
 			}
 
