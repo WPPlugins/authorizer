@@ -3,7 +3,7 @@
 Plugin Name: Authorizer
 Plugin URI: https://github.com/figureone/authorizer
 Description: Authorizer limits login attempts, restricts access to specified users, and authenticates against external sources (e.g., Google, LDAP, or CAS).
-Version: 2.3.10
+Version: 2.3.11
 Author: Paul Ryan
 Author URI: http://www.linkedin.com/in/paulrryan/
 License: GPL2
@@ -395,7 +395,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 
 			// Skip to WordPress authentication if we don't have an externally
 			// authenticated user.
-			if ( count( $externally_authenticated_emails ) < 1 ) {
+			if ( count( array_filter( $externally_authenticated_emails ) ) < 1 ) {
 				return null;
 			}
 
