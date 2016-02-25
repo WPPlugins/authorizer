@@ -427,10 +427,12 @@ function save_auth_multisite_settings( caller ) {
 	var cas_host = $( '#auth_settings_cas_host' ).val();
 	var cas_port = $( '#auth_settings_cas_port' ).val();
 	var cas_path = $( '#auth_settings_cas_path' ).val();
+	var cas_version = $( '#auth_settings_cas_version' ).val();
 	var cas_attr_email = $( '#auth_settings_cas_attr_email' ).val();
 	var cas_attr_first_name = $( '#auth_settings_cas_attr_first_name' ).val();
 	var cas_attr_last_name = $( '#auth_settings_cas_attr_last_name' ).val();
 	var cas_attr_update_on_login = $( '#auth_settings_cas_attr_update_on_login' ).is( ':checked' ) ? '1' : '';
+	var cas_auto_login = $( '#auth_settings_cas_auto_login' ).is( ':checked' ) ? '1' : '';
 
 	var ldap = $( '#auth_settings_ldap' ).is( ':checked' ) ? '1' : '';
 	var ldap_host = $( '#auth_settings_ldap_host' ).val();
@@ -471,10 +473,12 @@ function save_auth_multisite_settings( caller ) {
 		'cas_host': cas_host,
 		'cas_port': cas_port,
 		'cas_path': cas_path,
+		'cas_version': cas_version,
 		'cas_attr_email': cas_attr_email,
 		'cas_attr_first_name': cas_attr_first_name,
 		'cas_attr_last_name': cas_attr_last_name,
 		'cas_attr_update_on_login': cas_attr_update_on_login,
+		'cas_auto_login': cas_auto_login,
 		'ldap': ldap,
 		'ldap_host': ldap_host,
 		'ldap_port': ldap_port,
@@ -666,10 +670,12 @@ jQuery( document ).ready( function( $ ) {
 	var auth_settings_external_cas_host = $( '#auth_settings_cas_host' ).closest( 'tr' );
 	var auth_settings_external_cas_port = $( '#auth_settings_cas_port' ).closest( 'tr' );
 	var auth_settings_external_cas_path = $( '#auth_settings_cas_path' ).closest( 'tr' );
+	var auth_settings_external_cas_version = $( '#auth_settings_cas_version' ).closest( 'tr' );
 	var auth_settings_external_cas_attr_email = $( '#auth_settings_cas_attr_email' ).closest( 'tr' );
 	var auth_settings_external_cas_attr_first_name = $( '#auth_settings_cas_attr_first_name' ).closest( 'tr' );
 	var auth_settings_external_cas_attr_last_name = $( '#auth_settings_cas_attr_last_name' ).closest( 'tr' );
 	var auth_settings_external_cas_attr_update_on_login = $( '#auth_settings_cas_attr_update_on_login' ).closest( 'tr' );
+	var auth_settings_external_cas_auto_login = $( '#auth_settings_cas_auto_login' ).closest( 'tr' );
 	var auth_settings_external_ldap = $( '#auth_settings_ldap' ).closest( 'tr' );
 	var auth_settings_external_ldap_host = $( '#auth_settings_ldap_host' ).closest( 'tr' );
 	var auth_settings_external_ldap_port = $( '#auth_settings_ldap_port' ).closest( 'tr' );
@@ -704,10 +710,12 @@ jQuery( document ).ready( function( $ ) {
 	$( 'th, td', auth_settings_external_cas_host ).wrapInner( '<div class="animated_wrapper" />' );
 	$( 'th, td', auth_settings_external_cas_port ).wrapInner( '<div class="animated_wrapper" />' );
 	$( 'th, td', auth_settings_external_cas_path ).wrapInner( '<div class="animated_wrapper" />' );
+	$( 'th, td', auth_settings_external_cas_version ).wrapInner( '<div class="animated_wrapper" />' );
 	$( 'th, td', auth_settings_external_cas_attr_email ).wrapInner( '<div class="animated_wrapper" />' );
 	$( 'th, td', auth_settings_external_cas_attr_first_name ).wrapInner( '<div class="animated_wrapper" />' );
 	$( 'th, td', auth_settings_external_cas_attr_last_name ).wrapInner( '<div class="animated_wrapper" />' );
 	$( 'th, td', auth_settings_external_cas_attr_update_on_login ).wrapInner( '<div class="animated_wrapper" />' );
+	$( 'th, td', auth_settings_external_cas_auto_login ).wrapInner( '<div class="animated_wrapper" />' );
 	$( 'th, td', auth_settings_external_ldap_host ).wrapInner( '<div class="animated_wrapper" />' );
 	$( 'th, td', auth_settings_external_ldap_port ).wrapInner( '<div class="animated_wrapper" />' );
 	$( 'th, td', auth_settings_external_ldap_search_base ).wrapInner( '<div class="animated_wrapper" />' );
@@ -761,10 +769,12 @@ jQuery( document ).ready( function( $ ) {
 		animate_option( 'hide_immediately', auth_settings_external_cas_host );
 		animate_option( 'hide_immediately', auth_settings_external_cas_port );
 		animate_option( 'hide_immediately', auth_settings_external_cas_path );
+		animate_option( 'hide_immediately', auth_settings_external_cas_version );
 		animate_option( 'hide_immediately', auth_settings_external_cas_attr_email );
 		animate_option( 'hide_immediately', auth_settings_external_cas_attr_first_name );
 		animate_option( 'hide_immediately', auth_settings_external_cas_attr_last_name );
 		animate_option( 'hide_immediately', auth_settings_external_cas_attr_update_on_login );
+		animate_option( 'hide_immediately', auth_settings_external_cas_auto_login );
 	}
 
 	// Hide LDAP options if unchecked
@@ -825,10 +835,12 @@ jQuery( document ).ready( function( $ ) {
 		animate_option( action, auth_settings_external_cas_host );
 		animate_option( action, auth_settings_external_cas_port );
 		animate_option( action, auth_settings_external_cas_path );
+		animate_option( action, auth_settings_external_cas_version );
 		animate_option( action, auth_settings_external_cas_attr_email );
 		animate_option( action, auth_settings_external_cas_attr_first_name );
 		animate_option( action, auth_settings_external_cas_attr_last_name );
 		animate_option( action, auth_settings_external_cas_attr_update_on_login );
+		animate_option( action, auth_settings_external_cas_auto_login );
 	});
 
 	// Event handler: Show/hide LDAP options based on checkbox

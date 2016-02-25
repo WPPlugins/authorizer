@@ -3,7 +3,7 @@
 Plugin Name: Authorizer
 Plugin URI: https://github.com/figureone/authorizer
 Description: Authorizer limits login attempts, restricts access to specified users, and authenticates against external sources (e.g., Google, LDAP, or CAS).
-Version: 2.3.12
+Version: 2.4.0
 Author: Paul Ryan
 Author URI: http://www.linkedin.com/in/paulrryan/
 License: GPL2
@@ -35,7 +35,7 @@ Portions forked from Limit Login Attempts: http://wordpress.org/plugins/limit-lo
 // Add phpCAS library if it's not included.
 // @see https://wiki.jasig.org/display/CASC/phpCAS+installation+guide
 if ( ! defined( 'PHPCAS_VERSION' ) ) {
-	require_once dirname( __FILE__ ) . '/inc/CAS-1.3.3/CAS.php';
+	require_once dirname( __FILE__ ) . '/inc/CAS-1.3.4/CAS.php';
 }
 
 // Add Google API PHP Client if it's not included.
@@ -120,8 +120,12 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			// Modify login page with external auth links (if enabled; e.g., google or cas)
 			add_action( 'login_form', array( $this, 'login_form_add_external_service_links' ) );
 
+			// Redirect to CAS login when visiting login page (only if option is
+			// enabled, CAS is the only service, and WordPress logins are hidden).
+			add_action( 'login_head', array( $this, 'login_head_maybe_redirect_to_cas' ) );
+
 			// Verify current user has access to page they are visiting
-			add_action( 'parse_request', array( $this, 'restrict_access' ), 20 );
+			add_action( 'parse_request', array( $this, 'restrict_access' ), 9 );
 
 			// ajax save options from dashboard widget
 			add_action( 'wp_ajax_update_auth_user', array( $this, 'ajax_update_auth_user' ) );
@@ -817,8 +821,19 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				return new WP_Error( 'cas_not_available', 'CAS is not enabled.' );
 			}
 
+			// Get the CAS server version (default to SAML_VERSION_1_1).
+			// See: https://developer.jasig.org/cas-clients/php/1.3.4/docs/api/group__public.html
+			$cas_version = SAML_VERSION_1_1;
+			if ( $auth_settings['cas_version'] === 'CAS_VERSION_3_0' ) {
+				$cas_version = CAS_VERSION_3_0;
+			} else if ( $auth_settings['cas_version'] === 'CAS_VERSION_2_0' ) {
+				$cas_version = CAS_VERSION_2_0;
+			} else if ( $auth_settings['cas_version'] === 'CAS_VERSION_1_0' ) {
+				$cas_version = CAS_VERSION_1_0;
+			}
+
 			// Set the CAS client configuration
-			phpCAS::client( SAML_VERSION_1_1, $auth_settings['cas_host'], intval( $auth_settings['cas_port'] ), $auth_settings['cas_path'] );
+			phpCAS::client( $cas_version, $auth_settings['cas_host'], intval( $auth_settings['cas_port'] ), $auth_settings['cas_path'] );
 
 			// Update server certificate bundle if it doesn't exist or is older
 			// than 3 months, then use it to ensure CAS server is legitimate.
@@ -837,14 +852,24 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 
 			// Authenticate against CAS
 			try {
-				if ( ! phpCAS::isAuthenticated() && ! phpCAS::checkAuthentication() ) {
+				if ( ! phpCAS::isAuthenticated() ) {
 					phpCAS::forceAuthentication();
 					die();
 				}
 			} catch ( CAS_AuthenticationException $e ) {
-				error_log( 'CAS server returned an Authentication Exception. Details:' );
-				error_log( print_r( $e, true ) );
-				wp_die( 'CAS server returned an Authentication Exception. Details:' . print_r( $e, true ), 'Authentication Exception' );
+				// CAS server threw an error in isAuthenticated(), potentially because
+				// the cached ticket is outdated. Try renewing the authentication.
+				try {
+					phpCAS::renewAuthentication();
+				} catch ( CAS_AuthenticationException $e ) {
+					error_log( 'CAS server returned an Authentication Exception. Details:' );
+					error_log( print_r( $e, true ) );
+
+					// CAS server is throwing errors on this login, so try logging the
+					// user out of CAS and redirecting them to the login page.
+					phpCAS::logoutWithRedirectService( wp_login_url() );
+					die();
+				}
 			}
 
 			// Get the TLD from the CAS host for use in matching email addresses
@@ -1095,8 +1120,6 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		 * @return void
 		 */
 		public function restrict_access( $wp ) {
-			remove_action( 'parse_request', array( $this, 'restrict_access' ), 20 ); // only need it the first time
-
 			// Grab plugin settings.
 			$auth_settings = $this->get_plugin_options( 'single admin', 'allow override' );
 
@@ -1397,10 +1420,10 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				<?php if ( $auth_settings['advanced_hide_wp_login'] === '1' && strpos( $_SERVER['QUERY_STRING'], 'external=wordpress' ) === false ): ?>
 					<style type="text/css">
 						#loginform {
-							padding-bottom: 8px;
+							padding-bottom: 8px !important;
 						}
 						#loginform p>label, #loginform p.forgetmenot, #loginform p.submit, p#nav {
-							display: none;
+							display: none !important;
 						}
 					</style>
 				<?php elseif ( $auth_settings['cas'] === '1' || $auth_settings['google'] === '1' ): ?>
@@ -1410,6 +1433,53 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			<?php
 
 		} // END login_form_add_external_service_links()
+
+
+		/**
+		 * Redirect to CAS login when visiting login page (only if option is
+		 * enabled, CAS is the only service, and WordPress logins are hidden).
+		 */
+		function login_head_maybe_redirect_to_cas() {
+			// Grab plugin settings.
+			$auth_settings = $this->get_plugin_options( 'single admin', 'allow override' );
+
+			// Check whether we should redirect to CAS.
+			if (
+				array_key_exists( 'cas_auto_login', $auth_settings ) && $auth_settings['cas_auto_login'] === '1' &&
+				array_key_exists( 'cas', $auth_settings ) && $auth_settings['cas'] === '1' &&
+				( ! array_key_exists( 'ldap', $auth_settings ) || $auth_settings['ldap'] !== '1' ) &&
+				( ! array_key_exists( 'google', $auth_settings ) || $auth_settings['google'] !== '1' ) &&
+				array_key_exists( 'advanced_hide_wp_login', $auth_settings ) && $auth_settings['advanced_hide_wp_login'] === '1'
+			) {
+				// Generate CAS authentication URL.
+				$auth_url_cas = 'http' . ( isset( $_SERVER['HTTPS'] ) ? 's' : '' ) . '://' . $_SERVER['HTTP_HOST'] . $_SERVER['REQUEST_URI'];
+
+				// Remove force reauth param if it exists so this
+				// authentication attempt doesn't get stopped by WordPress.
+				if ( strpos( $auth_url_cas, 'reauth=1' ) !== false ) {
+					if ( strpos( $auth_url_cas, '&reauth=1' ) !== false ) {
+						// There are parames before reauth, so just remove reauth
+						$auth_url_cas = str_replace( '&reauth=1', '', $auth_url_cas );
+					} elseif ( strpos( $auth_url_cas, '?reauth=1&' ) !== false ) {
+						// Reauth is first param with others behind it, so remove it and next delimiter.
+						$auth_url_cas = str_replace( 'reauth=1&', '', $auth_url_cas );
+					} else {
+						// Reauth is first and only param, so remove it and '?'
+						$auth_url_cas = str_replace( '?reauth=1', '', $auth_url_cas );
+					}
+
+				}
+
+				// Add special param indicating this is CAS authentication attempt.
+				if ( strpos( $auth_url_cas, 'external=cas' ) === false ) {
+					$auth_url_cas .= strpos( $auth_url_cas, '?' ) !== false ? '&external=cas' : '?external=cas';
+				}
+
+				// Redirect to CAS.
+				wp_redirect( $auth_url_cas );
+				exit;
+			}
+		} // END login_head_maybe_redirect_to_cas()
 
 
 		/**
@@ -1632,8 +1702,8 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 
 			if ( $auth_settings['cas'] === '1' ) :
 				// Check if provided CAS URL is accessible.
-				$protocol = $auth_settings['cas_port'] == '80' ? 'http' : 'https';
-				if ( ! $this->url_is_accessible( $protocol . '://' . $auth_settings['cas_host'] . $auth_settings['cas_path'] ) ) :
+				$protocol = in_array( $auth_settings['cas_port'], array( '80', '8080' ) ) ? 'http' : 'https';
+				if ( ! $this->url_is_accessible( $protocol . '://' . $auth_settings['cas_host'] . ':' . $auth_settings['cas_port'] . $auth_settings['cas_path'] ) ) :
 					$authorizer_options_url = $auth_settings['advanced_admin_menu'] === 'settings' ? admin_url( 'options-general.php?page=authorizer' ) : admin_url( '?page=authorizer' );
 					?><div class='notice notice-warning is-dismissible'>
 						<p>Can't reach CAS server. Please provide <a href='<?php echo $authorizer_options_url; ?>&tab=external'>accurate CAS settings</a> if you intend to use it.</p>
@@ -1845,6 +1915,13 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				'auth_settings_external' // Section this setting is shown on
 			);
 			add_settings_field(
+				'auth_settings_cas_version', // HTML element ID
+				'CAS server version', // HTML element Title
+				array( $this, 'print_select_cas_version' ), // Callback (echos form element)
+				'authorizer', // Page this setting is shown on (slug)
+				'auth_settings_external' // Section this setting is shown on
+			);
+			add_settings_field(
 				'auth_settings_cas_attr_email', // HTML element ID
 				'CAS attribute containing email address', // HTML element Title
 				array( $this, 'print_text_cas_attr_email' ), // Callback (echos form element)
@@ -1869,6 +1946,13 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				'auth_settings_cas_attr_update_on_login', // HTML element ID
 				'CAS attribute update', // HTML element Title
 				array( $this, 'print_checkbox_cas_attr_update_on_login' ), // Callback (echos form element)
+				'authorizer', // Page this setting is shown on (slug)
+				'auth_settings_external' // Section this setting is shown on
+			);
+			add_settings_field(
+				'auth_settings_cas_auto_login', // HTML element ID
+				'CAS automatic login', // HTML element Title
+				array( $this, 'print_checkbox_cas_auto_login' ), // Callback (echos form element)
 				'authorizer', // Page this setting is shown on (slug)
 				'auth_settings_external' // Section this setting is shown on
 			);
@@ -2130,6 +2214,9 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			if ( ! array_key_exists( 'cas_path', $auth_settings ) ) {
 				$auth_settings['cas_path'] = '';
 			}
+			if ( ! array_key_exists( 'cas_version', $auth_settings ) ) {
+				$auth_settings['cas_version'] = 'SAML_VERSION_1_1';
+			}
 			if ( ! array_key_exists( 'cas_attr_email', $auth_settings ) ) {
 				$auth_settings['cas_attr_email'] = '';
 			}
@@ -2141,6 +2228,9 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			}
 			if ( ! array_key_exists( 'cas_attr_update_on_login', $auth_settings ) ) {
 				$auth_settings['cas_attr_update_on_login'] = '';
+			}
+			if ( ! array_key_exists( 'cas_auto_login', $auth_settings ) ) {
+				$auth_settings['cas_auto_login'] = '';
 			}
 
 			if ( ! array_key_exists( 'ldap_host', $auth_settings ) ) {
@@ -2274,6 +2364,9 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				if ( ! array_key_exists( 'cas_path', $auth_multisite_settings ) ) {
 					$auth_multisite_settings['cas_path'] = '';
 				}
+				if ( ! array_key_exists( 'cas_version', $auth_multisite_settings ) ) {
+					$auth_multisite_settings['cas_version'] = 'SAML_VERSION_1_1';
+				}
 				if ( ! array_key_exists( 'cas_attr_email', $auth_multisite_settings ) ) {
 					$auth_multisite_settings['cas_attr_email'] = '';
 				}
@@ -2285,6 +2378,9 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				}
 				if ( ! array_key_exists( 'cas_attr_update_on_login', $auth_multisite_settings ) ) {
 					$auth_multisite_settings['cas_attr_update_on_login'] = '';
+				}
+				if ( ! array_key_exists( 'cas_auto_login', $auth_multisite_settings ) ) {
+					$auth_multisite_settings['cas_auto_login'] = '';
 				}
 				if ( ! array_key_exists( 'ldap_host', $auth_multisite_settings ) ) {
 					$auth_multisite_settings['ldap_host'] = '';
@@ -2422,6 +2518,11 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			// Sanitize CAS attribute update (checkbox: value can only be '1' or empty string)
 			if ( array_key_exists( 'cas_attr_update_on_login', $auth_settings ) && strlen( $auth_settings['cas_attr_update_on_login'] ) > 0 ) {
 				$auth_settings['cas_attr_update_on_login'] = '1';
+			}
+
+			// Sanitize CAS auto-login (checkbox: value can only be '1' or empty string)
+			if ( array_key_exists( 'cas_auto_login', $auth_settings ) && strlen( $auth_settings['cas_auto_login'] ) > 0 ) {
+				$auth_settings['cas_auto_login'] = '1';
 			}
 
 			// Sanitize LDAP Host setting
@@ -3150,6 +3251,20 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="/cas" /><?php
 		} // END print_text_cas_path()
 
+		function print_select_cas_version( $args = '' ) {
+			// Get plugin option.
+			$option = 'cas_version';
+			$auth_settings_option = $this->get_plugin_option( $option );
+
+			// Print option elements.
+			?><select id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]">
+				<option value="SAML_VERSION_1_1" <?php selected( $auth_settings_option, 'SAML_VERSION_1_1' ); ?>>SAML_VERSION_1_1</option>
+				<option value="CAS_VERSION_3_0" <?php selected( $auth_settings_option, 'CAS_VERSION_3_0' ); ?>>CAS_VERSION_3_0</option>
+				<option value="CAS_VERSION_2_0" <?php selected( $auth_settings_option, 'CAS_VERSION_2_0' ); ?>>CAS_VERSION_2_0</option>
+				<option value="CAS_VERSION_1_0" <?php selected( $auth_settings_option, 'CAS_VERSION_1_0' ); ?>>CAS_VERSION_1_0</option>
+			</select><?php
+		} // END print_select_cas_version()
+
 		function print_text_cas_attr_email( $args = '' ) {
 			// Get plugin option.
 			$option = 'cas_attr_email';
@@ -3189,6 +3304,17 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			// Print option elements.
 			?><input type="checkbox" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="1"<?php checked( 1 == $auth_settings_option ); ?> /><label for="auth_settings_<?php echo $option; ?>">Update first and last name fields on login (will overwrite any name the user has supplied in their profile)</label><?php
 		} // END print_checkbox_cas_attr_update_on_login()
+
+		function print_checkbox_cas_auto_login( $args = '' ) {
+			// Get plugin option.
+			$option = 'cas_auto_login';
+			$admin_mode = ( is_array( $args ) && array_key_exists( 'multisite_admin', $args ) && $args['multisite_admin'] === true ) ? 'multisite admin' : 'single admin';
+			$auth_settings_option = $this->get_plugin_option( $option, $admin_mode, 'allow override', 'print overlay' );
+
+			// Print option elements.
+			?><input type="checkbox" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="1"<?php checked( 1 == $auth_settings_option ); ?> /><label for="auth_settings_<?php echo $option; ?>">Immediately redirect to CAS login form if it's the only enabled external service and WordPress logins are hidden</label>
+			<p><small>Note: This feature will only work if you have checked "Hide WordPress Logins" in Advanced settings, and if CAS is the only enabled service (i.e., no Google or LDAP). If you have enabled CAS Single Sign-On (SSO), and a user has already logged into CAS elsewhere, enabling this feature will allow automatic logins without any user interaction.</p><?php
+		} // END print_checkbox_cas_auto_login()
 
 
 		function print_checkbox_auth_external_ldap( $args = '' ) {
@@ -3714,6 +3840,10 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 								<td><?php $this->print_text_cas_path( array( 'multisite_admin' => true ) ); ?></td>
 							</tr>
 							<tr>
+								<th scope="row">CAS server version</th>
+								<td><?php $this->print_select_cas_version( array( 'multisite_admin' => true ) ); ?></td>
+							</tr>
+							<tr>
 								<th scope="row">CAS attribute containing email</th>
 								<td><?php $this->print_text_cas_attr_email( array( 'multisite_admin' => true ) ); ?></td>
 							</tr>
@@ -3728,6 +3858,10 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 							<tr>
 								<th scope="row">CAS attribute update</th>
 								<td><?php $this->print_checkbox_cas_attr_update_on_login( array( 'multisite_admin' => true ) ); ?></td>
+							</tr>
+							<tr>
+								<th scope="row">CAS automatic login</th>
+								<td><?php $this->print_checkbox_cas_auto_login( array( 'multisite_admin' => true ) ); ?></td>
 							</tr>
 							<tr>
 								<th scope="row">LDAP Logins</th>
@@ -3847,10 +3981,12 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				'cas_host',
 				'cas_port',
 				'cas_path',
+				'cas_version',
 				'cas_attr_email',
 				'cas_attr_first_name',
 				'cas_attr_last_name',
 				'cas_attr_update_on_login',
+				'cas_auto_login',
 				'ldap',
 				'ldap_host',
 				'ldap_port',
@@ -4430,10 +4566,12 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 					$auth_settings['cas_host'] = $auth_multisite_settings['cas_host'];
 					$auth_settings['cas_port'] = $auth_multisite_settings['cas_port'];
 					$auth_settings['cas_path'] = $auth_multisite_settings['cas_path'];
+					$auth_settings['cas_version'] = $auth_multisite_settings['cas_version'];
 					$auth_settings['cas_attr_email'] = $auth_multisite_settings['cas_attr_email'];
 					$auth_settings['cas_attr_first_name'] = $auth_multisite_settings['cas_attr_first_name'];
 					$auth_settings['cas_attr_last_name'] = $auth_multisite_settings['cas_attr_last_name'];
 					$auth_settings['cas_attr_update_on_login'] = $auth_multisite_settings['cas_attr_update_on_login'];
+					$auth_settings['cas_auto_login'] = $auth_multisite_settings['cas_auto_login'];
 					$auth_settings['ldap'] = $auth_multisite_settings['ldap'];
 					$auth_settings['ldap_host'] = $auth_multisite_settings['ldap_host'];
 					$auth_settings['ldap_port'] = $auth_multisite_settings['ldap_port'];
@@ -4720,8 +4858,11 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 
 			// Use curl to retrieve the URL.
 			$handle = curl_init( $url );
-			curl_setopt( $handle,  CURLOPT_RETURNTRANSFER, TRUE );
+			$cacert_path = plugin_dir_path( __FILE__ ) . 'inc/cacert.pem';
+			curl_setopt( $handle, CURLOPT_CAINFO, $cacert_path );
+			curl_setopt( $handle, CURLOPT_RETURNTRANSFER, TRUE );
 			curl_setopt( $handle, CURLOPT_SSL_VERIFYPEER, FALSE );
+			curl_setopt( $handle, CURLOPT_CONNECTTIMEOUT, 5 );
 			$response = curl_exec( $handle );
 			$http_code = curl_getinfo( $handle, CURLINFO_HTTP_CODE );
 			curl_close( $handle );
