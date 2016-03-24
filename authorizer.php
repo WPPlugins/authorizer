@@ -3,9 +3,11 @@
 Plugin Name: Authorizer
 Plugin URI: https://github.com/figureone/authorizer
 Description: Authorizer limits login attempts, restricts access to specified users, and authenticates against external sources (e.g., Google, LDAP, or CAS).
-Version: 2.4.0
+Version: 2.5.0
 Author: Paul Ryan
 Author URI: http://www.linkedin.com/in/paulrryan/
+Text Domain: authorizer
+Domain Path: /languages
 License: GPL2
 */
 
@@ -31,6 +33,9 @@ Portions forked from Restricted Site Access plugin: http://wordpress.org/plugins
 Portions forked from wpCAS plugin: http://wordpress.org/extend/plugins/cas-authentication/
 Portions forked from Limit Login Attempts: http://wordpress.org/plugins/limit-login-attempts/
 */
+
+define( 'MULTISITE_ADMIN', 'multisite_admin' );
+define( 'SINGLE_ADMIN', 'single_admin' );
 
 // Add phpCAS library if it's not included.
 // @see https://wiki.jasig.org/display/CASC/phpCAS+installation+guide
@@ -91,6 +96,9 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			}
 
 			// Register actions.
+
+			// Enable localization. Translation files stored in /languages.
+			add_action( 'plugins_loaded', array( $this, 'load_textdomain' ) );
 
 			// Perform plugin updates if newer version installed.
 			add_action( 'plugins_loaded', array( $this, 'auth_update_check' ) );
@@ -161,7 +169,16 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 
 			// Create login cookie (used by google login)
 			if ( ! isset( $_COOKIE['login_unique'] ) ) {
-				setcookie( 'login_unique', $this->get_cookie_value(), time()+1800, '/', defined( COOKIE_DOMAIN ) ? COOKIE_DOMAIN : '' );
+				setcookie( 'login_unique', $this->get_cookie_value(), time()+1800, '/', defined( 'COOKIE_DOMAIN' ) ? COOKIE_DOMAIN : '' );
+			}
+
+			// Remove user from authorizer lists when that user is deleted in WordPress.
+			add_action( 'delete_user', array( $this, 'remove_user_from_authorizer_when_deleted' ) );
+
+			// Remove multisite user from authorizer lists when that user is deleted from Network Users.
+			if ( is_multisite() ) {
+				add_action( 'remove_user_from_blog', array( $this, 'remove_network_user_from_site_when_removed' ), 10, 2 );
+				add_action( 'wpmu_delete_user', array( $this, 'remove_network_user_from_authorizer_when_deleted' ) );
 			}
 
 		} // END __construct()
@@ -210,10 +227,10 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		private function add_wp_users_to_approved_list() {
 			// Add current WordPress users to the approved list.
 			$auth_multisite_settings_access_users_approved = is_multisite() ? get_blog_option( BLOG_ID_CURRENT_SITE, 'auth_multisite_settings_access_users_approved', array() ) : array();
-			$auth_settings_access_users_pending = $this->get_plugin_option( 'access_users_pending', 'single admin' );
-			$auth_settings_access_users_approved = $this->get_plugin_option( 'access_users_approved', 'single admin' );
-			$auth_settings_access_users_blocked = $this->get_plugin_option( 'access_users_blocked', 'single admin' );
-			$default_role = $this->get_plugin_option( 'access_default_role', 'single admin', 'allow override' );
+			$auth_settings_access_users_pending = $this->get_plugin_option( 'access_users_pending', SINGLE_ADMIN );
+			$auth_settings_access_users_approved = $this->get_plugin_option( 'access_users_approved', SINGLE_ADMIN );
+			$auth_settings_access_users_blocked = $this->get_plugin_option( 'access_users_blocked', SINGLE_ADMIN );
+			$default_role = $this->get_plugin_option( 'access_default_role', SINGLE_ADMIN, 'allow override' );
 			$updated = false;
 			foreach ( get_users() as $user ) {
 				// Skip if user is in blocked list.
@@ -309,11 +326,11 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			// pretend they don't exist).
 			if ( $unauthenticated_user_is_blocked ) {
 				remove_filter( 'authenticate', 'wp_authenticate_username_password', 20, 3 );
-				return new WP_Error( 'empty_password', __( '<strong>ERROR</strong>: Incorrect username or password.' ) );
+				return new WP_Error( 'empty_password', __( '<strong>ERROR</strong>: Incorrect username or password.', 'authorizer' ) );
 			}
 
 			// Grab plugin settings.
-			$auth_settings = $this->get_plugin_options( 'single admin', 'allow override' );
+			$auth_settings = $this->get_plugin_options( SINGLE_ADMIN, 'allow override' );
 
 			// Make sure $last_attempt (time) and $num_attempts are positive integers.
 			// Note: this addresses resetting them if either is unset from above.
@@ -341,14 +358,32 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				// trigger the wp_login_failed hook, which would continue to
 				// increment the failed attempt count.
 				remove_filter( 'authenticate', 'wp_authenticate_username_password', 20, 3 );
-				return new WP_Error( 'empty_password', sprintf( __( '<strong>ERROR</strong>: There have been too many invalid login attempts for the username <strong>%1$s</strong>. Please wait <strong id="seconds_remaining" data-seconds="%2$s">%3$s</strong> before trying again. <a href="%4$s" title="Password Lost and Found">Lost your password</a>?' ), $username, $seconds_remaining_long_lockout, $this->seconds_as_sentence( $seconds_remaining_long_lockout ), wp_lostpassword_url() ) );
+				return new WP_Error(
+					'empty_password',
+					sprintf(
+						__( '<strong>ERROR</strong>: There have been too many invalid login attempts for the username <strong>%1$s</strong>. Please wait <strong id="seconds_remaining" data-seconds="%2$s">%3$s</strong> before trying again. <a href="%4$s" title="Password Lost and Found">Lost your password</a>?', 'authorizer' ),
+						$username,
+						$seconds_remaining_long_lockout,
+						$this->seconds_as_sentence( $seconds_remaining_long_lockout ),
+						wp_lostpassword_url()
+					)
+				);
 			} elseif ( $is_login_attempt && $num_attempts > $num_attempts_short_lockout && $seconds_remaining_short_lockout > 0 ) {
 				// Normal lockout (1st round of invalid attempts reached)
 				// Note: set the error code to 'empty_password' so it doesn't
 				// trigger the wp_login_failed hook, which would continue to
 				// increment the failed attempt count.
 				remove_filter( 'authenticate', 'wp_authenticate_username_password', 20, 3 );
-				return new WP_Error( 'empty_password', sprintf( __( '<strong>ERROR</strong>: There have been too many invalid login attempts for the username <strong>%1$s</strong>. Please wait <strong id="seconds_remaining" data-seconds="%2$s">%3$s</strong> before trying again. <a href="%4$s" title="Password Lost and Found">Lost your password</a>?' ), $username, $seconds_remaining_short_lockout, $this->seconds_as_sentence( $seconds_remaining_short_lockout ), wp_lostpassword_url() ) );
+				return new WP_Error(
+					'empty_password',
+					sprintf(
+						__( '<strong>ERROR</strong>: There have been too many invalid login attempts for the username <strong>%1$s</strong>. Please wait <strong id="seconds_remaining" data-seconds="%2$s">%3$s</strong> before trying again. <a href="%4$s" title="Password Lost and Found">Lost your password</a>?', 'authorizer' ),
+						$username,
+						$seconds_remaining_short_lockout,
+						$this->seconds_as_sentence( $seconds_remaining_short_lockout ),
+						wp_lostpassword_url()
+					)
+				);
 			}
 
 			// Start external authentication.
@@ -453,7 +488,8 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		 *
 		 * @param WP_User $user       User to check
 		 * @param [type]  $user_emails Array of user's plaintext emails (in case current user doesn't have a WP account)
-		 * @param [type]  $user_data Array of keys for email(s), username, first_name, last_name, and authenticated_by
+		 * @param [type]  $user_data Array of keys for email, username, first_name, last_name,
+		 *    authenticated_by, google_attributes, cas_attributes, ldap_attributes.
 		 * @return  WP_Error if there was an error on user creation / adding user to blog
 		 *    wp_die() if user does not have access
 		 *    null if user has access (success)
@@ -461,34 +497,64 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		 */
 		private function check_user_access( $user, $user_emails, $user_data = array() ) {
 			// Grab plugin settings.
-			$auth_settings = $this->get_plugin_options( 'single admin', 'allow override' );
+			$auth_settings = $this->get_plugin_options( SINGLE_ADMIN, 'allow override' );
 			$auth_settings_access_users_pending = $this->sanitize_user_list(
-				$this->get_plugin_option( 'access_users_pending', 'single admin' )
+				$this->get_plugin_option( 'access_users_pending', SINGLE_ADMIN )
 			);
 			$auth_settings_access_users_approved = $this->sanitize_user_list(
 				array_merge(
-					$this->get_plugin_option( 'access_users_approved', 'single admin' ),
-					$this->get_plugin_option( 'access_users_approved', 'multisite admin' )
+					$this->get_plugin_option( 'access_users_approved', SINGLE_ADMIN ),
+					$this->get_plugin_option( 'access_users_approved', MULTISITE_ADMIN )
 				)
 			);
+
+			/**
+			 * Filter whether to block the currently logging in user based on any of
+			 * their user attributes.
+			 *
+			 * @param bool $user_is_blocked Whether to block the currently logging in user.
+			 * @param array $user_data User data returned from external service.
+			 */
+			$allow_login = apply_filters( 'authorizer_allow_login', true, $user_data );
 
 			// Check our externally authenticated user against the block list.
 			// If they are blocked, set the relevant user meta field, and show
 			// them an error screen.
 			foreach ( $user_emails as $user_email ) {
-				if ( $this->is_email_in_list( $user_email, 'blocked' ) ) {
-					// If the blocked external user has a WordPress account, change
-					// its password and mark it as blocked.
+				if ( ! $allow_login || $this->is_email_in_list( $user_email, 'blocked' ) ) {
+
+					// Add user to blocked list if it was blocked via the filter.
+					if ( ! $allow_login && ! $this->is_email_in_list( $user_email, 'blocked' ) ) {
+						$auth_settings_access_users_blocked = $this->sanitize_user_list(
+							$this->get_plugin_option( 'access_users_blocked', SINGLE_ADMIN )
+						);
+						array_push( $auth_settings_access_users_blocked, array(
+							'email' => $user_email,
+							'date_added' => date( 'M Y' ),
+						));
+						update_option( 'auth_settings_access_users_blocked', $auth_settings_access_users_blocked );
+					}
+
+					// If the blocked external user has a WordPress account, mark it as
+					// blocked (enforce block in this->authenticate()).
 					if ( $user ) {
-						// Mark user as blocked (enforce block in this->authenticate()).
 						update_user_meta( $user->ID, 'auth_blocked', 'yes' );
 					}
 
 					// Notify user about blocked status and return without authenticating them.
 					$redirect_to = ! empty( $_REQUEST['redirect_to'] ) ? $_REQUEST['redirect_to'] : home_url();
-					$page_title = get_bloginfo( 'name' ) . ' - Access Restricted';
-					$error_message = apply_filters( 'the_content', $auth_settings['access_blocked_redirect_to_message'] );
-					$error_message .= '<hr /><p style="text-align: center;"><a class="button" href="' . wp_logout_url( $redirect_to ) . '">Back</a></p>';
+					$page_title = sprintf(
+						/* translators: %s: Name of blog */
+						__( '%s - Access Restricted', 'authorizer' ),
+						get_bloginfo( 'name' )
+					);
+					$error_message =
+						apply_filters( 'the_content', $auth_settings['access_blocked_redirect_to_message'] ) .
+						'<hr />' .
+						'<p style="text-align: center;">' .
+						'<a class="button" href="' . wp_logout_url( $redirect_to ) . '">' .
+						__( 'Back', 'authorizer' ) .
+						'</a></p>';
 					update_option( 'auth_settings_advanced_login_error', $error_message );
 					wp_die( $error_message, $page_title );
 				}
@@ -676,9 +742,19 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 						foreach ( get_users( array( 'role' => $auth_settings['access_role_receive_pending_emails'] ) ) as $user_recipient ) {
 							wp_mail(
 								$user_recipient->user_email,
-								"Action required: Pending user {$pending_user['email']} at $site_name",
-								"A new user has tried to access the $site_name site you manage at:\n$site_url\n\n" .
-								"Please log in to approve or deny their request:\n$authorizer_options_url\n"
+								sprintf(
+									/* translators: 1: User email 2: Name of site */
+									__( 'Action required: Pending user %1$s at %2$s', 'authorizer' ),
+									$pending_user['email'],
+									$site_name
+								),
+								sprintf(
+									/* translators: 1: Name of site 2: URL of site 3: URL of authorizer */
+									__( 'A new user has tried to access the %1$s site you manage at:\n%2$s\n\nPlease log in to approve or deny their request:\n%3$s\n', 'authorizer' ),
+									$site_name,
+									$site_url,
+									$authorizer_options_url
+								)
 							);
 						}
 					}
@@ -686,15 +762,20 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 					// Notify user about pending status and return without authenticating them.
 					$redirect_to = ! empty( $_REQUEST['redirect_to'] ) ? $_REQUEST['redirect_to'] : home_url();
 					$page_title = get_bloginfo( 'name' ) . ' - Access Pending';
-					$error_message = apply_filters( 'the_content', $auth_settings['access_pending_redirect_to_message'] );
-					$error_message .= '<hr /><p style="text-align: center;"><a class="button" href="' . wp_logout_url( $redirect_to ) . '">Back</a></p>';
+					$error_message =
+						apply_filters( 'the_content', $auth_settings['access_pending_redirect_to_message'] ) .
+						'<hr />' .
+						'<p style="text-align: center;">' .
+						'<a class="button" href="' . wp_logout_url( $redirect_to ) . '">' .
+						__( 'Back', 'authorizer' ) .
+						'</a></p>';
 					update_option( 'auth_settings_advanced_login_error', $error_message );
 					wp_die( $error_message, $page_title );
 				}
 			}
 
 			// Sanity check: if we made it here without returning, something has gone wrong.
-			return new WP_Error( 'invalid_login', 'Invalid login attempted.' );
+			return new WP_Error( 'invalid_login', __( 'Invalid login attempted.', 'authorizer' ) );
 
 		} // END check_user_access()
 
@@ -726,7 +807,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			}
 
 			// Grab plugin settings.
-			$auth_settings = $this->get_plugin_options( 'single admin', 'allow override' );
+			$auth_settings = $this->get_plugin_options( SINGLE_ADMIN, 'allow override' );
 
 			// Build the Google Client.
 			$client = new Google_Client();
@@ -774,7 +855,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 
 			// No token, so this is not a succesful Google login.
 			if ( is_null( $token ) ) {
-				return new WP_Error( 'no_google_login', 'No Google credentials provided.' );
+				return new WP_Error( 'no_google_login', __( 'No Google credentials provided.', 'authorizer' ) );
 			}
 
 			// Build the Google Client.
@@ -789,7 +870,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 
 			// Invalid ticket, so this in not a successful Google login.
 			if ( ! $ticket ) {
-				return new WP_Error( 'invalid_google_login', 'Invalid Google credentials provided.' );
+				return new WP_Error( 'invalid_google_login', __( 'Invalid Google credentials provided.', 'authorizer' ) );
 			}
 
 			// Get email address
@@ -803,6 +884,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				'first_name' => '',
 				'last_name' => '',
 				'authenticated_by' => 'google',
+				'google_attributes' => $attributes,
 			);
 		} // END custom_authenticate_google()
 
@@ -818,7 +900,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		private function custom_authenticate_cas( $auth_settings ) {
 			// Move on if CAS hasn't been requested here.
 			if ( empty( $_GET['external'] ) || $_GET['external'] !== 'cas' ) {
-				return new WP_Error( 'cas_not_available', 'CAS is not enabled.' );
+				return new WP_Error( 'cas_not_available', __( 'CAS is not enabled.', 'authorizer' ) );
 			}
 
 			// Get the CAS server version (default to SAML_VERSION_1_1).
@@ -845,7 +927,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				if ( $cacert_contents !== false ) {
 					file_put_contents( $cacert_path, $cacert_contents );
 				} else {
-					return new WP_Error( 'cannot_update_cacert', 'Unable to update outdated server certificates from http://curl.haxx.se/ca/cacert.pem.' );
+					return new WP_Error( 'cannot_update_cacert', __( 'Unable to update outdated server certificates from http://curl.haxx.se/ca/cacert.pem.', 'authorizer' ) );
 				}
 			}
 			phpCAS::setCasServerCACert( $cacert_path );
@@ -862,7 +944,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				try {
 					phpCAS::renewAuthentication();
 				} catch ( CAS_AuthenticationException $e ) {
-					error_log( 'CAS server returned an Authentication Exception. Details:' );
+					error_log( __( 'CAS server returned an Authentication Exception. Details:', 'authorizer' ) );
 					error_log( print_r( $e, true ) );
 
 					// CAS server is throwing errors on this login, so try logging the
@@ -914,6 +996,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				'first_name' => $first_name,
 				'last_name' => $last_name,
 				'authenticated_by' => 'cas',
+				'cas_attributes' => $cas_attributes,
 			);
 		} // END custom_authenticate_cas()
 
@@ -942,14 +1025,14 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				return null;
 			}
 			if ( empty( $password ) ) {
-				return new WP_Error( 'empty_password', 'You must provide a password.' );
+				return new WP_Error( 'empty_password', __( 'You must provide a password.', 'authorizer' ) );
 			}
 
 			// Make sure php5-ldap extension is installed on server.
 			if ( ! function_exists( 'ldap_connect' ) ) {
 				// Note: this error message won't get shown to the user because
 				// authenticate will fall back to WP auth when this fails.
-				return new WP_Error( 'ldap_not_installed', 'LDAP logins are disabled because this server does not support them.' );
+				return new WP_Error( 'ldap_not_installed', __( 'LDAP logins are disabled because this server does not support them.', 'authorizer' ) );
 			}
 
 			// Authenticate against LDAP using options provided in plugin settings.
@@ -978,7 +1061,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			$result = @ldap_bind( $ldap, $bind_rdn, $bind_password );
 			if ( ! $result ) {
 				// Can't connect to LDAP, so fall back to WordPress authentication.
-				return new WP_Error( 'ldap_error', 'Could not authenticate using LDAP.' );
+				return new WP_Error( 'ldap_error', __( 'Could not authenticate using LDAP.', 'authorizer' ) );
 			}
 			// Look up the bind DN (and first/last name) of the user trying to
 			// log in by performing an LDAP search for the login username in
@@ -1003,7 +1086,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 
 			// If we didn't find any users in ldap, exit with error (rely on default wordpress authentication)
 			if ( $ldap_entries['count'] < 1 ) {
-				return new WP_Error( 'no_ldap', 'No LDAP user found.' );
+				return new WP_Error( 'no_ldap', __( 'No LDAP user found.', 'authorizer' ) );
 			}
 
 			// Get the bind dn and first/last names; if there are multiple results returned, just get the last one.
@@ -1029,7 +1112,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				// through to wp authentication after failing LDAP (since
 				// this could be a local account that happens to be the
 				// same name as an LDAP user).
-				return new WP_Error( 'using_wp_authentication', 'Moving on to WordPress authentication...' );
+				return new WP_Error( 'using_wp_authentication', __( 'Moving on to WordPress authentication.', 'authorizer' ) );
 			}
 
 			// User successfully authenticated against LDAP, so set the relevant variables.
@@ -1046,6 +1129,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				'first_name' => $first_name,
 				'last_name' => $last_name,
 				'authenticated_by' => 'ldap',
+				'ldap_attributes' => $ldap_entries,
 			);
 		} // END custom_authenticate_ldap()
 
@@ -1057,7 +1141,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		 */
 		public function custom_logout() {
 			// Grab plugin settings.
-			$auth_settings = $this->get_plugin_options( 'single admin', 'allow override' );
+			$auth_settings = $this->get_plugin_options( SINGLE_ADMIN, 'allow override' );
 
 			// Reset option containing old error messages.
 			delete_option( 'auth_settings_advanced_login_error' );
@@ -1121,7 +1205,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		 */
 		public function restrict_access( $wp ) {
 			// Grab plugin settings.
-			$auth_settings = $this->get_plugin_options( 'single admin', 'allow override' );
+			$auth_settings = $this->get_plugin_options( SINGLE_ADMIN, 'allow override' );
 
 			// Grab current user.
 			$current_user = wp_get_current_user();
@@ -1212,11 +1296,33 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				}
 			}
 
+			// Check to see if this page can't be found and nonexistent (404) pages are public.
+			if ( strlen( $current_page_name ) > 0 && strlen( $current_page_id ) < 1 ) {
+				if ( in_array( 'auth_public_404', $auth_settings['access_public_pages'] ) ) {
+					if ( $auth_settings['access_public_warning'] === 'no_warning' ) {
+						update_option( 'auth_settings_advanced_public_notice', false );
+					} else {
+						update_option( 'auth_settings_advanced_public_notice', true );
+					}
+					return $wp;
+				}
+
+			}
+
 			$current_path = empty( $_SERVER['REQUEST_URI'] ) ? home_url() : $_SERVER['REQUEST_URI'];
 			if ( $auth_settings['access_redirect'] === 'message' ) {
-				$page_title = get_bloginfo( 'name' ) . ' - Access Restricted';
-				$error_message = apply_filters( 'the_content', $auth_settings['access_redirect_to_message'] );
-				$error_message .= '<hr /><p style="text-align:center;margin-bottom:-15px;"><a class="button" href="' . wp_login_url( $current_path ) . '">Log In</a></p>';
+				$page_title = sprintf(
+					/* translators: %s: Name of blog */
+					__( '%s - Access Restricted', 'authorizer' ),
+					get_bloginfo( 'name' )
+				);
+				$error_message =
+					apply_filters( 'the_content', $auth_settings['access_redirect_to_message'] ) .
+					'<hr />' .
+					'<p style="text-align: center;margin-bottom: -15px;">' .
+					'<a class="button" href="' . wp_login_url( $current_path ) . '">' .
+					__( 'Log In', 'authorizer' ) .
+					'</a></p>';
 				wp_die( $error_message, $page_title );
 			} else { // if ( $auth_settings['access_redirect'] === 'login' ) {
 				wp_redirect( wp_login_url( $current_path ), 302 );
@@ -1244,8 +1350,6 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		function show_advanced_login_error( $errors ) {
 			$error = get_option( 'auth_settings_advanced_login_error' );
 			delete_option( 'auth_settings_advanced_login_error' );
-
-			//$errors .= '    ' . $error . "<br />\n";
 			$errors = '    ' . $error . "<br />\n";
 			return $errors;
 		} // END show_advance_login_error()
@@ -1278,7 +1382,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		 */
 		function login_enqueue_scripts_and_styles() {
 			// Grab plugin settings.
-			$auth_settings = $this->get_plugin_options( 'single admin', 'allow override' );
+			$auth_settings = $this->get_plugin_options( SINGLE_ADMIN, 'allow override' );
 
 			// Enqueue scripts appearing on wp-login.php.
 			wp_enqueue_script( 'auth_login_scripts', plugins_url( '/js/authorizer-login.js', __FILE__ ), array( 'jquery' ), '2.3.2' );
@@ -1335,7 +1439,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		 */
 		function load_login_footer_js() {
 			// Grab plugin settings.
-			$auth_settings = $this->get_plugin_options( 'single admin', 'allow override' ); ?>
+			$auth_settings = $this->get_plugin_options( SINGLE_ADMIN, 'allow override' ); ?>
 			<?php if ( $auth_settings['google'] === '1' ): ?>
 				<script type="text/javascript">
 					// Reload login page if reauth querystring param exists,
@@ -1355,7 +1459,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 							$.post(ajaxurl, {
 								action: 'process_google_login',
 								'code': authResult['code'],
-								'nonce': $('#nonce_google_auth-<?php echo $this->get_cookie_value(); ?>').val(),
+								'nonce': $('#nonce_google_auth-<?php echo $this->get_cookie_value(); ?>' ).val(),
 							}, function( response ) {
 								// Handle or verify the server response if necessary.
 								//console.log( response );
@@ -1382,7 +1486,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		 */
 		function login_form_add_external_service_links() {
 			// Grab plugin settings.
-			$auth_settings = $this->get_plugin_options( 'single admin', 'allow override' );
+			$auth_settings = $this->get_plugin_options( SINGLE_ADMIN, 'allow override' );
 
 			$auth_url_cas = '';
 			if ( $auth_settings['cas'] === '1' ) {
@@ -1409,12 +1513,21 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			} ?>
 			<div id="auth-external-service-login">
 				<?php if ( $auth_settings['google'] === '1' ): ?>
-					<p><a id="googleplus_button" class="button button-primary button-external button-google"><span class="dashicons dashicons-googleplus"></span><span class="label">Sign in with Google</span></a></p>
+					<p><a id="googleplus_button" class="button button-primary button-external button-google"><span class="dashicons dashicons-googleplus"></span><span class="label"><?php _e( 'Sign in with Google', 'authorizer' ); ?></span></a></p>
 					<?php wp_nonce_field( 'google_csrf_nonce', 'nonce_google_auth-' . $this->get_cookie_value() ); ?>
 				<?php endif; ?>
 
 				<?php if ( $auth_settings['cas'] === '1' ): ?>
-					<p><a class="button button-primary button-external button-cas" href="<?php echo $auth_url_cas; ?>"><span class="dashicons dashicons-lock"></span><span class="label">Sign in with <?php echo $auth_settings['cas_custom_label']; ?></span></a></p>
+					<p><a class="button button-primary button-external button-cas" href="<?php echo $auth_url_cas; ?>">
+						<span class="dashicons dashicons-lock"></span>
+						<span class="label"><?php
+							printf(
+								/* translators: %s: Custom CAS label from authorizer options */
+								__( 'Sign in with %s', 'authorizer' ),
+					 			$auth_settings['cas_custom_label']
+							);
+						?></span>
+					</a></p>
 				<?php endif; ?>
 
 				<?php if ( $auth_settings['advanced_hide_wp_login'] === '1' && strpos( $_SERVER['QUERY_STRING'], 'external=wordpress' ) === false ): ?>
@@ -1427,7 +1540,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 						}
 					</style>
 				<?php elseif ( $auth_settings['cas'] === '1' || $auth_settings['google'] === '1' ): ?>
-					<h3> &mdash; or &mdash; </h3>
+					<h3> &mdash; <?php _e( 'or', 'authorizer' ); ?> &mdash; </h3>
 				<?php endif; ?>
 			</div>
 			<?php
@@ -1441,7 +1554,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		 */
 		function login_head_maybe_redirect_to_cas() {
 			// Grab plugin settings.
-			$auth_settings = $this->get_plugin_options( 'single admin', 'allow override' );
+			$auth_settings = $this->get_plugin_options( SINGLE_ADMIN, 'allow override' );
 
 			// Check whether we should redirect to CAS.
 			if (
@@ -1489,7 +1602,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		 */
 		function update_login_failed_count( $username ) {
 			// Grab plugin settings.
-			$auth_settings = $this->get_plugin_options( 'single admin', 'allow override' );
+			$auth_settings = $this->get_plugin_options( SINGLE_ADMIN, 'allow override' );
 
 			// Get user trying to log in.
 			// If this isn't a real user, update the global failed attempt
@@ -1537,7 +1650,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		 */
 		function custom_lostpassword_url( $lostpassword_url ) {
 			// Grab plugin settings.
-			$auth_settings = $this->get_plugin_options( 'single admin', 'allow override' );
+			$auth_settings = $this->get_plugin_options( SINGLE_ADMIN, 'allow override' );
 
 			if (
 				array_key_exists( 'ldap_lostpassword_url', $auth_settings ) &&
@@ -1569,7 +1682,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		public function plugin_settings_link( $links ) {
 			$admin_menu = $this->get_plugin_option( 'advanced_admin_menu' );
 			$settings_url = $admin_menu === 'settings' ? admin_url( 'options-general.php?page=authorizer' ) : admin_url( 'admin.php?page=authorizer' );
-			array_unshift( $links, '<a href="' . $settings_url . '">Settings</a>' );
+			array_unshift( $links, '<a href="' . $settings_url . '">' . __( 'Settings', 'authorizer' ) . '</a>' );
 			return $links;
 		} // END plugin_settings_link()
 
@@ -1584,7 +1697,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		 * @return array of links to show in the network admin sidebar.
 		 */
 		public function network_admin_plugin_settings_link( $links ) {
-			$settings_link = '<a href="admin.php?page=authorizer">Network Settings</a>';
+			$settings_link = '<a href="admin.php?page=authorizer">' . __( 'Network Settings', 'authorizer' ) . '</a>';
 			array_unshift( $links, $settings_link );
 			return $links;
 		} // END network_admin_plugin_settings_link()
@@ -1626,7 +1739,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		 */
 		public function create_admin_page() { ?>
 			<div class="wrap">
-				<h2>Authorizer Settings</h2>
+				<h2><?php _e( 'Authorizer Settings', 'authorizer' ); ?></h2>
 				<form method="post" action="options.php" autocomplete="off"><?php
 					// This prints out all hidden settings fields
 					// @see http://codex.wordpress.org/Function_Reference/settings_fields
@@ -1682,7 +1795,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 
 			if ( $notice && strlen( $notice ) > 0 ) { ?>
 				<div class="error">
-					<p><?php _e( $notice ); ?></p>
+					<p><?php echo $notice; ?></p>
 				</div><?php
 			}
 		} // END show_advanced_admin_notice()
@@ -1698,7 +1811,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		 */
 		public function admin_notices() {
 			// Grab plugin settings.
-			$auth_settings = $this->get_plugin_options( 'single admin', 'allow override' );
+			$auth_settings = $this->get_plugin_options( SINGLE_ADMIN, 'allow override' );
 
 			if ( $auth_settings['cas'] === '1' ) :
 				// Check if provided CAS URL is accessible.
@@ -1706,7 +1819,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				if ( ! $this->url_is_accessible( $protocol . '://' . $auth_settings['cas_host'] . ':' . $auth_settings['cas_port'] . $auth_settings['cas_path'] ) ) :
 					$authorizer_options_url = $auth_settings['advanced_admin_menu'] === 'settings' ? admin_url( 'options-general.php?page=authorizer' ) : admin_url( '?page=authorizer' );
 					?><div class='notice notice-warning is-dismissible'>
-						<p>Can't reach CAS server. Please provide <a href='<?php echo $authorizer_options_url; ?>&tab=external'>accurate CAS settings</a> if you intend to use it.</p>
+						<p><?php _e( "Can't reach CAS server. Please provide", 'authorizer' ); ?> <a href='<?php echo $authorizer_options_url; ?>&tab=external'><?php _e( 'accurate CAS settings', 'authorizer' ); ?></a> <?php _e( 'if you intend to use it.', 'authorizer' ); ?></p>
 					</div><?php
 				endif;
 			endif;
@@ -1752,49 +1865,49 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			);
 			add_settings_field(
 				'auth_settings_access_who_can_login', // HTML element ID
-				'Who can log into the site?', // HTML element Title
+				__( 'Who can log into the site?', 'authorizer' ), // HTML element Title
 				array( $this, 'print_radio_auth_access_who_can_login' ), // Callback (echos form element)
 				'authorizer', // Page this setting is shown on (slug)
 				'auth_settings_access_login' // Section this setting is shown on
 			);
 			add_settings_field(
 				'auth_settings_access_role_receive_pending_emails', // HTML element ID
-				'Which role should receive email notifications about pending users?', // HTML element Title
+				__( 'Which role should receive email notifications about pending users?', 'authorizer' ), // HTML element Title
 				array( $this, 'print_select_auth_access_role_receive_pending_emails' ), // Callback (echos form element)
 				'authorizer', // Page this setting is shown on (slug)
 				'auth_settings_access_login' // Section this setting is shown on
 			);
 			add_settings_field(
 				'auth_settings_access_pending_redirect_to_message', // HTML element ID
-				'What message should pending users see after attempting to log in?', // HTML element Title
+				__( 'What message should pending users see after attempting to log in?', 'authorizer' ), // HTML element Title
 				array( $this, 'print_wysiwyg_auth_access_pending_redirect_to_message' ), // Callback (echos form element)
 				'authorizer', // Page this setting is shown on (slug)
 				'auth_settings_access_login' // Section this setting is shown on
 			);
 			add_settings_field(
 				'auth_settings_access_blocked_redirect_to_message', // HTML element ID
-				'What message should blocked users see after attempting to log in?', // HTML element Title
+				__( 'What message should blocked users see after attempting to log in?', 'authorizer' ), // HTML element Title
 				array( $this, 'print_wysiwyg_auth_access_blocked_redirect_to_message' ), // Callback (echos form element)
 				'authorizer', // Page this setting is shown on (slug)
 				'auth_settings_access_login' // Section this setting is shown on
 			);
 			add_settings_field(
 				'auth_settings_access_should_email_approved_users', // HTML element ID
-				'Send welcome email to new approved users?', // HTML element Title
+				__( 'Send welcome email to new approved users?', 'authorizer' ), // HTML element Title
 				array( $this, 'print_checkbox_auth_access_should_email_approved_users' ), // Callback (echos form element)
 				'authorizer', // Page this setting is shown on (slug)
 				'auth_settings_access_login' // Section this setting is shown on
 			);
 			add_settings_field(
 				'auth_settings_access_email_approved_users_subject', // HTML element ID
-				'Welcome email subject', // HTML element Title
+				__( 'Welcome email subject', 'authorizer' ), // HTML element Title
 				array( $this, 'print_text_auth_access_email_approved_users_subject' ), // Callback (echos form element)
 				'authorizer', // Page this setting is shown on (slug)
 				'auth_settings_access_login' // Section this setting is shown on
 			);
 			add_settings_field(
 				'auth_settings_access_email_approved_users_body', // HTML element ID
-				'Welcome email body', // HTML element Title
+				__( 'Welcome email body', 'authorizer' ), // HTML element Title
 				array( $this, 'print_wysiwyg_auth_access_email_approved_users_body' ), // Callback (echos form element)
 				'authorizer', // Page this setting is shown on (slug)
 				'auth_settings_access_login' // Section this setting is shown on
@@ -1810,35 +1923,35 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			);
 			add_settings_field(
 				'auth_settings_access_who_can_view', // HTML element ID
-				'Who can view the site?', // HTML element Title
+				__( 'Who can view the site?', 'authorizer' ), // HTML element Title
 				array( $this, 'print_radio_auth_access_who_can_view' ), // Callback (echos form element)
 				'authorizer', // Page this setting is shown on (slug)
 				'auth_settings_access_public' // Section this setting is shown on
 			);
 			add_settings_field(
 				'auth_settings_access_public_pages', // HTML element ID
-				'What pages (if any) should be available to everyone?', // HTML element Title
+				__( 'What pages (if any) should be available to everyone?', 'authorizer' ), // HTML element Title
 				array( $this, 'print_multiselect_auth_access_public_pages' ), // Callback (echos form element)
 				'authorizer', // Page this setting is shown on (slug)
 				'auth_settings_access_public' // Section this setting is shown on
 			);
 			add_settings_field(
 				'auth_settings_access_redirect', // HTML element ID
-				'What happens to people without access when they visit a private page?', // HTML element Title
+				__( 'What happens to people without access when they visit a private page?', 'authorizer' ), // HTML element Title
 				array( $this, 'print_radio_auth_access_redirect' ), // Callback (echos form element)
 				'authorizer', // Page this setting is shown on (slug)
 				'auth_settings_access_public' // Section this setting is shown on
 			);
 			add_settings_field(
 				'auth_settings_access_public_warning', // HTML element ID
-				'What happens to people without access when they visit a public page?', // HTML element Title
+				__( 'What happens to people without access when they visit a public page?', 'authorizer' ), // HTML element Title
 				array( $this, 'print_radio_auth_access_public_warning' ), // Callback (echos form element)
 				'authorizer', // Page this setting is shown on (slug)
 				'auth_settings_access_public' // Section this setting is shown on
 			);
 			add_settings_field(
 				'auth_settings_access_redirect_to_message', // HTML element ID
-				'What message should people without access see?', // HTML element Title
+				__( 'What message should people without access see?', 'authorizer' ), // HTML element Title
 				array( $this, 'print_wysiwyg_auth_access_redirect_to_message' ), // Callback (echos form element)
 				'authorizer', // Page this setting is shown on (slug)
 				'auth_settings_access_public' // Section this setting is shown on
@@ -1853,63 +1966,63 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			);
 			add_settings_field(
 				'auth_settings_access_default_role', // HTML element ID
-				'Default role for new users', // HTML element Title
+				__( 'Default role for new users', 'authorizer' ), // HTML element Title
 				array( $this, 'print_select_auth_access_default_role' ), // Callback (echos form element)
 				'authorizer', // Page this setting is shown on (slug)
 				'auth_settings_external' // Section this setting is shown on
 			);
 			add_settings_field(
 				'auth_settings_external_google', // HTML element ID
-				'Google Logins', // HTML element Title
+				__( 'Google Logins', 'authorizer' ), // HTML element Title
 				array( $this, 'print_checkbox_auth_external_google' ), // Callback (echos form element)
 				'authorizer', // Page this setting is shown on (slug)
 				'auth_settings_external' // Section this setting is shown on
 			);
 			add_settings_field(
 				'auth_settings_google_clientid', // HTML element ID
-				'Google Client ID', // HTML element Title
+				__( 'Google Client ID', 'authorizer' ), // HTML element Title
 				array( $this, 'print_text_google_clientid' ), // Callback (echos form element)
 				'authorizer', // Page this setting is shown on (slug)
 				'auth_settings_external' // Section this setting is shown on
 			);
 			add_settings_field(
 				'auth_settings_google_clientsecret', // HTML element ID
-				'Google Client Secret', // HTML element Title
+				__( 'Google Client Secret', 'authorizer' ), // HTML element Title
 				array( $this, 'print_text_google_clientsecret' ), // Callback (echos form element)
 				'authorizer', // Page this setting is shown on (slug)
 				'auth_settings_external' // Section this setting is shown on
 			);
 			add_settings_field(
 				'auth_settings_external_cas', // HTML element ID
-				'CAS Logins', // HTML element Title
+				__( 'CAS Logins', 'authorizer' ), // HTML element Title
 				array( $this, 'print_checkbox_auth_external_cas' ), // Callback (echos form element)
 				'authorizer', // Page this setting is shown on (slug)
 				'auth_settings_external' // Section this setting is shown on
 			);
 			add_settings_field(
 				'auth_settings_cas_custom_label', // HTML element ID
-				'CAS custom label', // HTML element Title
+				__( 'CAS custom label', 'authorizer' ), // HTML element Title
 				array( $this, 'print_text_cas_custom_label' ), // Callback (echos form element)
 				'authorizer', // Page this setting is shown on (slug)
 				'auth_settings_external' // Section this setting is shown on
 			);
 			add_settings_field(
 				'auth_settings_cas_host', // HTML element ID
-				'CAS server hostname', // HTML element Title
+				__( 'CAS server hostname', 'authorizer' ), // HTML element Title
 				array( $this, 'print_text_cas_host' ), // Callback (echos form element)
 				'authorizer', // Page this setting is shown on (slug)
 				'auth_settings_external' // Section this setting is shown on
 			);
 			add_settings_field(
 				'auth_settings_cas_port', // HTML element ID
-				'CAS server port', // HTML element Title
+				__( 'CAS server port', 'authorizer' ), // HTML element Title
 				array( $this, 'print_text_cas_port' ), // Callback (echos form element)
 				'authorizer', // Page this setting is shown on (slug)
 				'auth_settings_external' // Section this setting is shown on
 			);
 			add_settings_field(
 				'auth_settings_cas_path', // HTML element ID
-				'CAS server path/context', // HTML element Title
+				__( 'CAS server path/context', 'authorizer' ), // HTML element Title
 				array( $this, 'print_text_cas_path' ), // Callback (echos form element)
 				'authorizer', // Page this setting is shown on (slug)
 				'auth_settings_external' // Section this setting is shown on
@@ -1923,126 +2036,126 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			);
 			add_settings_field(
 				'auth_settings_cas_attr_email', // HTML element ID
-				'CAS attribute containing email address', // HTML element Title
+				__( 'CAS attribute containing email address', 'authorizer' ), // HTML element Title
 				array( $this, 'print_text_cas_attr_email' ), // Callback (echos form element)
 				'authorizer', // Page this setting is shown on (slug)
 				'auth_settings_external' // Section this setting is shown on
 			);
 			add_settings_field(
 				'auth_settings_cas_attr_first_name', // HTML element ID
-				'CAS attribute containing first name', // HTML element Title
+				__( 'CAS attribute containing first name', 'authorizer' ), // HTML element Title
 				array( $this, 'print_text_cas_attr_first_name' ), // Callback (echos form element)
 				'authorizer', // Page this setting is shown on (slug)
 				'auth_settings_external' // Section this setting is shown on
 			);
 			add_settings_field(
 				'auth_settings_cas_attr_last_name', // HTML element ID
-				'CAS attribute containing last name', // HTML element Title
+				__( 'CAS attribute containing last name', 'authorizer' ), // HTML element Title
 				array( $this, 'print_text_cas_attr_last_name' ), // Callback (echos form element)
 				'authorizer', // Page this setting is shown on (slug)
 				'auth_settings_external' // Section this setting is shown on
 			);
 			add_settings_field(
 				'auth_settings_cas_attr_update_on_login', // HTML element ID
-				'CAS attribute update', // HTML element Title
+				__( 'CAS attribute update', 'authorizer' ), // HTML element Title
 				array( $this, 'print_checkbox_cas_attr_update_on_login' ), // Callback (echos form element)
 				'authorizer', // Page this setting is shown on (slug)
 				'auth_settings_external' // Section this setting is shown on
 			);
 			add_settings_field(
 				'auth_settings_cas_auto_login', // HTML element ID
-				'CAS automatic login', // HTML element Title
+				__( 'CAS automatic login', 'authorizer' ), // HTML element Title
 				array( $this, 'print_checkbox_cas_auto_login' ), // Callback (echos form element)
 				'authorizer', // Page this setting is shown on (slug)
 				'auth_settings_external' // Section this setting is shown on
 			);
 			add_settings_field(
 				'auth_settings_external_ldap', // HTML element ID
-				'LDAP Logins', // HTML element Title
+				__( 'LDAP Logins', 'authorizer' ), // HTML element Title
 				array( $this, 'print_checkbox_auth_external_ldap' ), // Callback (echos form element)
 				'authorizer', // Page this setting is shown on (slug)
 				'auth_settings_external' // Section this setting is shown on
 			);
 			add_settings_field(
 				'auth_settings_ldap_host', // HTML element ID
-				'LDAP Host', // HTML element Title
+				__( 'LDAP Host', 'authorizer' ), // HTML element Title
 				array( $this, 'print_text_ldap_host' ), // Callback (echos form element)
 				'authorizer', // Page this setting is shown on (slug)
 				'auth_settings_external' // Section this setting is shown on
 			);
 			add_settings_field(
 				'auth_settings_ldap_port', // HTML element ID
-				'LDAP Port', // HTML element Title
+				__( 'LDAP Port', 'authorizer' ), // HTML element Title
 				array( $this, 'print_text_ldap_port' ), // Callback (echos form element)
 				'authorizer', // Page this setting is shown on (slug)
 				'auth_settings_external' // Section this setting is shown on
 			);
 			add_settings_field(
 				'auth_settings_ldap_search_base', // HTML element ID
-				'LDAP Search Base', // HTML element Title
+				__( 'LDAP Search Base', 'authorizer' ), // HTML element Title
 				array( $this, 'print_text_ldap_search_base' ), // Callback (echos form element)
 				'authorizer', // Page this setting is shown on (slug)
 				'auth_settings_external' // Section this setting is shown on
 			);
 			add_settings_field(
 				'auth_settings_ldap_uid', // HTML element ID
-				'LDAP attribute containing username', // HTML element Title
+				__( 'LDAP attribute containing username', 'authorizer' ), // HTML element Title
 				array( $this, 'print_text_ldap_uid' ), // Callback (echos form element)
 				'authorizer', // Page this setting is shown on (slug)
 				'auth_settings_external' // Section this setting is shown on
 			);
 			add_settings_field(
 				'auth_settings_ldap_attr_email', // HTML element ID
-				'LDAP attribute containing email address', // HTML element Title
+				__( 'LDAP attribute containing email address', 'authorizer' ), // HTML element Title
 				array( $this, 'print_text_ldap_attr_email' ), // Callback (echos form element)
 				'authorizer', // Page this setting is shown on (slug)
 				'auth_settings_external' // Section this setting is shown on
 			);
 			add_settings_field(
 				'auth_settings_ldap_user', // HTML element ID
-				'LDAP Directory User', // HTML element Title
+				__( 'LDAP Directory User', 'authorizer' ), // HTML element Title
 				array( $this, 'print_text_ldap_user' ), // Callback (echos form element)
 				'authorizer', // Page this setting is shown on (slug)
 				'auth_settings_external' // Section this setting is shown on
 			);
 			add_settings_field(
 				'auth_settings_ldap_password', // HTML element ID
-				'LDAP Directory User Password', // HTML element Title
+				__( 'LDAP Directory User Password', 'authorizer' ), // HTML element Title
 				array( $this, 'print_password_ldap_password' ), // Callback (echos form element)
 				'authorizer', // Page this setting is shown on (slug)
 				'auth_settings_external' // Section this setting is shown on
 			);
 			add_settings_field(
 				'auth_settings_ldap_tls', // HTML element ID
-				'Secure Connection (TLS)', // HTML element Title
+				__( 'Secure Connection (TLS)', 'authorizer' ), // HTML element Title
 				array( $this, 'print_checkbox_ldap_tls' ), // Callback (echos form element)
 				'authorizer', // Page this setting is shown on (slug)
 				'auth_settings_external' // Section this setting is shown on
 			);
 			add_settings_field(
 				'auth_settings_ldap_lostpassword_url', // HTML element ID
-				'Custom lost password URL', // HTML element Title
+				__( 'Custom lost password URL', 'authorizer' ), // HTML element Title
 				array( $this, 'print_text_ldap_lostpassword_url' ), // Callback (echos form element)
 				'authorizer', // Page this setting is shown on (slug)
 				'auth_settings_external' // Section this setting is shown on
 			);
 			add_settings_field(
 				'auth_settings_ldap_attr_first_name', // HTML element ID
-				'LDAP attribute containing first name', // HTML element Title
+				__( 'LDAP attribute containing first name', 'authorizer' ), // HTML element Title
 				array( $this, 'print_text_ldap_attr_first_name' ), // Callback (echos form element)
 				'authorizer', // Page this setting is shown on (slug)
 				'auth_settings_external' // Section this setting is shown on
 			);
 			add_settings_field(
 				'auth_settings_ldap_attr_last_name', // HTML element ID
-				'LDAP attribute containing last name', // HTML element Title
+				__( 'LDAP attribute containing last name', 'authorizer' ), // HTML element Title
 				array( $this, 'print_text_ldap_attr_last_name' ), // Callback (echos form element)
 				'authorizer', // Page this setting is shown on (slug)
 				'auth_settings_external' // Section this setting is shown on
 			);
 			add_settings_field(
 				'auth_settings_ldap_attr_update_on_login', // HTML element ID
-				'LDAP attribute update', // HTML element Title
+				__( 'LDAP attribute update', 'authorizer' ), // HTML element Title
 				array( $this, 'print_checkbox_ldap_attr_update_on_login' ), // Callback (echos form element)
 				'authorizer', // Page this setting is shown on (slug)
 				'auth_settings_external' // Section this setting is shown on
@@ -2057,35 +2170,35 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			);
 			add_settings_field(
 				'auth_settings_advanced_lockouts', // HTML element ID
-				'Limit invalid login attempts', // HTML element Title
+				__( 'Limit invalid login attempts', 'authorizer' ), // HTML element Title
 				array( $this, 'print_text_auth_advanced_lockouts' ), // Callback (echos form element)
 				'authorizer', // Page this setting is shown on (slug)
 				'auth_settings_advanced' // Section this setting is shown on
 			);
 			add_settings_field(
 				'auth_settings_advanced_hide_wp_login', // HTML element ID
-				'Hide WordPress Login', // HTML element Title
+				__( 'Hide WordPress Login', 'authorizer' ), // HTML element Title
 				array( $this, 'print_checkbox_auth_advanced_hide_wp_login' ), // Callback (echos form element)
 				'authorizer', // Page this setting is shown on (slug)
 				'auth_settings_advanced' // Section this setting is shown on
 			);
 			add_settings_field(
 				'auth_settings_advanced_branding', // HTML element ID
-				'Custom WordPress login branding', // HTML element Title
+				__( 'Custom WordPress login branding', 'authorizer' ), // HTML element Title
 				array( $this, 'print_radio_auth_advanced_branding' ), // Callback (echos form element)
 				'authorizer', // Page this setting is shown on (slug)
 				'auth_settings_advanced' // Section this setting is shown on
 			);
 			add_settings_field(
 				'auth_settings_advanced_admin_menu', // HTML element ID
-				'Authorizer admin menu item location', // HTML element Title
+				__( 'Authorizer admin menu item location', 'authorizer' ), // HTML element Title
 				array( $this, 'print_radio_auth_advanced_admin_menu' ), // Callback (echos form element)
 				'authorizer', // Page this setting is shown on (slug)
 				'auth_settings_advanced' // Section this setting is shown on
 			);
 			add_settings_field(
 				'auth_settings_advanced_usermeta', // HTML element ID
-				'Show custom usermeta in user list', // HTML element Title
+				__( 'Show custom usermeta in user list', 'authorizer' ), // HTML element Title
 				array( $this, 'print_select_auth_advanced_usermeta' ), // Callback (echos form element)
 				'authorizer', // Page this setting is shown on (slug)
 				'auth_settings_advanced' // Section this setting is shown on
@@ -2094,7 +2207,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			if ( is_multisite() ) {
 				add_settings_field(
 					'auth_settings_advanced_override_multisite', // HTML element ID
-					'Override multisite options', // HTML element Title
+					__( 'Override multisite options', 'authorizer' ), // HTML element Title
 					array( $this, 'print_checkbox_auth_advanced_override_multisite' ), // Callback (echos form element)
 					'authorizer', // Page this setting is shown on (slug)
 					'auth_settings_advanced' // Section this setting is shown on
@@ -2137,22 +2250,29 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				$auth_settings['access_role_receive_pending_emails'] = '---';
 			}
 			if ( ! array_key_exists( 'access_pending_redirect_to_message', $auth_settings ) ) {
-				$auth_settings['access_pending_redirect_to_message'] = '<p>You\'re not currently allowed to view this site. Your administrator has been notified, and once he/she has approved your request, you will be able to log in. If you need any other help, please contact your administrator.</p>';
+				$auth_settings['access_pending_redirect_to_message'] = '<p>' . __( "You're not currently allowed to view this site. Your administrator has been notified, and once he/she has approved your request, you will be able to log in. If you need any other help, please contact your administrator.", 'authorizer' ) . '</p>';
 			}
 			if ( ! array_key_exists( 'access_blocked_redirect_to_message', $auth_settings ) ) {
-				$auth_settings['access_blocked_redirect_to_message'] = '<p>You\'re not currently allowed to log into this site. If you think this is a mistake, please contact your administrator.</p>';
+				$auth_settings['access_blocked_redirect_to_message'] = '<p>' . __( "You're not currently allowed to log into this site. If you think this is a mistake, please contact your administrator.", 'authorizer' ) . '</p>';
 			}
 			if ( ! array_key_exists( 'access_should_email_approved_users', $auth_settings ) ) {
 				$auth_settings['access_should_email_approved_users'] = '';
 			}
 			if ( ! array_key_exists( 'access_email_approved_users_subject', $auth_settings ) ) {
-				$auth_settings['access_email_approved_users_subject'] = 'Welcome to [site_name]!';
+				$auth_settings['access_email_approved_users_subject'] = sprintf(
+					/* translators: %s: Shortcode for name of site */
+					__( 'Welcome to %s!', 'authorizer' ),
+					'[site_name]'
+				);
 			}
 			if ( ! array_key_exists( 'access_email_approved_users_body', $auth_settings ) ) {
-				$auth_settings['access_email_approved_users_body'] =
-					'Hello [user_email],' . PHP_EOL .
-					'Welcome to [site_name]! You now have access to all content on the site. Please visit us here:' . PHP_EOL .
-					'[site_url]';
+				$auth_settings['access_email_approved_users_body'] = sprintf(
+					/* translators: 1: Shortcode for user email 2: Shortcode for site name 3: Shortcode for site URL */
+					__( 'Hello %1$s,\nWelcome to %2$s! You now have access to all content on the site. Please visit us here:\n%3$s\n', 'authorizer' ),
+					'[user_email]',
+					'[site_name]',
+					'[site_url]'
+				);
 			}
 
 			// Public Access to Private Page Defaults.
@@ -2169,7 +2289,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				$auth_settings['access_public_warning'] = 'no_warning';
 			}
 			if ( ! array_key_exists( 'access_redirect_to_message', $auth_settings ) ) {
-				$auth_settings['access_redirect_to_message'] = '<p><strong>Notice</strong>: You are browsing this site anonymously, and only have access to a portion of its content.</p>';
+				$auth_settings['access_redirect_to_message'] = '<p>' . __( 'Notice: You are browsing this site anonymously, and only have access to a portion of its content.', 'authorizer' ) . '</p>';
 			}
 
 
@@ -2473,7 +2593,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		/**
 		 * Settings sanitizer callback
 		 */
-		function sanitize_options( $auth_settings, $multisite_mode = 'single' ) {
+		function sanitize_options( $auth_settings ) {
 			// Default to "Approved Users" login access restriction.
 			if ( ! in_array( $auth_settings['access_who_can_login'], array( 'external_users', 'approved_users' ) ) ) {
 				$auth_settings['access_who_can_login'] = 'approved_users';
@@ -2485,29 +2605,27 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			}
 
 			// Default to WordPress login access redirect.
-			if ( ! in_array( $auth_settings['access_redirect'], array( 'login', 'page', 'message' ) ) ) {
+			// Note: this option doesn't exist in multisite options, so we first
+			// check to see if it exists.
+			if ( array_key_exists( 'access_redirect', $auth_settings ) && ! in_array( $auth_settings['access_redirect'], array( 'login', 'page', 'message' ) ) ) {
 				$auth_settings['access_redirect'] = 'login';
 			}
 
 			// Default to warning message for anonymous users on public pages.
-			if ( ! in_array( $auth_settings['access_public_warning'], array( 'no_warning', 'warning' ) ) ) {
+			// Note: this option doesn't exist in multisite options, so we first
+			// check to see if it exists.
+			if ( array_key_exists( 'access_public_warning', $auth_settings ) && ! in_array( $auth_settings['access_public_warning'], array( 'no_warning', 'warning' ) ) ) {
 				$auth_settings['access_public_warning'] = 'no_warning';
 			}
 
+			// Sanitize Send welcome email (checkbox: value can only be '1' or empty string)
+			$auth_settings['access_should_email_approved_users'] = array_key_exists( 'access_should_email_approved_users', $auth_settings ) && strlen( $auth_settings['access_should_email_approved_users'] ) > 0 ? '1' : '';
+
 			// Sanitize Enable Google Logins (checkbox: value can only be '1' or empty string)
-			if ( array_key_exists( 'google', $auth_settings ) && strlen( $auth_settings['google'] ) > 0 ) {
-				$auth_settings['google'] = '1';
-			}
+			$auth_settings['google'] = array_key_exists( 'google', $auth_settings ) && strlen( $auth_settings['google'] ) > 0 ? '1' : '';
 
 			// Sanitize Enable CAS Logins (checkbox: value can only be '1' or empty string)
-			if ( array_key_exists( 'cas', $auth_settings ) && strlen( $auth_settings['cas'] ) > 0 ) {
-				$auth_settings['cas'] = '1';
-			}
-
-			// Sanitize Enable LDAP Logins (checkbox: value can only be '1' or empty string)
-			if ( array_key_exists( 'ldap', $auth_settings ) && strlen( $auth_settings['ldap'] ) > 0 ) {
-				$auth_settings['ldap'] = '1';
-			}
+			$auth_settings['cas'] = array_key_exists( 'cas', $auth_settings ) && strlen( $auth_settings['cas'] ) > 0 ? '1' : '';
 
 			// Sanitize CAS Host setting
 			$auth_settings['cas_host'] = filter_var( $auth_settings['cas_host'], FILTER_SANITIZE_URL );
@@ -2516,14 +2634,13 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			$auth_settings['cas_port'] = filter_var( $auth_settings['cas_port'], FILTER_SANITIZE_NUMBER_INT );
 
 			// Sanitize CAS attribute update (checkbox: value can only be '1' or empty string)
-			if ( array_key_exists( 'cas_attr_update_on_login', $auth_settings ) && strlen( $auth_settings['cas_attr_update_on_login'] ) > 0 ) {
-				$auth_settings['cas_attr_update_on_login'] = '1';
-			}
+			$auth_settings['cas_attr_update_on_login'] = array_key_exists( 'cas_attr_update_on_login', $auth_settings ) && strlen( $auth_settings['cas_attr_update_on_login'] ) > 0 ? '1' : '';
 
 			// Sanitize CAS auto-login (checkbox: value can only be '1' or empty string)
-			if ( array_key_exists( 'cas_auto_login', $auth_settings ) && strlen( $auth_settings['cas_auto_login'] ) > 0 ) {
-				$auth_settings['cas_auto_login'] = '1';
-			}
+			$auth_settings['cas_auto_login'] = array_key_exists( 'cas_auto_login', $auth_settings ) && strlen( $auth_settings['cas_auto_login'] ) > 0 ? '1' : '';
+
+			// Sanitize Enable LDAP Logins (checkbox: value can only be '1' or empty string)
+			$auth_settings['ldap'] = array_key_exists( 'ldap', $auth_settings ) && strlen( $auth_settings['ldap'] ) > 0 ? '1' : '';
 
 			// Sanitize LDAP Host setting
 			$auth_settings['ldap_host'] = filter_var( $auth_settings['ldap_host'], FILTER_SANITIZE_URL );
@@ -2535,9 +2652,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			$auth_settings['ldap_uid'] = filter_var( $auth_settings['ldap_uid'], FILTER_SANITIZE_EMAIL );
 
 			// Sanitize LDAP TLS (checkbox: value can only be '1' or empty string)
-			if ( array_key_exists( 'ldap_tls', $auth_settings ) && strlen( $auth_settings['ldap_tls'] ) > 0 ) {
-				$auth_settings['ldap_tls'] = '1';
-			}
+			$auth_settings['ldap_tls'] = array_key_exists( 'ldap_tls', $auth_settings ) && strlen( $auth_settings['ldap_tls'] ) > 0 ? '1' : '';
 
 			// Sanitize LDAP Lost Password URL
 			$auth_settings['ldap_lostpassword_url'] = filter_var( $auth_settings['ldap_lostpassword_url'], FILTER_SANITIZE_URL );
@@ -2549,12 +2664,12 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			}
 
 			// Sanitize LDAP attribute update (checkbox: value can only be '1' or empty string)
-			if ( array_key_exists( 'ldap_attr_update_on_login', $auth_settings ) && strlen( $auth_settings['ldap_attr_update_on_login'] ) > 0 ) {
-				$auth_settings['ldap_attr_update_on_login'] = '1';
-			}
+			$auth_settings['ldap_attr_update_on_login'] = array_key_exists( 'ldap_attr_update_on_login', $auth_settings ) && strlen( $auth_settings['ldap_attr_update_on_login'] ) > 0 ? '1' : '';
 
 			// Make sure public pages is an empty array if it's empty
-			if ( ! is_array( $auth_settings['access_public_pages'] ) ) {
+			// Note: this option doesn't exist in multisite options, so we first
+			// check to see if it exists.
+			if ( array_key_exists( 'access_public_pages', $auth_settings ) && ! is_array( $auth_settings['access_public_pages'] ) ) {
 				$auth_settings['access_public_pages'] = array();
 			}
 
@@ -2565,9 +2680,10 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			}
 
 			// Sanitize Hide WordPress logins (checkbox: value can only be '1' or empty string)
-			if ( array_key_exists( 'advanced_hide_wp_login', $auth_settings ) && strlen( $auth_settings['advanced_hide_wp_login'] ) > 0 ) {
-				$auth_settings['advanced_hide_wp_login'] = '1';
-			}
+			$auth_settings['advanced_hide_wp_login'] = array_key_exists( 'advanced_hide_wp_login', $auth_settings ) && strlen( $auth_settings['advanced_hide_wp_login'] ) > 0 ? '1' : '';
+
+			// Sanitize Override multisite options (checkbox: value can only be '1' or empty string)
+			$auth_settings['advanced_override_multisite'] = array_key_exists( 'advanced_override_multisite', $auth_settings ) && strlen( $auth_settings['advanced_override_multisite'] ) > 0 ? '1' : '';
 
 			return $auth_settings;
 		} // END sanitize_options()
@@ -2590,7 +2706,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			$wp_user = get_user_by( 'id', $user_id );
 			if ( $this->is_email_in_list( $wp_user->get( 'user_email' ), 'approved' ) ) {
 				$auth_settings_access_users_approved = $this->sanitize_user_list(
-					$this->get_plugin_option( 'access_users_approved', 'single admin' )
+					$this->get_plugin_option( 'access_users_approved', SINGLE_ADMIN )
 				);
 				// Find approved user and update their role.
 				foreach ( $auth_settings_access_users_approved as $key => $user ) {
@@ -2607,46 +2723,46 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		 * Settings print callbacks
 		 */
 		function print_section_info_tabs( $args = '' ) {
-			if ( is_array( $args ) && array_key_exists( 'multisite_admin', $args ) && $args['multisite_admin'] === true ): ?>
+			if ( MULTISITE_ADMIN === $this->get_admin_mode( $args )): ?>
 				<h2 class="nav-tab-wrapper">
-					<a class="nav-tab nav-tab-access_lists nav-tab-active" href="javascript:choose_tab('access_lists');">Access Lists</a>
-					<a class="nav-tab nav-tab-external" href="javascript:choose_tab('external');">External Service</a>
-					<a class="nav-tab nav-tab-advanced" href="javascript:choose_tab('advanced');">Advanced</a>
+					<a class="nav-tab nav-tab-access_lists nav-tab-active" href="javascript:choose_tab('access_lists' );"><?php _e( 'Access Lists', 'authorizer' ); ?></a>
+					<a class="nav-tab nav-tab-external" href="javascript:choose_tab('external' );"><?php _e( 'External Service', 'authorizer' ); ?></a>
+					<a class="nav-tab nav-tab-advanced" href="javascript:choose_tab('advanced' );"><?php _e( 'Advanced', 'authorizer' ); ?></a>
 				</h2>
 			<?php else: ?>
 				<h2 class="nav-tab-wrapper">
-					<a class="nav-tab nav-tab-access_lists nav-tab-active" href="javascript:choose_tab('access_lists');">Access Lists</a>
-					<a class="nav-tab nav-tab-access_login" href="javascript:choose_tab('access_login');">Login Access</a>
-					<a class="nav-tab nav-tab-access_public" href="javascript:choose_tab('access_public');">Public Access</a>
-					<a class="nav-tab nav-tab-external" href="javascript:choose_tab('external');">External Service</a>
-					<a class="nav-tab nav-tab-advanced" href="javascript:choose_tab('advanced');">Advanced</a>
+					<a class="nav-tab nav-tab-access_lists nav-tab-active" href="javascript:choose_tab('access_lists' );"><?php _e( 'Access Lists', 'authorizer' ); ?></a>
+					<a class="nav-tab nav-tab-access_login" href="javascript:choose_tab('access_login' );"><?php _e( 'Login Access', 'authorizer' ); ?></a>
+					<a class="nav-tab nav-tab-access_public" href="javascript:choose_tab('access_public' );"><?php _e( 'Public Access', 'authorizer' ); ?></a>
+					<a class="nav-tab nav-tab-external" href="javascript:choose_tab('external' );"><?php _e( 'External Service', 'authorizer' ); ?></a>
+					<a class="nav-tab nav-tab-advanced" href="javascript:choose_tab('advanced' );"><?php _e( 'Advanced', 'authorizer' ); ?></a>
 				</h2>
 			<?php endif;
 		} // END print_section_info_tabs()
 
 
 		function print_section_info_access_lists( $args = '' ) {
-			$admin_mode = ( is_array( $args ) && array_key_exists( 'multisite_admin', $args ) && $args['multisite_admin'] === true ) ? 'multisite admin' : 'single admin';
+			$admin_mode = $this->get_admin_mode( $args );
 			?><div id="section_info_access_lists" class="section_info">
-				<p>Manage who has access to this site using these lists.</p>
+				<p><?php _e( 'Manage who has access to this site using these lists.', 'authorizer' ); ?></p>
 				<ol>
-					<li><strong>Pending</strong> users are users who have successfully logged in to the site, but who haven't yet been approved (or blocked) by you.</li>
-					<li><strong>Approved</strong> users have access to the site once they successfully log in.</li>
-					<li><strong>Blocked</strong> users will receive an error message when they try to visit the site after authenticating.</li>
+					<li><?php _e( "<strong>Pending</strong> users are users who have successfully logged in to the site, but who haven't yet been approved (or blocked) by you.", 'authorizer' ); ?></li>
+					<li><?php _e( '<strong>Approved</strong> users have access to the site once they successfully log in.', 'authorizer' ); ?></li>
+					<li><?php _e( '<strong>Blocked</strong> users will receive an error message when they try to visit the site after authenticating.', 'authorizer' ); ?></li>
 				</ol>
 			</div>
 			<table class="form-table">
 				<tbody>
 					<tr>
-						<th scope="row">Pending Users <em>(<?php echo $this->get_user_count_from_list( 'pending', $admin_mode ); ?>)</em></th>
+						<th scope="row"><?php _e( 'Pending Users', 'authorizer' ); ?> <em>(<?php echo $this->get_user_count_from_list( 'pending', $admin_mode ); ?>)</em></th>
 						<td><?php $this->print_combo_auth_access_users_pending(); ?></td>
 					</tr>
 					<tr>
-						<th scope="row">Approved Users <em>(<?php echo $this->get_user_count_from_list( 'approved', $admin_mode ); ?>)</em></th>
+						<th scope="row"><?php _e( 'Approved Users', 'authorizer' ); ?> <em>(<?php echo $this->get_user_count_from_list( 'approved', $admin_mode ); ?>)</em></th>
 						<td><?php $this->print_combo_auth_access_users_approved(); ?></td>
 					</tr>
 					<tr>
-						<th scope="row">Blocked Users <em>(<?php echo $this->get_user_count_from_list( 'blocked', $admin_mode ); ?>)</em></th>
+						<th scope="row"><?php _e( 'Blocked Users', 'authorizer' ); ?> <em>(<?php echo $this->get_user_count_from_list( 'blocked', $admin_mode ); ?>)</em></th>
 						<td><?php $this->print_combo_auth_access_users_blocked(); ?></td>
 					</tr>
 				</tbody>
@@ -2671,13 +2787,13 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 							<select id="auth_settings_<?php echo $option; ?>_<?php echo $key; ?>_role" class="auth-role">
 								<?php $this->wp_dropdown_permitted_roles( $pending_user['role'] ); ?>
 							</select>
-							<a href="javascript:void(0);" class="button-primary" id="approve_user_<?php echo $key; ?>" onclick="auth_add_user( this, 'approved', false ); auth_ignore_user( this, 'pending' );"><span class="glyphicon glyphicon-ok"></span> Approve</a>
-							<a href="javascript:void(0);" class="button-primary" id="block_user_<?php echo $key; ?>" onclick="auth_add_user( this, 'blocked', false ); auth_ignore_user( this, 'pending' );"><span class="glyphicon glyphicon-ban-circle"></span> Block</a>
-							<a href="javascript:void(0);" class="button button-secondary" id="ignore_user_<?php echo $key; ?>" onclick="auth_ignore_user( this, 'pending' );" title="Remove user"><span class="glyphicon glyphicon-remove"></span> Ignore</a>
+							<a href="javascript:void(0);" class="button-primary" id="approve_user_<?php echo $key; ?>" onclick="auth_add_user( this, 'approved', false ); auth_ignore_user( this, 'pending' );"><span class="glyphicon glyphicon-ok"></span> <?php _e( 'Approve', 'authorizer' ); ?></a>
+							<a href="javascript:void(0);" class="button-primary" id="block_user_<?php echo $key; ?>" onclick="auth_add_user( this, 'blocked', false ); auth_ignore_user( this, 'pending' );"><span class="glyphicon glyphicon-ban-circle"></span> <?php _e( 'Block', 'authorizer' ); ?></a>
+							<a href="javascript:void(0);" class="button button-secondary" id="ignore_user_<?php echo $key; ?>" onclick="auth_ignore_user( this, 'pending' );" title="<?php _e( 'Remove user', 'authorizer' ); ?>"><span class="glyphicon glyphicon-remove"></span> <?php _e( 'Ignore', 'authorizer' ); ?></a>
 						</li>
 					<?php endforeach; ?>
 				<?php else: ?>
-						<li class="auth-empty"><em>No pending users</em></li>
+						<li class="auth-empty"><em><?php _e( 'No pending users', 'authorizer' ); ?></em></li>
 				<?php endif; ?>
 			</ul>
 			<?php
@@ -2686,13 +2802,13 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		function print_combo_auth_access_users_approved( $args = '' ) {
 			// Get plugin option.
 			$option = 'access_users_approved';
-			$admin_mode = ( is_array( $args ) && array_key_exists( 'multisite_admin', $args ) && $args['multisite_admin'] === true ) ? 'multisite admin' : 'single admin';
+			$admin_mode = $this->get_admin_mode( $args );
 			$auth_settings_option = $this->get_plugin_option( $option, $admin_mode, 'no override' );
 			$auth_settings_option = is_array( $auth_settings_option ) ? $auth_settings_option : array();
 
 			// Get multisite approved users (add them to top of list, greyed out).
 			$auth_override_multisite = $this->get_plugin_option( 'advanced_override_multisite' );
-			$auth_multisite_settings = $this->get_plugin_options( 'multisite admin' );
+			$auth_multisite_settings = $this->get_plugin_options( MULTISITE_ADMIN );
 			$option_multisite = 'access_users_approved';
 			$auth_settings_option_multisite = array();
 			if (
@@ -2701,19 +2817,19 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				array_key_exists( 'multisite_override', $auth_multisite_settings ) &&
 				$auth_multisite_settings['multisite_override'] === '1'
 			) {
-				$auth_settings_option_multisite = $this->get_plugin_option( $option, 'multisite admin', 'allow override' );
+				$auth_settings_option_multisite = $this->get_plugin_option( $option, MULTISITE_ADMIN, 'allow override' );
 				$auth_settings_option_multisite = is_array( $auth_settings_option_multisite ) ? $auth_settings_option_multisite : array();
 			}
 
 			// Get default role for new user dropdown.
-			$access_default_role = $this->get_plugin_option( 'access_default_role', 'single admin', 'allow override' );
+			$access_default_role = $this->get_plugin_option( 'access_default_role', SINGLE_ADMIN, 'allow override' );
 
 			// Get custom usermeta field to show.
 			$advanced_usermeta = $this->get_plugin_option( 'advanced_usermeta' );
 
 			// Adjust javascript function prefixes if multisite.
-			$js_function_prefix = $admin_mode === 'multisite admin' ? 'auth_multisite_' : 'auth_';
-			$multisite_admin_page = $admin_mode === 'multisite admin';
+			$js_function_prefix = $admin_mode === MULTISITE_ADMIN ? 'auth_multisite_' : 'auth_';
+			$multisite_admin_page = $admin_mode === MULTISITE_ADMIN;
 
 			?><ul id="list_auth_settings_access_users_approved" style="margin:0;">
 				<?php if ( ! $multisite_admin_page ) :
@@ -2757,7 +2873,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 									if ( is_array( $field_object ) && array_key_exists( 'type', $field_object ) && $field_object['type'] === 'select' ) :
 										$should_show_usermeta_in_text_field = false; ?>
 										<select id="auth_settings_<?php echo $option; ?>_<?php echo $key; ?>_usermeta" class="auth-usermeta auth-multisite-usermeta" onchange="<?php echo $js_function_prefix; ?>update_usermeta( this );">
-											<option value=""<?php if ( empty( $approved_user['usermeta'] ) ) echo ' selected="selected"'; ?>>-- None --</option>
+											<option value=""<?php if ( empty( $approved_user['usermeta'] ) ) echo ' selected="selected"'; ?>><?php _e( '-- None --', 'authorizer' ); ?></option>
 											<?php foreach ( $field_object['choices'] as $key => $label ) : ?>
 												<option value="<?php echo $key; ?>"<?php if ( $key === $approved_user['usermeta'] || ( is_array( $approved_user['usermeta'] ) && array_key_exists( get_current_blog_id(), $approved_user['usermeta'] ) && $key === $approved_user['usermeta'][get_current_blog_id()]['meta_value'] ) ) echo ' selected="selected"'; ?>><?php echo $label; ?></option>
 											<?php endforeach; ?>
@@ -2820,7 +2936,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 								if ( is_array( $field_object ) && array_key_exists( 'type', $field_object ) && $field_object['type'] === 'select' ) :
 									$should_show_usermeta_in_text_field = false; ?>
 									<select id="auth_settings_<?php echo $option; ?>_<?php echo $key; ?>_usermeta" class="auth-usermeta" onchange="<?php echo $js_function_prefix; ?>update_usermeta( this );" >
-										<option value=""<?php if ( empty( $approved_user['usermeta'] ) ) echo ' selected="selected"'; ?>>-- None --</option>
+										<option value=""<?php if ( empty( $approved_user['usermeta'] ) ) echo ' selected="selected"'; ?>><?php _e( '-- None --', 'authorizer' ); ?></option>
 										<?php foreach ( $field_object['choices'] as $key => $label ) : ?>
 											<option value="<?php echo $key; ?>"<?php if ( $key === $approved_user['usermeta'] || ( is_array( $approved_user['usermeta'] ) && $key === $approved_user['usermeta']['meta_value'] ) ) echo ' selected="selected"'; ?>><?php echo $label; ?></option>
 										<?php endforeach; ?>
@@ -2834,27 +2950,27 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 						<?php endif; ?>
 						<?php if ( ! $is_current_user ): ?>
 							<?php if ( ! $multisite_admin_page ) : ?>
-								<a class="button" id="block_user_<?php echo $key; ?>" onclick="<?php echo $js_function_prefix; ?>add_user( this, 'blocked', false ); <?php echo $js_function_prefix; ?>ignore_user( this, 'approved' );" title="Block/Ban user"><span class="glyphicon glyphicon-ban-circle"></span></a>
+								<a class="button" id="block_user_<?php echo $key; ?>" onclick="<?php echo $js_function_prefix; ?>add_user( this, 'blocked', false ); <?php echo $js_function_prefix; ?>ignore_user( this, 'approved' );" title="<?php _e( 'Block/Ban user', 'authorizer' ); ?>"><span class="glyphicon glyphicon-ban-circle"></span></a>
 							<?php endif; ?>
-							<a class="button" id="ignore_user_<?php echo $key; ?>" onclick="<?php echo $js_function_prefix; ?>ignore_user(this, 'approved');" title="Remove user"><span class="glyphicon glyphicon-remove"></span></a>
+							<a class="button" id="ignore_user_<?php echo $key; ?>" onclick="<?php echo $js_function_prefix; ?>ignore_user(this, 'approved' );" title="<?php _e( 'Remove user', 'authorizer' ); ?>"><span class="glyphicon glyphicon-remove"></span></a>
 						<?php endif; ?>
 						<?php echo $local_user_icon; ?>
 					</li>
 				<?php endforeach; ?>
 			</ul>
 			<div id="new_auth_settings_<?php echo $option; ?>">
-				<input type="text" id="new_approved_user_email" placeholder="email address" class="auth-email new" />
+				<input type="text" id="new_approved_user_email" placeholder="<?php _e( 'email address', 'authorizer' ); ?>" class="auth-email new" />
 				<select id="new_approved_user_role" class="auth-role">
 					<?php $this->wp_dropdown_permitted_roles( $access_default_role ); ?>
 				</select>
 				<div class="btn-group">
-					<a href="javascript:void(0);" class="btn button-primary dropdown-toggle" id="approve_user_new" onclick="<?php echo $js_function_prefix; ?>add_user(this, 'approved');"><span class="glyphicon glyphicon-ok"></span> Approve</a>
+					<a href="javascript:void(0);" class="btn button-primary dropdown-toggle" id="approve_user_new" onclick="<?php echo $js_function_prefix; ?>add_user(this, 'approved' );"><span class="glyphicon glyphicon-ok"></span> <?php _e( 'Approve', 'authorizer' ); ?></a>
 					<button type="button" class="btn button-primary dropdown-toggle" data-toggle="dropdown">
 						<span class="caret"></span>
-						<span class="sr-only">Toggle Dropdown</span>
+						<span class="sr-only"><?php _e( 'Toggle Dropdown', 'authorizer' ); ?></span>
 					</button>
 					<ul class="dropdown-menu" role="menu">
-						<li><a href="javascript:void(0);" onclick="<?php echo $js_function_prefix; ?>add_user( document.getElementById('approve_user_new'), 'approved', true);">Create a local WordPress <br />account instead, and email <br />the user their password.</a></li>
+						<li><a href="javascript:void(0);" onclick="<?php echo $js_function_prefix; ?>add_user( document.getElementById('approve_user_new' ), 'approved', true);"><?php _e( 'Create a local WordPress <br />account instead, and email <br />the user their password.', 'authorizer' ); ?></a></li>
 					</ul>
 				</div>
 			</div>
@@ -2868,7 +2984,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			$auth_settings_option = is_array( $auth_settings_option ) ? $auth_settings_option : array();
 
 			// Get default role for new blocked user dropdown.
-			$access_default_role = $this->get_plugin_option( 'access_default_role', 'single admin', 'allow override' );
+			$access_default_role = $this->get_plugin_option( 'access_default_role', SINGLE_ADMIN, 'allow override' );
 
 			// Print option elements.
 			?><ul id="list_auth_settings_<?php echo $option; ?>" style="margin:0;">
@@ -2888,16 +3004,16 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 							<?php $this->wp_dropdown_permitted_roles( $blocked_user['role'] ); ?>
 						</select>
 						<input type="text" id="auth_settings_<?php echo $option; ?>_<?php echo $key; ?>_date_added" value="<?php echo date( 'M Y', strtotime( $blocked_user['date_added'] ) ); ?>" readonly="true" class="auth-date-added" />
-						<a class="button" id="ignore_user_<?php echo $key; ?>" onclick="auth_ignore_user(this, 'blocked');" title="Remove user"><span class="glyphicon glyphicon-remove"></span></a>
+						<a class="button" id="ignore_user_<?php echo $key; ?>" onclick="auth_ignore_user(this, 'blocked' );" title="<?php _e( 'Remove user', 'authorizer' ); ?>"><span class="glyphicon glyphicon-remove"></span></a>
 					</li>
 				<?php endforeach; ?>
 			</ul>
 			<div id="new_auth_settings_<?php echo $option; ?>">
-				<input type="text" id="new_blocked_user_email" placeholder="email address" class="auth-email new" />
+				<input type="text" id="new_blocked_user_email" placeholder="<?php _e( 'email address', 'authorizer' ); ?>" class="auth-email new" />
 				<select id="new_blocked_user_role" class="auth-role">
 					<option value="<?php echo $access_default_role; ?>"><?php echo ucfirst( $access_default_role ); ?></option>
 				</select>
-				<a href="javascript:void(0);" class="button-primary" id="block_user_new" onclick="auth_add_user(this, 'blocked');"><span class="glyphicon glyphicon-ban-circle"></span> Block</a>
+				<a href="javascript:void(0);" class="button-primary" id="block_user_new" onclick="auth_add_user(this, 'blocked' );"><span class="glyphicon glyphicon-ban-circle"></span> <?php _e( 'Block', 'authorizer' ); ?></a>
 			</div>
 			<?php
 		} // END print_combo_auth_access_users_blocked()
@@ -2906,20 +3022,20 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		function print_section_info_access_login( $args = '' ) {
 			?><div id="section_info_access_login" class="section_info">
 				<?php wp_nonce_field( 'save_auth_settings', 'nonce_save_auth_settings' ); ?>
-				<p>Choose who is able to log into this site below.</p>
+				<p><?php _e( 'Choose who is able to log into this site below.', 'authorizer' ); ?></p>
 			</div><?php
 		} // END print_section_info_access_login()
 
 		function print_radio_auth_access_who_can_login( $args = '' ) {
 			// Get plugin option.
 			$option = 'access_who_can_login';
-			$admin_mode = ( is_array( $args ) && array_key_exists( 'multisite_admin', $args ) && $args['multisite_admin'] === true ) ? 'multisite admin' : 'single admin';
+			$admin_mode = $this->get_admin_mode( $args );
 			$auth_settings_option = $this->get_plugin_option( $option, $admin_mode, 'allow override', 'print overlay' );
 
 			// If this site is configured independently of any multisite overrides, make sure we are not grabbing the multisite value; otherwise, grab the multisite value to show behind the disabled overlay.
 			if ( is_multisite() && $this->get_plugin_option( 'advanced_override_multisite' ) == '1' ) {
 				$auth_settings_option = $this->get_plugin_option( $option );
-			} else if ( is_multisite() && $admin_mode === 'single admin' && $this->get_plugin_option( 'multisite_override', 'multisite admin' ) === '1' ) {
+			} else if ( is_multisite() && $admin_mode === SINGLE_ADMIN && $this->get_plugin_option( 'multisite_override', MULTISITE_ADMIN ) === '1' ) {
 				// Workaround: javascript code hides/shows other settings based
 				// on the selection in this option. If this option is overridden
 				// by a multisite option, it should show that value in order to
@@ -2927,12 +3043,12 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				// Side effect: this site option will be overwritten by the
 				// multisite option on save. Since this is a 2-item radio, we
 				// determined this was acceptable.
-				$auth_settings_option = $this->get_plugin_option( $option, 'multisite admin' );
+				$auth_settings_option = $this->get_plugin_option( $option, MULTISITE_ADMIN );
 			}
 
 			// Print option elements.
-			?><input type="radio" id="radio_auth_settings_<?php echo $option; ?>_external_users" name="auth_settings[<?php echo $option; ?>]" value="external_users"<?php checked( 'external_users' == $auth_settings_option ); ?> /><label for="radio_auth_settings_<?php echo $option; ?>_external_users">All authenticated users (All external service users and all WordPress users)</label><br />
-			<input type="radio" id="radio_auth_settings_<?php echo $option; ?>_approved_users" name="auth_settings[<?php echo $option; ?>]" value="approved_users"<?php checked( 'approved_users' == $auth_settings_option ); ?> /><label for="radio_auth_settings_<?php echo $option; ?>_approved_users">Only <a href="javascript:choose_tab('access_lists');" id="dashboard_link_approved_users">approved users</a> (Approved external users and all WordPress users)</label><br /><?php
+			?><input type="radio" id="radio_auth_settings_<?php echo $option; ?>_external_users" name="auth_settings[<?php echo $option; ?>]" value="external_users"<?php checked( 'external_users' == $auth_settings_option ); ?> /><label for="radio_auth_settings_<?php echo $option; ?>_external_users"><?php _e( 'All authenticated users (All external service users and all WordPress users)', 'authorizer' ); ?></label><br />
+			<input type="radio" id="radio_auth_settings_<?php echo $option; ?>_approved_users" name="auth_settings[<?php echo $option; ?>]" value="approved_users"<?php checked( 'approved_users' == $auth_settings_option ); ?> /><label for="radio_auth_settings_<?php echo $option; ?>_approved_users"><?php _e( 'Only', 'authorizer' ); ?> <a href="javascript:choose_tab('access_lists' );" id="dashboard_link_approved_users"><?php _e( 'approved users', 'authorizer' ); ?></a> <?php _e( '(Approved external users and all WordPress users)', 'authorizer' ); ?></label><br /><?php
 		} // END print_radio_auth_access_who_can_login()
 
 		function print_select_auth_access_role_receive_pending_emails( $args = '' ) {
@@ -2942,7 +3058,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 
 			// Print option elements.
 			?><select id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]">
-				<option value="---" <?php selected( $auth_settings_option, '---' ); ?>>None (Don't send notification emails)</option>
+				<option value="---" <?php selected( $auth_settings_option, '---' ); ?>><?php _e( "None (Don't send notification emails)", 'authorizer' ); ?></option>
 				<?php wp_dropdown_roles( $auth_settings_option ); ?>
 			</select><?php
 		} // END print_select_auth_access_role_receive_pending_emails()
@@ -2993,7 +3109,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			$auth_settings_option = $this->get_plugin_option( $option );
 
 			// Print option elements.
-			?><input type="checkbox" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="1"<?php checked( 1 == $auth_settings_option ); ?> /><label for="auth_settings_<?php echo $option; ?>">Send a welcome email when approving a new user</label><?php
+			?><input type="checkbox" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="1"<?php checked( 1 == $auth_settings_option ); ?> /><label for="auth_settings_<?php echo $option; ?>"><?php _e( 'Send a welcome email when approving a new user', 'authorizer' ); ?></label><?php
 		} // END print_checkbox_auth_external_ldap()
 
 		function print_text_auth_access_email_approved_users_subject( $args = '' ) {
@@ -3002,7 +3118,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			$auth_settings_option = $this->get_plugin_option( $option );
 
 			// Print option elements.
-			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="Welcome to [site_name]!" style="width:320px;" /><br /><small>You can use the <b>[site_name]</b> shortcode.</small><?php
+			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="Welcome to [site_name]!" style="width:320px;" /><br /><small><?php _e( 'You can use the <b>[site_name]</b> shortcode.', 'authorizer' ); ?></small><?php
 		} // END print_text_auth_access_email_approved_users_subject()
 
 		function print_wysiwyg_auth_access_email_approved_users_body( $args = '' ) {
@@ -3024,27 +3140,33 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				)
 			);
 
-			?><small>You can use <b>[site_name]</b>, <b>[site_url]</b>, and <b>[user_email]</b> shortcodes.</small><?php
+			?><small><?php printf(
+				/* translators: 1: Shortcode for site name 2: Shortcode for site URL 3: Shortcode for user email */
+				__( 'You can use %1$s, %2$s, and %3$s shortcodes.', 'authorizer' ),
+				'<b>[site_name]</b>',
+				'<b>[site_url]</b>',
+				'<b>[user_email]</b>'
+			); ?></small><?php
 
 		} // END print_wysiwyg_auth_access_email_approved_users_body()
 
 
 		function print_section_info_access_public( $args = '' ) {
 			?><div id="section_info_access_public" class="section_info">
-				<p>Choose your public access options here.</p>
+				<p><?php _e( 'Choose your public access options here.', 'authorizer' ); ?></p>
 			</div><?php
 		} // END print_section_info_access_public()
 
 		function print_radio_auth_access_who_can_view( $args = '' ) {
 			// Get plugin option.
 			$option = 'access_who_can_view';
-			$admin_mode = ( is_array( $args ) && array_key_exists( 'multisite_admin', $args ) && $args['multisite_admin'] === true ) ? 'multisite admin' : 'single admin';
+			$admin_mode = $this->get_admin_mode( $args );
 			$auth_settings_option = $this->get_plugin_option( $option, $admin_mode, 'allow override', 'print overlay' );
 
 			// If this site is configured independently of any multisite overrides, make sure we are not grabbing the multisite value; otherwise, grab the multisite value to show behind the disabled overlay.
 			if ( is_multisite() && $this->get_plugin_option( 'advanced_override_multisite' ) == '1' ) {
 				$auth_settings_option = $this->get_plugin_option( $option );
-			} else if ( is_multisite() && $admin_mode === 'single admin' && $this->get_plugin_option( 'multisite_override', 'multisite admin' ) === '1' ) {
+			} else if ( is_multisite() && $admin_mode === SINGLE_ADMIN && $this->get_plugin_option( 'multisite_override', MULTISITE_ADMIN ) === '1' ) {
 				// Workaround: javascript code hides/shows other settings based
 				// on the selection in this option. If this option is overridden
 				// by a multisite option, it should show that value in order to
@@ -3052,12 +3174,12 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				// Side effect: this site option will be overwritten by the
 				// multisite option on save. Since this is a 2-item radio, we
 				// determined this was acceptable.
-				$auth_settings_option = $this->get_plugin_option( $option, 'multisite admin' );
+				$auth_settings_option = $this->get_plugin_option( $option, MULTISITE_ADMIN );
 			}
 
 			// Print option elements.
-			?><input type="radio" id="radio_auth_settings_<?php echo $option; ?>_everyone" name="auth_settings[<?php echo $option; ?>]" value="everyone"<?php checked( 'everyone' == $auth_settings_option ); ?> /><label for="radio_auth_settings_<?php echo $option; ?>_everyone">Everyone can see the site</label><br />
-			<input type="radio" id="radio_auth_settings_<?php echo $option; ?>_logged_in_users" name="auth_settings[<?php echo $option; ?>]" value="logged_in_users"<?php checked( 'logged_in_users' == $auth_settings_option ); ?> /><label for="radio_auth_settings_<?php echo $option; ?>_logged_in_users">Only logged in users can see the site</label><br /><?php
+			?><input type="radio" id="radio_auth_settings_<?php echo $option; ?>_everyone" name="auth_settings[<?php echo $option; ?>]" value="everyone"<?php checked( 'everyone' == $auth_settings_option ); ?> /><label for="radio_auth_settings_<?php echo $option; ?>_everyone"><?php _e( 'Everyone can see the site', 'authorizer' ); ?></label><br />
+			<input type="radio" id="radio_auth_settings_<?php echo $option; ?>_logged_in_users" name="auth_settings[<?php echo $option; ?>]" value="logged_in_users"<?php checked( 'logged_in_users' == $auth_settings_option ); ?> /><label for="radio_auth_settings_<?php echo $option; ?>_logged_in_users"><?php _e( 'Only logged in users can see the site', 'authorizer' ); ?></label><br /><?php
 		} // END print_radio_auth_access_who_can_view()
 
 		function print_radio_auth_access_redirect( $args = '' ) {
@@ -3066,8 +3188,8 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			$auth_settings_option = $this->get_plugin_option( $option );
 
 			// Print option elements.
-			?><input type="radio" id="radio_auth_settings_<?php echo $option; ?>_to_login" name="auth_settings[<?php echo $option; ?>]" value="login"<?php checked( 'login' == $auth_settings_option ); ?> /><label for="radio_auth_settings_<?php echo $option; ?>_to_login">Send them to the login screen</label><br />
-			<input type="radio" id="radio_auth_settings_<?php echo $option; ?>_to_message" name="auth_settings[<?php echo $option; ?>]" value="message"<?php checked( 'message' == $auth_settings_option ); ?> /><label for="radio_auth_settings_<?php echo $option; ?>_to_message">Show them the anonymous access message (below)</label><?php
+			?><input type="radio" id="radio_auth_settings_<?php echo $option; ?>_to_login" name="auth_settings[<?php echo $option; ?>]" value="login"<?php checked( 'login' == $auth_settings_option ); ?> /><label for="radio_auth_settings_<?php echo $option; ?>_to_login"><?php _e( 'Send them to the login screen', 'authorizer' ); ?></label><br />
+			<input type="radio" id="radio_auth_settings_<?php echo $option; ?>_to_message" name="auth_settings[<?php echo $option; ?>]" value="message"<?php checked( 'message' == $auth_settings_option ); ?> /><label for="radio_auth_settings_<?php echo $option; ?>_to_message"><?php _e( 'Show them the anonymous access message (below)', 'authorizer' ); ?></label><?php
 		} // END print_radio_auth_access_redirect()
 
 		function print_radio_auth_access_public_warning( $args = '' ) {
@@ -3076,8 +3198,8 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			$auth_settings_option = $this->get_plugin_option( $option );
 
 			// Print option elements.
-			?><input type="radio" id="radio_auth_settings_<?php echo $option; ?>_no" name="auth_settings[<?php echo $option; ?>]" value="no_warning"<?php checked( 'no_warning' == $auth_settings_option ); ?> /><label for="radio_auth_settings_<?php echo $option; ?>_no">Show them the page <strong>without</strong> the anonymous access message</label><br />
-			<input type="radio" id="radio_auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="warning"<?php checked( 'warning' == $auth_settings_option ); ?> /><label for="radio_auth_settings_<?php echo $option; ?>">Show them the page <strong>with</strong> the anonymous access message (marked up as a <a href="http://getbootstrap.com/components/#alerts-dismissible" target="_blank">Bootstrap Dismissible Alert</a>)</label><?php
+			?><input type="radio" id="radio_auth_settings_<?php echo $option; ?>_no" name="auth_settings[<?php echo $option; ?>]" value="no_warning"<?php checked( 'no_warning' == $auth_settings_option ); ?> /><label for="radio_auth_settings_<?php echo $option; ?>_no"><?php _e( 'Show them the page <strong>without</strong> the anonymous access message', 'authorizer' ); ?></label><br />
+			<input type="radio" id="radio_auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="warning"<?php checked( 'warning' == $auth_settings_option ); ?> /><label for="radio_auth_settings_<?php echo $option; ?>"><?php _e( 'Show them the page <strong>with</strong> the anonymous access message (marked up as a <a href="http://getbootstrap.com/components/#alerts-dismissible" target="_blank">Bootstrap Dismissible Alert</a>)', 'authorizer' ); ?></label><?php
 		} // END print_radio_auth_access_public_warning()
 
 		function print_wysiwyg_auth_access_redirect_to_message( $args = '' ) {
@@ -3111,8 +3233,9 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 
 			// Print option elements.
 			?><select id="auth_settings_<?php echo $option; ?>" multiple="multiple" name="auth_settings[<?php echo $option; ?>][]">
-				<optgroup label="Home">
-					<option value="home" <?php echo in_array( 'home', $auth_settings_option ) ? 'selected="selected"' : ''; ?>>Home Page</option>
+				<optgroup label="<?php _e( 'Home', 'authorizer' ); ?>">
+					<option value="home" <?php echo in_array( 'home', $auth_settings_option ) ? 'selected="selected"' : ''; ?>><?php _e( 'Home Page', 'authorizer' ); ?></option>
+					<option value="auth_public_404" <?php echo in_array( 'auth_public_404', $auth_settings_option ) ? 'selected="selected"' : ''; ?>><?php _e( 'Nonexistent (404) Pages', 'authorizer' ); ?></option>
 				</optgroup>
 				<?php foreach ( $post_types as $post_type ): ?>
 					<optgroup label="<?php echo ucfirst( $post_type ); ?>">
@@ -3123,7 +3246,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 					<?php endforeach; ?>
 					</optgroup>
 				<?php endforeach; ?>
-				<optgroup label="Categories">
+				<optgroup label="<?php _e( 'Categories', 'authorizer' ); ?>">
 					<?php foreach ( get_categories() as $category ) : ?>
 						<option value="<?php echo 'cat_' . $category->slug; ?>" <?php echo in_array( 'cat_' . $category->slug, $auth_settings_option ) ? 'selected="selected"' : ''; ?>><?php echo $category->name; ?></option>
 					<?php endforeach; ?>
@@ -3134,15 +3257,22 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 
 		function print_section_info_external( $args = '' ) {
 			?><div id="section_info_external" class="section_info">
-				<p>Enter your external server settings below.</p>
+				<p><?php _e( 'Enter your external server settings below.', 'authorizer' ); ?></p>
 			</div><?php
 		} // END print_section_info_external()
+
+		function get_admin_mode( $args ) {
+			if ( is_array( $args ) && array_key_exists( MULTISITE_ADMIN, $args ) && $args[MULTISITE_ADMIN] === true ) {
+				return MULTISITE_ADMIN;
+			} else {
+				return SINGLE_ADMIN;
+			}
+		}
 
 		function print_select_auth_access_default_role( $args = '' ) {
 			// Get plugin option.
 			$option = 'access_default_role';
-			$admin_mode = ( is_array( $args ) && array_key_exists( 'multisite_admin', $args ) && $args['multisite_admin'] === true ) ? 'multisite admin' : 'single admin';
-			$auth_settings_option = $this->get_plugin_option( $option, $admin_mode, 'allow override', 'print overlay' );
+			$auth_settings_option = $this->get_plugin_option( $option, $this->get_admin_mode( $args ), 'allow override', 'print overlay' );
 
 			// Print option elements.
 			?><select id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]">
@@ -3153,37 +3283,35 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		function print_checkbox_auth_external_google( $args = '' ) {
 			// Get plugin option.
 			$option = 'google';
-			$admin_mode = ( is_array( $args ) && array_key_exists( 'multisite_admin', $args ) && $args['multisite_admin'] === true ) ? 'multisite admin' : 'single admin';
-			$auth_settings_option = $this->get_plugin_option( $option, $admin_mode, 'allow override', 'print overlay' );
+			$auth_settings_option = $this->get_plugin_option( $option, $this->get_admin_mode( $args ), 'allow override', 'print overlay' );
 
 			// Make sure php5-curl extension is installed on server.
-			$curl_installed_message = ! function_exists( 'curl_init' ) ? '<span style="color: red;">(Warning: <a href="http://www.php.net//manual/en/curl.installation.php" target="_blank" style="color: red;">PHP CURL extension</a> is <strong>not</strong> installed)</span>' : '';
+			$curl_installed_message = ! function_exists( 'curl_init' ) ? '<span style="color: red;">(' . __( 'Warning: <a href="http://www.php.net//manual/en/curl.installation.php" target="_blank" style="color: red;">PHP CURL extension</a> is <strong>not</strong> installed', 'authorizer' ) . ')</span>' : '';
 
 			// Print option elements.
-			?><input type="checkbox" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="1"<?php checked( 1 == $auth_settings_option ); ?> /><label for="auth_settings_<?php echo $option; ?>">Enable Google Logins</label> <?php echo $curl_installed_message; ?><?php
+			?><input type="checkbox" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="1"<?php checked( 1 == $auth_settings_option ); ?> /><label for="auth_settings_<?php echo $option; ?>"><?php _e( 'Enable Google Logins', 'authorizer' ); ?></label> <?php echo $curl_installed_message; ?><?php
 		} // END print_checkbox_auth_external_google()
 
 		function print_text_google_clientid( $args = '' ) {
 			// Get plugin option.
 			$option = 'google_clientid';
-			$admin_mode = ( is_array( $args ) && array_key_exists( 'multisite_admin', $args ) && $args['multisite_admin'] === true ) ? 'multisite admin' : 'single admin';
-			$auth_settings_option = $this->get_plugin_option( $option, $admin_mode, 'allow override', 'print overlay' );
+			$auth_settings_option = $this->get_plugin_option( $option, $this->get_admin_mode( $args ), 'allow override', 'print overlay' );
 
 			// Print option elements.
 			$site_url_parts = parse_url( get_site_url() );
 			$site_url_host = $site_url_parts['scheme'] . '://' . $site_url_parts['host'] . '/';
-			?>If you don't have a Google Client ID and Secret, generate them by following these instructions:
+			?><?php _e( "If you don't have a Google Client ID and Secret, generate them by following these instructions:", 'authorizer' ); ?>
 			<ol>
-				<li>Click <strong>Create a Project</strong> on the <a href="https://cloud.google.com/console" target="_blank">Google Developers Console</a>. You can name it whatever you want.</li>
-				<li>Within the project, navigate to <em>APIs and Auth</em> &gt; <em>Credentials</em>, then click <strong>Create New Client ID</strong> under OAuth. Use these settings:
+				<li><?php _e( 'Click <strong>Create a Project</strong> on the <a href="https://cloud.google.com/console" target="_blank">Google Developers Console</a>. You can name it whatever you want.', 'authorizer' ); ?></li>
+				<li><?php _e( 'Within the project, navigate to <em>APIs and Auth</em> &gt; <em>Credentials</em>, then click <strong>Create New Client ID</strong> under OAuth. Use these settings:', 'authorizer' ); ?>
 					<ul>
-						<li>Application Type: <strong>Web application</strong></li>
-						<li>Authorized Javascript Origins: <strong><?php echo $site_url_host; ?></strong></li>
-						<li>Authorized Redirect URI: <em>none</em></li>
+						<li><?php _e( 'Application Type: <strong>Web application</strong>', 'authorizer' ); ?></li>
+						<li><?php _e( 'Authorized Javascript Origins:', 'authorizer' ); ?> <strong><?php echo $site_url_host; ?></strong></li>
+						<li><?php _e( 'Authorized Redirect URI: <em>none</em>', 'authorizer' ); ?></li>
 					</ul>
 				</li>
-				<li>Copy/paste your new Client ID/Secret pair into the fields below.</li>
-				<li><strong>Note</strong>: Navigate to <em>APIs and Auth</em> &gt; <em>Consent screen</em> to change the way the Google consent screen appears after a user has successfully entered their password, but before they are redirected back to WordPress.</li>
+				<li><?php _e( 'Copy/paste your new Client ID/Secret pair into the fields below.', 'authorizer' ); ?></li>
+				<li><?php _e( '<strong>Note</strong>: Navigate to <em>APIs and Auth</em> &gt; <em>Consent screen</em> to change the way the Google consent screen appears after a user has successfully entered their password, but before they are redirected back to WordPress.', 'authorizer' ); ?></li>
 			</ol>
 			<input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="1234567890123-kdjr85yt6vjr6d8g7dhr8g7d6durjf7g.apps.googleusercontent.com" style="width:560px;" /><?php
 		} // END print_text_google_clientid()
@@ -3191,8 +3319,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		function print_text_google_clientsecret( $args = '' ) {
 			// Get plugin option.
 			$option = 'google_clientsecret';
-			$admin_mode = ( is_array( $args ) && array_key_exists( 'multisite_admin', $args ) && $args['multisite_admin'] === true ) ? 'multisite admin' : 'single admin';
-			$auth_settings_option = $this->get_plugin_option( $option, $admin_mode, 'allow override', 'print overlay' );
+			$auth_settings_option = $this->get_plugin_option( $option, $this->get_admin_mode( $args ), 'allow override', 'print overlay' );
 
 			// Print option elements.
 			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="sDNgX5_pr_5bly-frKmvp8jT" style="width:220px;" /><?php
@@ -3201,31 +3328,28 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		function print_checkbox_auth_external_cas( $args = '' ) {
 			// Get plugin option.
 			$option = 'cas';
-			$admin_mode = ( is_array( $args ) && array_key_exists( 'multisite_admin', $args ) && $args['multisite_admin'] === true ) ? 'multisite admin' : 'single admin';
-			$auth_settings_option = $this->get_plugin_option( $option, $admin_mode, 'allow override', 'print overlay' );
+			$auth_settings_option = $this->get_plugin_option( $option, $this->get_admin_mode( $args ), 'allow override', 'print overlay' );
 
 			// Make sure php5-curl extension is installed on server.
 			$curl_installed_message = ! function_exists( 'curl_init' ) ? '<span style="color: red;">(Warning: <a href="http://www.php.net//manual/en/curl.installation.php" target="_blank" style="color: red;">PHP CURL extension</a> is <strong>not</strong> installed)</span>' : '';
 
 			// Print option elements.
-			?><input type="checkbox" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="1"<?php checked( 1 == $auth_settings_option ); ?> /><label for="auth_settings_<?php echo $option; ?>">Enable CAS Logins</label> <?php echo $curl_installed_message; ?><?php
+			?><input type="checkbox" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="1"<?php checked( 1 == $auth_settings_option ); ?> /><label for="auth_settings_<?php echo $option; ?>"><?php _e( 'Enable CAS Logins', 'authorizer' ); ?></label> <?php echo $curl_installed_message; ?><?php
 		} // END print_checkbox_auth_external_cas()
 
 		function print_text_cas_custom_label( $args = '' ) {
 			// Get plugin option.
 			$option = 'cas_custom_label';
-			$admin_mode = ( is_array( $args ) && array_key_exists( 'multisite_admin', $args ) && $args['multisite_admin'] === true ) ? 'multisite admin' : 'single admin';
-			$auth_settings_option = $this->get_plugin_option( $option, $admin_mode, 'allow override', 'print overlay' );
+			$auth_settings_option = $this->get_plugin_option( $option, $this->get_admin_mode( $args ), 'allow override', 'print overlay' );
 
 			// Print option elements.
-			?>The button on the login page will read:<p><a class="button-primary button-large" style="padding: 3px 16px; height: 36px;"><span class="dashicons dashicons-lock" style="margin: 4px 4px 0 0;"></span> <strong>Sign in with </strong><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="CAS" style="width: 100px;" /></a></p><?php
+			?><?php _e( 'The button on the login page will read:', 'authorizer' ); ?><p><a class="button-primary button-large" style="padding: 3px 16px; height: 36px;"><span class="dashicons dashicons-lock" style="margin: 4px 4px 0 0;"></span> <strong><?php _e( 'Sign in with', 'authorizer' ); ?> </strong><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="CAS" style="width: 100px;" /></a></p><?php
 		} // END print_text_cas_custom_label()
 
 		function print_text_cas_host( $args = '' ) {
 			// Get plugin option.
 			$option = 'cas_host';
-			$admin_mode = ( is_array( $args ) && array_key_exists( 'multisite_admin', $args ) && $args['multisite_admin'] === true ) ? 'multisite admin' : 'single admin';
-			$auth_settings_option = $this->get_plugin_option( $option, $admin_mode, 'allow override', 'print overlay' );
+			$auth_settings_option = $this->get_plugin_option( $option, $this->get_admin_mode( $args ), 'allow override', 'print overlay' );
 
 			// Print option elements.
 			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="authn.example.edu" /><?php
@@ -3234,8 +3358,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		function print_text_cas_port( $args = '' ) {
 			// Get plugin option.
 			$option = 'cas_port';
-			$admin_mode = ( is_array( $args ) && array_key_exists( 'multisite_admin', $args ) && $args['multisite_admin'] === true ) ? 'multisite admin' : 'single admin';
-			$auth_settings_option = $this->get_plugin_option( $option, $admin_mode, 'allow override', 'print overlay' );
+			$auth_settings_option = $this->get_plugin_option( $option, $this->get_admin_mode( $args ), 'allow override', 'print overlay' );
 
 			// Print option elements.
 			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="443" style="width:50px;" /><?php
@@ -3244,8 +3367,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		function print_text_cas_path( $args = '' ) {
 			// Get plugin option.
 			$option = 'cas_path';
-			$admin_mode = ( is_array( $args ) && array_key_exists( 'multisite_admin', $args ) && $args['multisite_admin'] === true ) ? 'multisite admin' : 'single admin';
-			$auth_settings_option = $this->get_plugin_option( $option, $admin_mode, 'allow override', 'print overlay' );
+			$auth_settings_option = $this->get_plugin_option( $option, $this->get_admin_mode( $args ), 'allow override', 'print overlay' );
 
 			// Print option elements.
 			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="/cas" /><?php
@@ -3254,7 +3376,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		function print_select_cas_version( $args = '' ) {
 			// Get plugin option.
 			$option = 'cas_version';
-			$auth_settings_option = $this->get_plugin_option( $option );
+			$auth_settings_option = $this->get_plugin_option( $option, $this->get_admin_mode( $args ), 'allow_override', 'print overlay' );
 
 			// Print option elements.
 			?><select id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]">
@@ -3268,8 +3390,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		function print_text_cas_attr_email( $args = '' ) {
 			// Get plugin option.
 			$option = 'cas_attr_email';
-			$admin_mode = ( is_array( $args ) && array_key_exists( 'multisite_admin', $args ) && $args['multisite_admin'] === true ) ? 'multisite admin' : 'single admin';
-			$auth_settings_option = $this->get_plugin_option( $option, $admin_mode, 'allow override', 'print overlay' );
+			$auth_settings_option = $this->get_plugin_option( $option, $this->get_admin_mode( $args ), 'allow override', 'print overlay' );
 
 			// Print option elements.
 			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="mail" /><?php
@@ -3278,8 +3399,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		function print_text_cas_attr_first_name( $args = '' ) {
 			// Get plugin option.
 			$option = 'cas_attr_first_name';
-			$admin_mode = ( is_array( $args ) && array_key_exists( 'multisite_admin', $args ) && $args['multisite_admin'] === true ) ? 'multisite admin' : 'single admin';
-			$auth_settings_option = $this->get_plugin_option( $option, $admin_mode, 'allow override', 'print overlay' );
+			$auth_settings_option = $this->get_plugin_option( $option, $this->get_admin_mode( $args ), 'allow override', 'print overlay' );
 
 			// Print option elements.
 			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="givenName" /><?php
@@ -3288,8 +3408,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		function print_text_cas_attr_last_name( $args = '' ) {
 			// Get plugin option.
 			$option = 'cas_attr_last_name';
-			$admin_mode = ( is_array( $args ) && array_key_exists( 'multisite_admin', $args ) && $args['multisite_admin'] === true ) ? 'multisite admin' : 'single admin';
-			$auth_settings_option = $this->get_plugin_option( $option, $admin_mode, 'allow override', 'print overlay' );
+			$auth_settings_option = $this->get_plugin_option( $option, $this->get_admin_mode( $args ), 'allow override', 'print overlay' );
 
 			// Print option elements.
 			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="sn" /><?php
@@ -3298,43 +3417,39 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		function print_checkbox_cas_attr_update_on_login( $args = '' ) {
 			// Get plugin option.
 			$option = 'cas_attr_update_on_login';
-			$admin_mode = ( is_array( $args ) && array_key_exists( 'multisite_admin', $args ) && $args['multisite_admin'] === true ) ? 'multisite admin' : 'single admin';
-			$auth_settings_option = $this->get_plugin_option( $option, $admin_mode, 'allow override', 'print overlay' );
+			$auth_settings_option = $this->get_plugin_option( $option, $this->get_admin_mode( $args ), 'allow override', 'print overlay' );
 
 			// Print option elements.
-			?><input type="checkbox" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="1"<?php checked( 1 == $auth_settings_option ); ?> /><label for="auth_settings_<?php echo $option; ?>">Update first and last name fields on login (will overwrite any name the user has supplied in their profile)</label><?php
+			?><input type="checkbox" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="1"<?php checked( 1 == $auth_settings_option ); ?> /><label for="auth_settings_<?php echo $option; ?>"><?php _e( 'Update first and last name fields on login (will overwrite any name the user has supplied in their profile)', 'authorizer' ); ?></label><?php
 		} // END print_checkbox_cas_attr_update_on_login()
 
 		function print_checkbox_cas_auto_login( $args = '' ) {
 			// Get plugin option.
 			$option = 'cas_auto_login';
-			$admin_mode = ( is_array( $args ) && array_key_exists( 'multisite_admin', $args ) && $args['multisite_admin'] === true ) ? 'multisite admin' : 'single admin';
-			$auth_settings_option = $this->get_plugin_option( $option, $admin_mode, 'allow override', 'print overlay' );
+			$auth_settings_option = $this->get_plugin_option( $option, $this->get_admin_mode( $args ), 'allow override', 'print overlay' );
 
 			// Print option elements.
-			?><input type="checkbox" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="1"<?php checked( 1 == $auth_settings_option ); ?> /><label for="auth_settings_<?php echo $option; ?>">Immediately redirect to CAS login form if it's the only enabled external service and WordPress logins are hidden</label>
-			<p><small>Note: This feature will only work if you have checked "Hide WordPress Logins" in Advanced settings, and if CAS is the only enabled service (i.e., no Google or LDAP). If you have enabled CAS Single Sign-On (SSO), and a user has already logged into CAS elsewhere, enabling this feature will allow automatic logins without any user interaction.</p><?php
+			?><input type="checkbox" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="1"<?php checked( 1 == $auth_settings_option ); ?> /><label for="auth_settings_<?php echo $option; ?>"><?php _e( "Immediately redirect to CAS login form if it's the only enabled external service and WordPress logins are hidden", 'authorizer' ); ?></label>
+			<p><small><?php _e( 'Note: This feature will only work if you have checked "Hide WordPress Logins" in Advanced settings, and if CAS is the only enabled service (i.e., no Google or LDAP). If you have enabled CAS Single Sign-On (SSO), and a user has already logged into CAS elsewhere, enabling this feature will allow automatic logins without any user interaction.', 'authorizer' ); ?></small></p><?php
 		} // END print_checkbox_cas_auto_login()
 
 
 		function print_checkbox_auth_external_ldap( $args = '' ) {
 			// Get plugin option.
 			$option = 'ldap';
-			$admin_mode = ( is_array( $args ) && array_key_exists( 'multisite_admin', $args ) && $args['multisite_admin'] === true ) ? 'multisite admin' : 'single admin';
-			$auth_settings_option = $this->get_plugin_option( $option, $admin_mode, 'allow override', 'print overlay' );
+			$auth_settings_option = $this->get_plugin_option( $option, $this->get_admin_mode( $args ), 'allow override', 'print overlay' );
 
 			// Make sure php5-ldap extension is installed on server.
-			$ldap_installed_message = ! function_exists( 'ldap_connect' ) ? '<span style="color: red;">(Warning: <a href="http://www.php.net/manual/en/ldap.installation.php" target="_blank" style="color: red;">PHP LDAP extension</a> is <strong>not</strong> installed)</span>' : '';
+			$ldap_installed_message = ! function_exists( 'ldap_connect' ) ? '<span style="color: red;">(' . __( 'Warning: <a href="http://www.php.net/manual/en/ldap.installation.php" target="_blank" style="color: red;">PHP LDAP extension</a> is <strong>not</strong> installed', 'authorizer' ) . ')</span>' : '';
 
 			// Print option elements.
-			?><input type="checkbox" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="1"<?php checked( 1 == $auth_settings_option ); ?> /><label for="auth_settings_<?php echo $option; ?>">Enable LDAP Logins</label> <?php echo $ldap_installed_message; ?><?php
+			?><input type="checkbox" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="1"<?php checked( 1 == $auth_settings_option ); ?> /><label for="auth_settings_<?php echo $option; ?>"><?php _e( 'Enable LDAP Logins', 'authorizer' ); ?></label> <?php echo $ldap_installed_message; ?><?php
 		} // END print_checkbox_auth_external_ldap()
 
 		function print_text_ldap_host( $args = '' ) {
 			// Get plugin option.
 			$option = 'ldap_host';
-			$admin_mode = ( is_array( $args ) && array_key_exists( 'multisite_admin', $args ) && $args['multisite_admin'] === true ) ? 'multisite admin' : 'single admin';
-			$auth_settings_option = $this->get_plugin_option( $option, $admin_mode, 'allow override', 'print overlay' );
+			$auth_settings_option = $this->get_plugin_option( $option, $this->get_admin_mode( $args ), 'allow override', 'print overlay' );
 
 			// Print option elements.
 			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="ldap.example.edu" /><?php
@@ -3343,8 +3458,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		function print_text_ldap_port( $args = '' ) {
 			// Get plugin option.
 			$option = 'ldap_port';
-			$admin_mode = ( is_array( $args ) && array_key_exists( 'multisite_admin', $args ) && $args['multisite_admin'] === true ) ? 'multisite admin' : 'single admin';
-			$auth_settings_option = $this->get_plugin_option( $option, $admin_mode, 'allow override', 'print overlay' );
+			$auth_settings_option = $this->get_plugin_option( $option, $this->get_admin_mode( $args ), 'allow override', 'print overlay' );
 
 			// Print option elements.
 			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="389" style="width:50px;" /><?php
@@ -3353,8 +3467,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		function print_text_ldap_search_base( $args = '' ) {
 			// Get plugin option.
 			$option = 'ldap_search_base';
-			$admin_mode = ( is_array( $args ) && array_key_exists( 'multisite_admin', $args ) && $args['multisite_admin'] === true ) ? 'multisite admin' : 'single admin';
-			$auth_settings_option = $this->get_plugin_option( $option, $admin_mode, 'allow override', 'print overlay' );
+			$auth_settings_option = $this->get_plugin_option( $option, $this->get_admin_mode( $args ), 'allow override', 'print overlay' );
 
 			// Print option elements.
 			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="ou=people,dc=example,dc=edu" style="width:225px;" /><?php
@@ -3363,8 +3476,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		function print_text_ldap_uid( $args = '' ) {
 			// Get plugin option.
 			$option = 'ldap_uid';
-			$admin_mode = ( is_array( $args ) && array_key_exists( 'multisite_admin', $args ) && $args['multisite_admin'] === true ) ? 'multisite admin' : 'single admin';
-			$auth_settings_option = $this->get_plugin_option( $option, $admin_mode, 'allow override', 'print overlay' );
+			$auth_settings_option = $this->get_plugin_option( $option, $this->get_admin_mode( $args ), 'allow override', 'print overlay' );
 
 			// Print option elements.
 			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="uid" style="width:80px;" /><?php
@@ -3373,8 +3485,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		function print_text_ldap_attr_email( $args = '' ) {
 			// Get plugin option.
 			$option = 'ldap_attr_email';
-			$admin_mode = ( is_array( $args ) && array_key_exists( 'multisite_admin', $args ) && $args['multisite_admin'] === true ) ? 'multisite admin' : 'single admin';
-			$auth_settings_option = $this->get_plugin_option( $option, $admin_mode, 'allow override', 'print overlay' );
+			$auth_settings_option = $this->get_plugin_option( $option, $this->get_admin_mode( $args ), 'allow override', 'print overlay' );
 
 			// Print option elements.
 			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="mail" /><?php
@@ -3383,8 +3494,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		function print_text_ldap_user( $args = '' ) {
 			// Get plugin option.
 			$option = 'ldap_user';
-			$admin_mode = ( is_array( $args ) && array_key_exists( 'multisite_admin', $args ) && $args['multisite_admin'] === true ) ? 'multisite admin' : 'single admin';
-			$auth_settings_option = $this->get_plugin_option( $option, $admin_mode, 'allow override', 'print overlay' );
+			$auth_settings_option = $this->get_plugin_option( $option, $this->get_admin_mode( $args ), 'allow override', 'print overlay' );
 
 			// Print option elements.
 			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="cn=directory-user,ou=specials,dc=example,dc=edu" style="width:330px;" /><?php
@@ -3393,8 +3503,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		function print_password_ldap_password( $args = '' ) {
 			// Get plugin option.
 			$option = 'ldap_password';
-			$admin_mode = ( is_array( $args ) && array_key_exists( 'multisite_admin', $args ) && $args['multisite_admin'] === true ) ? 'multisite admin' : 'single admin';
-			$auth_settings_option = $this->get_plugin_option( $option, $admin_mode, 'allow override', 'print overlay' );
+			$auth_settings_option = $this->get_plugin_option( $option, $this->get_admin_mode( $args ), 'allow override', 'print overlay' );
 
 			// Print option elements.
 			?><input type="password" id="garbage_to_stop_autofill" name="garbage" value="" autocomplete="off" style="display:none;" />
@@ -3404,18 +3513,16 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		function print_checkbox_ldap_tls( $args = '' ) {
 			// Get plugin option.
 			$option = 'ldap_tls';
-			$admin_mode = ( is_array( $args ) && array_key_exists( 'multisite_admin', $args ) && $args['multisite_admin'] === true ) ? 'multisite admin' : 'single admin';
-			$auth_settings_option = $this->get_plugin_option( $option, $admin_mode, 'allow override', 'print overlay' );
+			$auth_settings_option = $this->get_plugin_option( $option, $this->get_admin_mode( $args ), 'allow override', 'print overlay' );
 
 			// Print option elements.
-			?><input type="checkbox" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="1"<?php checked( 1 == $auth_settings_option ); ?> /><label for="auth_settings_<?php echo $option; ?>">Use TLS</label><?php
+			?><input type="checkbox" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="1"<?php checked( 1 == $auth_settings_option ); ?> /><label for="auth_settings_<?php echo $option; ?>"><?php _e( 'Use TLS', 'authorizer' ); ?></label><?php
 		} // END print_checkbox_ldap_tls
 
 		function print_text_ldap_lostpassword_url( $args = '' ) {
 			// Get plugin option.
 			$option = 'ldap_lostpassword_url';
-			$admin_mode = ( is_array( $args ) && array_key_exists( 'multisite_admin', $args ) && $args['multisite_admin'] === true ) ? 'multisite admin' : 'single admin';
-			$auth_settings_option = $this->get_plugin_option( $option, $admin_mode, 'allow override', 'print overlay' );
+			$auth_settings_option = $this->get_plugin_option( $option, $this->get_admin_mode( $args ), 'allow override', 'print overlay' );
 
 			// Print option elements.
 			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="https://myschool.example.edu:8888/am-forgot-password" style="width: 400px;" /><?php
@@ -3424,8 +3531,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		function print_text_ldap_attr_first_name( $args = '' ) {
 			// Get plugin option.
 			$option = 'ldap_attr_first_name';
-			$admin_mode = ( is_array( $args ) && array_key_exists( 'multisite_admin', $args ) && $args['multisite_admin'] === true ) ? 'multisite admin' : 'single admin';
-			$auth_settings_option = $this->get_plugin_option( $option, $admin_mode, 'allow override', 'print overlay' );
+			$auth_settings_option = $this->get_plugin_option( $option, $this->get_admin_mode( $args ), 'allow override', 'print overlay' );
 
 			// Print option elements.
 			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="givenname" /><?php
@@ -3434,8 +3540,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		function print_text_ldap_attr_last_name( $args = '' ) {
 			// Get plugin option.
 			$option = 'ldap_attr_last_name';
-			$admin_mode = ( is_array( $args ) && array_key_exists( 'multisite_admin', $args ) && $args['multisite_admin'] === true ) ? 'multisite admin' : 'single admin';
-			$auth_settings_option = $this->get_plugin_option( $option, $admin_mode, 'allow override', 'print overlay' );
+			$auth_settings_option = $this->get_plugin_option( $option, $this->get_admin_mode( $args ), 'allow override', 'print overlay' );
 
 			// Print option elements.
 			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="sn" /><?php
@@ -3444,53 +3549,50 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		function print_checkbox_ldap_attr_update_on_login( $args = '' ) {
 			// Get plugin option.
 			$option = 'ldap_attr_update_on_login';
-			$admin_mode = ( is_array( $args ) && array_key_exists( 'multisite_admin', $args ) && $args['multisite_admin'] === true ) ? 'multisite admin' : 'single admin';
-			$auth_settings_option = $this->get_plugin_option( $option, $admin_mode, 'allow override', 'print overlay' );
+			$auth_settings_option = $this->get_plugin_option( $option, $this->get_admin_mode( $args ), 'allow override', 'print overlay' );
 
 			// Print option elements.
-			?><input type="checkbox" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="1"<?php checked( 1 == $auth_settings_option ); ?> /><label for="auth_settings_<?php echo $option; ?>">Update first and last name fields on login (will overwrite any name the user has supplied in their profile)</label><?php
+			?><input type="checkbox" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="1"<?php checked( 1 == $auth_settings_option ); ?> /><label for="auth_settings_<?php echo $option; ?>"><?php _e( 'Update first and last name fields on login (will overwrite any name the user has supplied in their profile)', 'authorizer' ); ?></label><?php
 		} // END print_checkbox_ldap_attr_update_on_login()
 
 
 		function print_section_info_advanced( $args = '' ) {
 			?><div id="section_info_advanced" class="section_info">
-				<p>You may optionally specify some advanced settings below.</p>
+				<p><?php _e( 'You may optionally specify some advanced settings below.', 'authorizer' ); ?></p>
 			</div><?php
 		} // END print_section_info_advanced()
 
 		function print_text_auth_advanced_lockouts( $args = '' ) {
 			// Get plugin option.
 			$option = 'advanced_lockouts';
-			$admin_mode = ( is_array( $args ) && array_key_exists( 'multisite_admin', $args ) && $args['multisite_admin'] === true ) ? 'multisite admin' : 'single admin';
-			$auth_settings_option = $this->get_plugin_option( $option, $admin_mode, 'allow override', 'print overlay' );
+			$auth_settings_option = $this->get_plugin_option( $option, $this->get_admin_mode( $args ), 'allow override', 'print overlay' );
 
 			// Print option elements.
-			?>After
+			?><?php _e( 'After', 'authorizer' ); ?>
 			<input type="text" id="auth_settings_<?php echo $option; ?>_attempts_1" name="auth_settings[<?php echo $option; ?>][attempts_1]" value="<?php echo $auth_settings_option['attempts_1']; ?>" placeholder="10" style="width:30px;" />
-			invalid password attempts, delay further attempts on that user for
+			<?php _e( 'invalid password attempts, delay further attempts on that user for', 'authorizer' ); ?>
 			<input type="text" id="auth_settings_<?php echo $option; ?>_duration_1" name="auth_settings[<?php echo $option; ?>][duration_1]" value="<?php echo $auth_settings_option['duration_1']; ?>" placeholder="1" style="width:30px;" />
-			minute(s).
+			<?php _e( 'minute(s).', 'authorizer' ); ?>
 			<br />
-			After
+			<?php _e( 'After', 'authorizer' ); ?>
 			<input type="text" id="auth_settings_<?php echo $option; ?>_attempts_2" name="auth_settings[<?php echo $option; ?>][attempts_2]" value="<?php echo $auth_settings_option['attempts_2']; ?>" placeholder="10" style="width:30px;" />
-			more invalid attempts, increase the delay to
+			<?php _e( 'more invalid attempts, increase the delay to', 'authorizer' ); ?>
 			<input type="text" id="auth_settings_<?php echo $option; ?>_duration_2" name="auth_settings[<?php echo $option; ?>][duration_2]" value="<?php echo $auth_settings_option['duration_2']; ?>" placeholder="10" style="width:30px;" />
-			minutes.
+			<?php _e( 'minutes.', 'authorizer' ); ?>
 			<br />
-			Reset the delays after
+			<?php _e( 'Reset the delays after', 'authorizer' ); ?>
 			<input type="text" id="auth_settings_<?php echo $option; ?>_reset_duration" name="auth_settings[<?php echo $option; ?>][reset_duration]" value="<?php echo $auth_settings_option['reset_duration']; ?>" placeholder="240" style="width:40px;" />
-			minutes with no invalid attempts.<?php
+			<?php _e( 'minutes with no invalid attempts.', 'authorizer' ); ?><?php
 		} // END print_text_auth_advanced_lockouts()
 
 		function print_checkbox_auth_advanced_hide_wp_login( $args = '' ) {
 			// Get plugin option.
 			$option = 'advanced_hide_wp_login';
-			$admin_mode = ( is_array( $args ) && array_key_exists( 'multisite_admin', $args ) && $args['multisite_admin'] === true ) ? 'multisite admin' : 'single admin';
-			$auth_settings_option = $this->get_plugin_option( $option, $admin_mode, 'allow override', 'print overlay' );
+			$auth_settings_option = $this->get_plugin_option( $option, $this->get_admin_mode( $args ), 'allow override', 'print overlay' );
 
 			// Print option elements.
-			?><input type="checkbox" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="1"<?php checked( 1 == $auth_settings_option ); ?> /><label for="auth_settings_<?php echo $option; ?>">Hide WordPress Logins</label>
-			<p><small>Note: You can always access the WordPress logins by adding external=wordpress to the wp-login URL, like so:<br /><a href="<?php echo wp_login_url(); ?>?external=wordpress" target="_blank"><?php echo wp_login_url(); ?>?external=wordpress</a>.</p><?php
+			?><input type="checkbox" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="1"<?php checked( 1 == $auth_settings_option ); ?> /><label for="auth_settings_<?php echo $option; ?>"><?php _e( 'Hide WordPress Logins', 'authorizer' ); ?></label>
+			<p><small><?php _e( 'Note: You can always access the WordPress logins by adding external=wordpress to the wp-login URL, like so:', 'authorizer' ); ?><br /><a href="<?php echo wp_login_url(); ?>?external=wordpress" target="_blank"><?php echo wp_login_url(); ?>?external=wordpress</a>.</p><?php
 		} // END print_checkbox_auth_advanced_hide_wp_login()
 
 		function print_radio_auth_advanced_branding( $args = '' ) {
@@ -3499,7 +3601,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			$auth_settings_option = $this->get_plugin_option( $option );
 
 			// Print option elements.
-			?><input type="radio" id="radio_auth_settings_<?php echo $option; ?>_default" name="auth_settings[<?php echo $option; ?>]" value="default"<?php checked( 'default' == $auth_settings_option ); ?> /><label for="radio_auth_settings_<?php echo $option; ?>_default">Default WordPress login screen</label><br />
+			?><input type="radio" id="radio_auth_settings_<?php echo $option; ?>_default" name="auth_settings[<?php echo $option; ?>]" value="default"<?php checked( 'default' == $auth_settings_option ); ?> /><label for="radio_auth_settings_<?php echo $option; ?>_default"><?php _e( 'Default WordPress login screen', 'authorizer' ); ?></label><br />
 			<?php
 
 			/**
@@ -3531,7 +3633,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 
 			// Print message about adding custom brands if there are none.
 			if ( count( $branding_options ) === 0 ) {
-				?><p><em><strong>Note for theme developers</strong>: Add more options here by using the `authorizer_add_branding_option` filter in your theme. You can see an example theme that implements this filter in the plugin directory under sample-theme-add-branding.</em></p><?php
+				?><p><em><?php _e( '<strong>Note for theme developers</strong>: Add more options here by using the `authorizer_add_branding_option` filter in your theme. You can see an example theme that implements this filter in the plugin directory under sample-theme-add-branding.', 'authorizer' ); ?></em></p><?php
 			}
 		} // END print_radio_auth_advanced_branding()
 
@@ -3541,8 +3643,8 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			$auth_settings_option = $this->get_plugin_option( $option );
 
 			// Print option elements.
-			?><input type="radio" id="radio_auth_settings_<?php echo $option; ?>_settings" name="auth_settings[<?php echo $option; ?>]" value="settings"<?php checked( 'settings' == $auth_settings_option ); ?> /><label for="radio_auth_settings_<?php echo $option; ?>_settings">Show in Settings menu</label><br />
-			<input type="radio" id="radio_auth_settings_<?php echo $option; ?>_top" name="auth_settings[<?php echo $option; ?>]" value="top"<?php checked( 'top' == $auth_settings_option ); ?> /><label for="radio_auth_settings_<?php echo $option; ?>_top">Show in sidebar (top level)</label><br /><?php
+			?><input type="radio" id="radio_auth_settings_<?php echo $option; ?>_settings" name="auth_settings[<?php echo $option; ?>]" value="settings"<?php checked( 'settings' == $auth_settings_option ); ?> /><label for="radio_auth_settings_<?php echo $option; ?>_settings"><?php _e( 'Show in Settings menu', 'authorizer' ); ?></label><br />
+			<input type="radio" id="radio_auth_settings_<?php echo $option; ?>_top" name="auth_settings[<?php echo $option; ?>]" value="top"<?php checked( 'top' == $auth_settings_option ); ?> /><label for="radio_auth_settings_<?php echo $option; ?>_top"><?php _e( 'Show in sidebar (top level)', 'authorizer' ); ?></label><br /><?php
 
 		} // END print_radio_auth_advanced_admin_menu()
 
@@ -3553,7 +3655,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 
 			// Print option elements.
 			?><select id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]">
-				<option value="">-- None --</option>
+				<option value=""><?php _e( '-- None --', 'authorizer' ); ?></option>
 				<?php if ( class_exists( 'acf' ) ) :
 					// Get ACF 5 fields. Note: it would be much easier to use `get_field_objects()`
 					// or `get_field_objects( 'user_' . get_current_user_id() )`, but neither will
@@ -3602,7 +3704,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 						<?php endforeach; ?>
 					</optgroup>
 				<?php endif; ?>
-				<optgroup label="All Usermeta:">
+				<optgroup label="<?php _e( 'All Usermeta:', 'authorizer' ); ?>">
 					<?php foreach ( $this->get_all_usermeta_keys() as $meta_key ) : if ( substr( $meta_key, 0, 3 ) === 'wp_' ) continue; ?>
 						<option value="<?php echo $meta_key; ?>"<?php if ( $auth_settings_option === $meta_key ) echo ' selected="selected"'; ?>><?php echo $meta_key; ?></option>
 					<?php endforeach; ?>
@@ -3616,7 +3718,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			$auth_settings_option = $this->get_plugin_option( $option );
 
 			// Print option elements.
-			?><input type="checkbox" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="1"<?php checked( 1 == $auth_settings_option ); ?> /><label for="auth_settings_<?php echo $option; ?>">Configure this site independently (don't inherit any multisite settings)</label><?php
+			?><input type="checkbox" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="1"<?php checked( 1 == $auth_settings_option ); ?> /><label for="auth_settings_<?php echo $option; ?>"><?php _e( "Configure this site independently (don't inherit any multisite settings)", 'authorizer' ); ?></label><?php
 		} // END print_checkbox_auth_advanced_override_multisite()
 
 
@@ -3630,102 +3732,103 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 
 			// Add help tab for Access Lists Settings
 			$help_auth_settings_access_lists_content = '
-				<p><strong>Pending Users</strong>: Pending users are users who have successfully logged in to the site, but who haven\'t yet been approved (or blocked) by you.</p>
-				<p><strong>Approved Users</strong>: Approved users have access to the site once they successfully log in.</p>
-				<p><strong>Blocked Users</strong>: Blocked users will receive an error message when they try to visit the site after authenticating.</p>
-				<p>Users in the <strong>Pending</strong> list appear automatically after a new user tries to log in from the configured external authentication service. You can add users to the <strong>Approved</strong> or <strong>Blocked</strong> lists by typing them in manually, or by clicking the <em>Approve</em> or <em>Block</em> buttons next to a user in the <strong>Pending</strong> list.</p>
+				<p>' . __( "<strong>Pending Users</strong>: Pending users are users who have successfully logged in to the site, but who haven't yet been approved (or blocked) by you.", 'authorizer' ) .'</p>
+				<p>' . __( "<strong>Approved Users</strong>: Approved users have access to the site once they successfully log in.", 'authorizer' ) . '</p>
+				<p>' . __( "<strong>Blocked Users</strong>: Blocked users will receive an error message when they try to visit the site after authenticating.", 'authorizer' ) . '</p>
+				<p>' . __( "Users in the <strong>Pending</strong> list appear automatically after a new user tries to log in from the configured external authentication service. You can add users to the <strong>Approved</strong> or <strong>Blocked</strong> lists by typing them in manually, or by clicking the <em>Approve</em> or <em>Block</em> buttons next to a user in the <strong>Pending</strong> list.", 'authorizer' ) . '</p>
 			';
 			$screen->add_help_tab(
 				array(
 					'id' => 'help_auth_settings_access_lists_content',
-					'title' => 'Access Lists',
+					'title' => __( 'Access Lists', 'authorizer' ),
 					'content' => $help_auth_settings_access_lists_content,
 				)
 			);
 
 			// Add help tab for Login Access Settings
 			$help_auth_settings_access_login_content = '
-				<p><strong>Who can log in to the site?</strong>: Choose the level of access restriction you\'d like to use on your site here. You can leave the site open to anyone with a WordPress account or an account on an external service like Google, CAS, or LDAP, or restrict it to WordPress users and only the external users that you specify via the <em>Access Lists</em>.</p>
-				<p><strong>Which role should receive email notifications about pending users?</strong>: If you\'ve restricted access to <strong>approved users</strong>, you can determine which WordPress users will receive a notification email everytime a new external user successfully logs in and is added to the pending list. All users of the specified role will receive an email, and the external user will get a message (specified below) telling them their access is pending approval.</p>
-				<p><strong>What message should pending users see after attempting to log in?</strong>: Here you can specify the exact message a new external user will see once they try to log in to the site for the first time.</p>
+				<p>' . __( "<strong>Who can log in to the site?</strong>: Choose the level of access restriction you'd like to use on your site here. You can leave the site open to anyone with a WordPress account or an account on an external service like Google, CAS, or LDAP, or restrict it to WordPress users and only the external users that you specify via the <em>Access Lists</em>.", 'authorizer' ) . '</p>
+				<p>' . __( "<strong>Which role should receive email notifications about pending users?</strong>: If you've restricted access to <strong>approved users</strong>, you can determine which WordPress users will receive a notification email everytime a new external user successfully logs in and is added to the pending list. All users of the specified role will receive an email, and the external user will get a message (specified below) telling them their access is pending approval.", 'authorizer' ) . '</p>
+				<p>' . __( '<strong>What message should pending users see after attempting to log in?</strong>: Here you can specify the exact message a new external user will see once they try to log in to the site for the first time.', 'authorizer' ) . '</p>
 			';
 			$screen->add_help_tab(
 				array(
 					'id' => 'help_auth_settings_access_login_content',
-					'title' => 'Login Access',
+					'title' => __( 'Login Access', 'authorizer' ),
 					'content' => $help_auth_settings_access_login_content,
 				)
 			);
 
 			// Add help tab for Public Access Settings
 			$help_auth_settings_access_public_content = '
-				<p><strong>Who can view the site?</strong>: You can restrict the site\'s visibility by only allowing logged in users to see pages. If you do so, you can customize the specifics about the site\'s privacy using the settings below.</p>
-				<p><strong>What pages (if any) should be available to everyone?</strong>: If you\'d like to declare certain pages on your site as always public (such as the course syllabus, introduction, or calendar), specify those pages here. These pages will always be available no matter what access restrictions exist.</p>
-				<p><strong>What happens to people without access when they visit a <em>private</em> page?</strong>: Choose the response anonymous users receive when visiting the site. You can choose between immediately taking them to the <strong>login screen</strong>, or simply showing them a <strong>message</strong>.</p>
-				<p><strong>What happens to people without access when they visit a <em>public</em> page?</strong>: Choose the response anonymous users receive when visiting a page on the site marked as public. You can choose between showing them the page without any message, or showing them a the page with a message above the content.</p>
-				<p><strong>What message should people without access see?</strong>: If you chose to show new users a <strong>message</strong> above, type that message here.</p>
+				<p>' . __( "<strong>Who can view the site?</strong>: You can restrict the site's visibility by only allowing logged in users to see pages. If you do so, you can customize the specifics about the site's privacy using the settings below.", 'authorizer' ) . '</p>
+				<p>' . __( "<strong>What pages (if any) should be available to everyone?</strong>: If you'd like to declare certain pages on your site as always public (such as the course syllabus, introduction, or calendar), specify those pages here. These pages will always be available no matter what access restrictions exist.", 'authorizer' ) . '</p>
+				<p>' . __( "<strong>What happens to people without access when they visit a <em>private</em> page?</strong>: Choose the response anonymous users receive when visiting the site. You can choose between immediately taking them to the <strong>login screen</strong>, or simply showing them a <strong>message</strong>.", 'authorizer' ) . '</p>
+				<p>' . __( "<strong>What happens to people without access when they visit a <em>public</em> page?</strong>: Choose the response anonymous users receive when visiting a page on the site marked as public. You can choose between showing them the page without any message, or showing them a the page with a message above the content.", 'authorizer' ) . '</p>
+				<p>' . __( "<strong>What message should people without access see?</strong>: If you chose to show new users a <strong>message</strong> above, type that message here.", 'authorizer' ) . '</p>
 			';
 			$screen->add_help_tab(
 				array(
 					'id' => 'help_auth_settings_access_public_content',
-					'title' => 'Public Access',
+					'title' => __( 'Public Access', 'authorizer' ),
 					'content' => $help_auth_settings_access_public_content,
 				)
 			);
 
 			// Add help tab for External Service (CAS, LDAP) Settings
 			$help_auth_settings_external_content = '
-				<p><strong>Type of external service to authenticate against</strong>: Choose which authentication service type you will be using. You\'ll have to fill out different fields below depending on which service you choose.</p>
-				<p><strong>Enable Google Logins</strong>: Choose if you want to allow users to log in with their Google Account credentials. You will need to enter your API Client ID and Secret to enable Google Logins.</p>
-				<p><strong>Enable CAS Logins</strong>: Choose if you want to allow users to log in with via CAS (Central Authentication Service). You will need to enter details about your CAS server (host, port, and path) to enable CAS Logins.</p>
-				<p><strong>Enable LDAP Logins</strong>: Choose if you want to allow users to log in with their LDAP (Lightweight Directory Access Protocol) credentials. You will need to enter details about your LDAP server (host, port, search base, uid attribute, directory user, directory user password, and whether to use TLS) to enable Google Logins.</p>
-				<p><strong>Default role for new CAS users</strong>: Specify which role new external users will get by default. Be sure to choose a role with limited permissions!</p>
-				<p><strong><em>If you enable Google logins:</em></strong></p>
+				<p>' . __( "<strong>Type of external service to authenticate against</strong>: Choose which authentication service type you will be using. You'll have to fill out different fields below depending on which service you choose.", 'authorizer' ) . '</p>
+				<p>' . __( "<strong>Enable Google Logins</strong>: Choose if you want to allow users to log in with their Google Account credentials. You will need to enter your API Client ID and Secret to enable Google Logins.", 'authorizer' ) . '</p>
+				<p>' . __( "<strong>Enable CAS Logins</strong>: Choose if you want to allow users to log in with via CAS (Central Authentication Service). You will need to enter details about your CAS server (host, port, and path) to enable CAS Logins.", 'authorizer' ) . '</p>
+				<p>' . __( "<strong>Enable LDAP Logins</strong>: Choose if you want to allow users to log in with their LDAP (Lightweight Directory Access Protocol) credentials. You will need to enter details about your LDAP server (host, port, search base, uid attribute, directory user, directory user password, and whether to use TLS) to enable Google Logins.", 'authorizer' ) . '</p>
+				<p>' . __( "<strong>Default role for new CAS users</strong>: Specify which role new external users will get by default. Be sure to choose a role with limited permissions!", 'authorizer' ) . '</p>
+				<p><strong><em>' . __( "If you enable Google logins:", 'authorizer' ) . '</em></strong></p>
 				<ul>
-					<li><strong>Google Client ID</strong>: You can generate this ID by creating a new Project in the <a href="https://cloud.google.com/console">Google Developers Console</a>. A Client ID typically looks something like this: 1234567890123-kdjr85yt6vjr6d8g7dhr8g7d6durjf7g.apps.googleusercontent.com</li>
-					<li><strong>Google Client Secret</strong>: You can generate this secret by creating a new Project in the <a href="https://cloud.google.com/console">Google Developers Console</a>. A Client Secret typically looks something like this: sDNgX5_pr_5bly-frKmvp8jT</li>
+					<li>' . __( "<strong>Google Client ID</strong>: You can generate this ID by creating a new Project in the <a href='https://cloud.google.com/console'>Google Developers Console</a>. A Client ID typically looks something like this: 1234567890123-kdjr85yt6vjr6d8g7dhr8g7d6durjf7g.apps.googleusercontent.com", 'authorizer' ) . '</li>
+					<li>' . __( "<strong>Google Client Secret</strong>: You can generate this secret by creating a new Project in the <a href='https://cloud.google.com/console'>Google Developers Console</a>. A Client Secret typically looks something like this: sDNgX5_pr_5bly-frKmvp8jT", 'authorizer' ) . '</li>
 				</ul>
-				<p><strong><em>If you enable CAS logins:</em></strong></p>
+				<p><strong><em>' . __( "If you enable CAS logins:", 'authorizer' ) . '</em></strong></p>
 				<ul>
-					<li><strong>CAS server hostname</strong>: Enter the hostname of the CAS server you authenticate against (e.g., authn.example.edu).</li>
-					<li><strong>CAS server port</strong>: Enter the port on the CAS server to connect to (e.g., 443).</li>
-					<li><strong>CAS server path/context</strong>: Enter the path to the login endpoint on the CAS server (e.g., /cas).</li>
-					<li><strong>CAS attribute containing first name</strong>: Enter the CAS attribute that has the user\'s first name. When this user first logs in, their WordPress account will have their first name retrieved from CAS and added to their WordPress profile.</li>
-					<li><strong>CAS attribute containing last name</strong>: Enter the CAS attribute that has the user\'s last name. When this user first logs in, their WordPress account will have their last name retrieved from CAS and added to their WordPress profile.</li>
-					<li><strong>CAS attribute update</strong>: Select whether the first and last names retrieved from CAS should overwrite any value the user has entered in the first and last name fields in their WordPress profile. If this is not set, this only happens the first time they log in.</li>
+					<li>' . __( "<strong>CAS server hostname</strong>: Enter the hostname of the CAS server you authenticate against (e.g., authn.example.edu).", 'authorizer' ) . '</li>
+					<li>' . __( "<strong>CAS server port</strong>: Enter the port on the CAS server to connect to (e.g., 443).", 'authorizer' ) . '</li>
+					<li>' . __( "<strong>CAS server path/context</strong>: Enter the path to the login endpoint on the CAS server (e.g., /cas).", 'authorizer' ) . '</li>
+					<li>' . __( "<strong>CAS attribute containing first name</strong>: Enter the CAS attribute that has the user's first name. When this user first logs in, their WordPress account will have their first name retrieved from CAS and added to their WordPress profile.", 'authorizer' ) . '</li>
+					<li>' . __( "<strong>CAS attribute containing last name</strong>: Enter the CAS attribute that has the user's last name. When this user first logs in, their WordPress account will have their last name retrieved from CAS and added to their WordPress profile.", 'authorizer' ) . '</li>
+					<li>' . __( "<strong>CAS attribute update</strong>: Select whether the first and last names retrieved from CAS should overwrite any value the user has entered in the first and last name fields in their WordPress profile. If this is not set, this only happens the first time they log in.", 'authorizer' ) . '</li>
 				</ul>
-				<p><strong><em>If you enable LDAP logins:</em></strong></p>
+				<p><strong><em>' . __( "If you enable LDAP logins:", 'authorizer' ) . '</em></strong></p>
 				<ul>
-					<li><strong>LDAP Host</strong>: Enter the URL of the LDAP server you authenticate against.</li>
-					<li><strong>LDAP Port</strong>: Enter the port number that the LDAP server listens on.</li>
-					<li><strong>LDAP Search Base</strong>: Enter the LDAP string that represents the search base, e.g., ou=people,dc=example,dc=edu</li>
-					<li><strong>LDAP attribute containing username</strong>: Enter the name of the LDAP attribute that contains the usernames used by those attempting to log in. The plugin will search on this attribute to find the cn to bind against for login attempts.</li>
-					<li><strong>LDAP Directory User</strong>: Enter the name of the LDAP user that has permissions to browse the directory.</li>
-					<li><strong>LDAP Directory User Password</strong>: Enter the password for the LDAP user that has permission to browse the directory.</li>
-					<li><strong>Secure Connection (TLS)</strong>: Select whether all communication with the LDAP server should be performed over a TLS-secured connection.</li>
-					<li><strong>Custom lost password URL</strong>: The WordPress login page contains a link to recover a lost password. If you have external users who shouldn\'t change the password on their WordPress account, point them to the appropriate location to change the password on their external authentication service here.</li>
-					<li><strong>LDAP attribute containing first name</strong>: Enter the LDAP attribute that has the user\'s first name. When this user first logs in, their WordPress account will have their first name retrieved from LDAP and added to their WordPress profile.</li>
-					<li><strong>LDAP attribute containing last name</strong>: Enter the LDAP attribute that has the user\'s last name. When this user first logs in, their WordPress account will have their last name retrieved from LDAP and added to their WordPress profile.</li>
-					<li><strong>LDAP attribute update</strong>: Select whether the first and last names retrieved from LDAP should overwrite any value the user has entered in the first and last name fields in their WordPress profile. If this is not set, this only happens the first time they log in.</li>
-				</ul>';
+					<li>' . __( "<strong>LDAP Host</strong>: Enter the URL of the LDAP server you authenticate against.", 'authorizer' ) . '</li>
+					<li>' . __( "<strong>LDAP Port</strong>: Enter the port number that the LDAP server listens on.", 'authorizer' ) . '</li>
+					<li>' . __( "<strong>LDAP Search Base</strong>: Enter the LDAP string that represents the search base, e.g., ou=people,dc=example,dc=edu", 'authorizer' ) . '</li>
+					<li>' . __( "<strong>LDAP attribute containing username</strong>: Enter the name of the LDAP attribute that contains the usernames used by those attempting to log in. The plugin will search on this attribute to find the cn to bind against for login attempts.", 'authorizer' ) . '</li>
+					<li>' . __( "<strong>LDAP Directory User</strong>: Enter the name of the LDAP user that has permissions to browse the directory.", 'authorizer' ) . '</li>
+					<li>' . __( "<strong>LDAP Directory User Password</strong>: Enter the password for the LDAP user that has permission to browse the directory.", 'authorizer' ) . '</li>
+					<li>' . __( "<strong>Secure Connection (TLS)</strong>: Select whether all communication with the LDAP server should be performed over a TLS-secured connection.", 'authorizer' ) . '</li>
+					<li>' . __( "<strong>Custom lost password URL</strong>: The WordPress login page contains a link to recover a lost password. If you have external users who shouldn't change the password on their WordPress account, point them to the appropriate location to change the password on their external authentication service here.", 'authorizer' ) . '</li>
+					<li>' . __( "<strong>LDAP attribute containing first name</strong>: Enter the LDAP attribute that has the user's first name. When this user first logs in, their WordPress account will have their first name retrieved from LDAP and added to their WordPress profile.", 'authorizer' ) . '</li>
+					<li>' . __( "<strong>LDAP attribute containing last name</strong>: Enter the LDAP attribute that has the user's last name. When this user first logs in, their WordPress account will have their last name retrieved from LDAP and added to their WordPress profile.", 'authorizer' ) . '</li>
+					<li>' . __( "<strong>LDAP attribute update</strong>: Select whether the first and last names retrieved from LDAP should overwrite any value the user has entered in the first and last name fields in their WordPress profile. If this is not set, this only happens the first time they log in.", 'authorizer' ) . '</li>
+				</ul>
+			';
 			$screen->add_help_tab(
 				array(
 					'id' => 'help_auth_settings_external_content',
-					'title' => 'External Service',
+					'title' => __( 'External Service', 'authorizer' ),
 					'content' => $help_auth_settings_external_content,
 				)
 			);
 
 			// Add help tab for Advanced Settings
 			$help_auth_settings_advanced_content = '
-				<p><strong>Limit invalid login attempts</strong>: Choose how soon (and for how long) to restrict access to individuals (or bots) making repeated invalid login attempts. You may set a shorter delay first, and then a longer delay after repeated invalid attempts; you may also set how much time must pass before the delays will be reset to normal.</p>
-				<p><strong>Hide WordPress Logins</strong>: If you want to hide the WordPress username and password fields and the Log In button on the wp-login screen, enable this option. Note: You can always access the WordPress logins by adding external=wordpress to the wp-login URL, like so: <a href="' . wp_login_url() . '?external=wordpress" target="_blank">' . wp_login_url() . '?external=wordpress</a>.</p>
-				<p><strong>Custom WordPress login branding</strong>: If you\'d like to use custom branding on the WordPress login page, select that here. You will need to use the `authorizer_add_branding_option` filter in your theme to add it. You can see an example theme that implements this filter in the plugin directory under sample-theme-add-branding.</p>
+				<p>' . __( "<strong>Limit invalid login attempts</strong>: Choose how soon (and for how long) to restrict access to individuals (or bots) making repeated invalid login attempts. You may set a shorter delay first, and then a longer delay after repeated invalid attempts; you may also set how much time must pass before the delays will be reset to normal.", 'authorizer' ) . '</p>
+				<p>' . __( "<strong>Hide WordPress Logins</strong>: If you want to hide the WordPress username and password fields and the Log In button on the wp-login screen, enable this option. Note: You can always access the WordPress logins by adding external=wordpress to the wp-login URL, like so:", 'authorizer' ) . ' <a href="' . wp_login_url() . '?external=wordpress" target="_blank">' . wp_login_url() . '?external=wordpress</a>.</p>
+				<p>' . __( "<strong>Custom WordPress login branding</strong>: If you'd like to use custom branding on the WordPress login page, select that here. You will need to use the `authorizer_add_branding_option` filter in your theme to add it. You can see an example theme that implements this filter in the plugin directory under sample-theme-add-branding.", 'authorizer' ) . '</p>
 			';
 			$screen->add_help_tab(
 				array(
 					'id' => 'help_auth_settings_advanced_content',
-					'title' => 'Advanced',
+					'title' => __( 'Advanced', 'authorizer' ),
 					'content' => $help_auth_settings_advanced_content,
 				)
 			);
@@ -3765,173 +3868,169 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		 */
 		public function create_network_admin_page() {
 			if ( ! current_user_can( 'manage_network_options' ) ) {
-				wp_die( __( 'You do not have sufficient permissions to access this page.' ) );
+				wp_die( __( 'You do not have sufficient permissions to access this page.', 'authorizer' ) );
 			}
 			$auth_settings = get_blog_option( BLOG_ID_CURRENT_SITE, 'auth_multisite_settings', array() ); ?>
 			<div class="wrap">
 				<form method="post" action="" autocomplete="off">
-					<h2>Authorizer Settings</h2>
-					<p>Most <strong>Authorizer</strong> settings are set in the individual sites, but you can specify a few options here that apply to <strong>all sites in the network</strong>. These settings will override settings in the individual sites.</p>
+					<h2><?php _e( 'Authorizer Settings', 'authorizer' ); ?></h2>
+					<p><?php _e( 'Most <strong>Authorizer</strong> settings are set in the individual sites, but you can specify a few options here that apply to <strong>all sites in the network</strong>. These settings will override settings in the individual sites.', 'authorizer' ); ?></p>
 
-					<input type="checkbox" id="auth_settings_multisite_override" name="auth_settings[multisite_override]" value="1"<?php checked( 1 == $auth_settings['multisite_override'] ); ?> /><label for="auth_settings_multisite_override">Override individual site settings with the settings below</label>
+					<input type="checkbox" id="auth_settings_multisite_override" name="auth_settings[multisite_override]" value="1"<?php checked( 1 == $auth_settings['multisite_override'] ); ?> /><label for="auth_settings_multisite_override"><?php _e( 'Override individual site settings with the settings below', 'authorizer' ); ?></label>
 
 					<div id="auth_multisite_settings_disabled_overlay" style="display: none;"></div>
 
 					<div class="wrap" id="auth_multisite_settings">
-						<?php $this->print_section_info_tabs( array( 'multisite_admin' => true ) ); ?>
+						<?php $this->print_section_info_tabs( array( MULTISITE_ADMIN => true ) ); ?>
 
 						<?php wp_nonce_field( 'save_auth_settings', 'nonce_save_auth_settings' ); ?>
 
 						<?php // Custom access lists (for network, we only really want approved list, not pending or blocked) ?>
 						<div id="section_info_access_lists" class="section_info">
-							<p>Manage who has access to all sites in the network.</p>
+							<p><?php _e( 'Manage who has access to all sites in the network.', 'authorizer' ); ?></p>
 						</div>
 						<table class="form-table"><tbody>
 							<tr>
-								<th scope="row">Who can log in to sites in this network?</th>
-								<td><?php $this->print_radio_auth_access_who_can_login( array( 'multisite_admin' => true ) ); ?></td>
+								<th scope="row"><?php _e( 'Who can log in to sites in this network?', 'authorizer' ); ?></th>
+								<td><?php $this->print_radio_auth_access_who_can_login( array( MULTISITE_ADMIN => true ) ); ?></td>
 							</tr>
 							<tr>
-								<th scope="row">Who can view sites in this network?</th>
-								<td><?php $this->print_radio_auth_access_who_can_view( array( 'multisite_admin' => true ) ); ?></td>
+								<th scope="row"><?php _e( 'Who can view sites in this network?', 'authorizer' ); ?></th>
+								<td><?php $this->print_radio_auth_access_who_can_view( array( MULTISITE_ADMIN => true ) ); ?></td>
 							</tr>
 							<tr>
-								<th scope="row">Approved Users (All Sites)<br /><small><em>Note: these users will <strong>not</strong> receive welcome emails when approved. Only users approved from individual sites can receive these messages.</em></small></th>
-								<td><?php $this->print_combo_auth_access_users_approved( array( 'multisite_admin' => true ) ); ?></td>
+								<th scope="row"><?php _e( 'Approved Users (All Sites)', 'authorizer' ); ?><br /><small><em><?php _e( 'Note: these users will <strong>not</strong> receive welcome emails when approved. Only users approved from individual sites can receive these messages.', 'authorizer' ); ?></em></small></th>
+								<td><?php $this->print_combo_auth_access_users_approved( array( MULTISITE_ADMIN => true ) ); ?></td>
 							</tr>
 						</tbody></table>
 
 						<?php $this->print_section_info_external(); ?>
 						<table class="form-table"><tbody>
 							<tr>
-								<th scope="row">Default role for new users</th>
-								<td><?php $this->print_select_auth_access_default_role( array( 'multisite_admin' => true ) ); ?></td>
+								<th scope="row"><?php _e( 'Default role for new users', 'authorizer' ); ?></th>
+								<td><?php $this->print_select_auth_access_default_role( array( MULTISITE_ADMIN => true ) ); ?></td>
 							</tr>
 							<tr>
-								<th scope="row">Google Logins</th>
-								<td><?php $this->print_checkbox_auth_external_google( array( 'multisite_admin' => true ) ); ?></td>
+								<th scope="row"><?php _e( 'Google Logins', 'authorizer' ); ?></th>
+								<td><?php $this->print_checkbox_auth_external_google( array( MULTISITE_ADMIN => true ) ); ?></td>
 							</tr>
 							<tr>
-								<th scope="row">Google Client ID</th>
-								<td><?php $this->print_text_google_clientid( array( 'multisite_admin' => true ) ); ?></td>
+								<th scope="row"><?php _e( 'Google Client ID', 'authorizer' ); ?></th>
+								<td><?php $this->print_text_google_clientid( array( MULTISITE_ADMIN => true ) ); ?></td>
 							</tr>
 							<tr>
-								<th scope="row">Google Client Secret</th>
-								<td><?php $this->print_text_google_clientsecret( array( 'multisite_admin' => true ) ); ?></td>
+								<th scope="row"><?php _e( 'Google Client Secret', 'authorizer' ); ?></th>
+								<td><?php $this->print_text_google_clientsecret( array( MULTISITE_ADMIN => true ) ); ?></td>
 							</tr>
 							<tr>
-								<th scope="row">CAS Logins</th>
-								<td><?php $this->print_checkbox_auth_external_cas( array( 'multisite_admin' => true ) ); ?></td>
+								<th scope="row"><?php _e( 'CAS Logins', 'authorizer' ); ?></th>
+								<td><?php $this->print_checkbox_auth_external_cas( array( MULTISITE_ADMIN => true ) ); ?></td>
 							</tr>
 							<tr>
-								<th scope="row">CAS Custom Label</th>
-								<td><?php $this->print_text_cas_custom_label( array( 'multisite_admin' => true ) ); ?></td>
+								<th scope="row"><?php _e( 'CAS Custom Label', 'authorizer' ); ?></th>
+								<td><?php $this->print_text_cas_custom_label( array( MULTISITE_ADMIN => true ) ); ?></td>
 							</tr>
 							<tr>
-								<th scope="row">CAS server hostname</th>
-								<td><?php $this->print_text_cas_host( array( 'multisite_admin' => true ) ); ?></td>
+								<th scope="row"><?php _e( 'CAS server hostname', 'authorizer' ); ?></th>
+								<td><?php $this->print_text_cas_host( array( MULTISITE_ADMIN => true ) ); ?></td>
 							</tr>
 							<tr>
-								<th scope="row">CAS server port</th>
-								<td><?php $this->print_text_cas_port( array( 'multisite_admin' => true ) ); ?></td>
+								<th scope="row"><?php _e( 'CAS server port', 'authorizer' ); ?></th>
+								<td><?php $this->print_text_cas_port( array( MULTISITE_ADMIN => true ) ); ?></td>
 							</tr>
 							<tr>
-								<th scope="row">CAS server path/context</th>
-								<td><?php $this->print_text_cas_path( array( 'multisite_admin' => true ) ); ?></td>
+								<th scope="row"><?php _e( 'CAS server path/context', 'authorizer' ); ?></th>
+								<td><?php $this->print_text_cas_path( array( MULTISITE_ADMIN => true ) ); ?></td>
 							</tr>
 							<tr>
-								<th scope="row">CAS server version</th>
-								<td><?php $this->print_select_cas_version( array( 'multisite_admin' => true ) ); ?></td>
+								<th scope="row"><?php _e( 'CAS attribute containing email', 'authorizer' ); ?></th>
+								<td><?php $this->print_text_cas_attr_email( array( MULTISITE_ADMIN => true ) ); ?></td>
 							</tr>
 							<tr>
-								<th scope="row">CAS attribute containing email</th>
-								<td><?php $this->print_text_cas_attr_email( array( 'multisite_admin' => true ) ); ?></td>
+								<th scope="row"><?php _e( 'CAS attribute containing first name', 'authorizer' ); ?></th>
+								<td><?php $this->print_text_cas_attr_first_name( array( MULTISITE_ADMIN => true ) ); ?></td>
 							</tr>
 							<tr>
-								<th scope="row">CAS attribute containing first name</th>
-								<td><?php $this->print_text_cas_attr_first_name( array( 'multisite_admin' => true ) ); ?></td>
+								<th scope="row"><?php _e( 'CAS attribute containing last name', 'authorizer' ); ?></th>
+								<td><?php $this->print_text_cas_attr_last_name( array( MULTISITE_ADMIN => true ) ); ?></td>
 							</tr>
 							<tr>
-								<th scope="row">CAS attribute containing last name</th>
-								<td><?php $this->print_text_cas_attr_last_name( array( 'multisite_admin' => true ) ); ?></td>
+								<th scope="row"><?php _e( 'CAS attribute update', 'authorizer' ); ?></th>
+								<td><?php $this->print_checkbox_cas_attr_update_on_login( array( MULTISITE_ADMIN => true ) ); ?></td>
 							</tr>
 							<tr>
-								<th scope="row">CAS attribute update</th>
-								<td><?php $this->print_checkbox_cas_attr_update_on_login( array( 'multisite_admin' => true ) ); ?></td>
+								<th scope="row"><?php _e( 'CAS automatic login', 'authorizer' ); ?></th>
+								<td><?php $this->print_checkbox_cas_auto_login( array( MULTISITE_ADMIN => true ) ); ?></td>
 							</tr>
 							<tr>
-								<th scope="row">CAS automatic login</th>
-								<td><?php $this->print_checkbox_cas_auto_login( array( 'multisite_admin' => true ) ); ?></td>
+								<th scope="row"><?php _e( 'LDAP Logins', 'authorizer' ); ?></th>
+								<td><?php $this->print_checkbox_auth_external_ldap( array( MULTISITE_ADMIN => true ) ); ?></td>
 							</tr>
 							<tr>
-								<th scope="row">LDAP Logins</th>
-								<td><?php $this->print_checkbox_auth_external_ldap( array( 'multisite_admin' => true ) ); ?></td>
+								<th scope="row"><?php _e( 'LDAP Host', 'authorizer' ); ?></th>
+								<td><?php $this->print_text_ldap_host( array( MULTISITE_ADMIN => true ) ); ?></td>
 							</tr>
 							<tr>
-								<th scope="row">LDAP Host</th>
-								<td><?php $this->print_text_ldap_host( array( 'multisite_admin' => true ) ); ?></td>
+								<th scope="row"><?php _e( 'LDAP Port', 'authorizer' ); ?></th>
+								<td><?php $this->print_text_ldap_port( array( MULTISITE_ADMIN => true ) ); ?></td>
 							</tr>
 							<tr>
-								<th scope="row">LDAP Port</th>
-								<td><?php $this->print_text_ldap_port( array( 'multisite_admin' => true ) ); ?></td>
+								<th scope="row"><?php _e( 'LDAP Search Base', 'authorizer' ); ?></th>
+								<td><?php $this->print_text_ldap_search_base( array( MULTISITE_ADMIN => true ) ); ?></td>
 							</tr>
 							<tr>
-								<th scope="row">LDAP Search Base</th>
-								<td><?php $this->print_text_ldap_search_base( array( 'multisite_admin' => true ) ); ?></td>
+								<th scope="row"><?php _e( 'LDAP attribute containing username', 'authorizer' ); ?></th>
+								<td><?php $this->print_text_ldap_uid( array( MULTISITE_ADMIN => true ) ); ?></td>
 							</tr>
 							<tr>
-								<th scope="row">LDAP attribute containing username</th>
-								<td><?php $this->print_text_ldap_uid( array( 'multisite_admin' => true ) ); ?></td>
+								<th scope="row"><?php _e( 'LDAP attribute containing email', 'authorizer' ); ?></th>
+								<td><?php $this->print_text_ldap_attr_email( array( MULTISITE_ADMIN => true ) ); ?></td>
 							</tr>
 							<tr>
-								<th scope="row">LDAP attribute containing email</th>
-								<td><?php $this->print_text_ldap_attr_email( array( 'multisite_admin' => true ) ); ?></td>
+								<th scope="row"><?php _e( 'LDAP Directory User', 'authorizer' ); ?></th>
+								<td><?php $this->print_text_ldap_user( array( MULTISITE_ADMIN => true ) ); ?></td>
 							</tr>
 							<tr>
-								<th scope="row">LDAP Directory User</th>
-								<td><?php $this->print_text_ldap_user( array( 'multisite_admin' => true ) ); ?></td>
+								<th scope="row"><?php _e( 'LDAP Directory User Password', 'authorizer' ); ?></th>
+								<td><?php $this->print_password_ldap_password( array( MULTISITE_ADMIN => true ) ); ?></td>
 							</tr>
 							<tr>
-								<th scope="row">LDAP Directory User Password</th>
-								<td><?php $this->print_password_ldap_password( array( 'multisite_admin' => true ) ); ?></td>
+								<th scope="row"><?php _e( 'Secure Connection (TLS)', 'authorizer' ); ?></th>
+								<td><?php $this->print_checkbox_ldap_tls( array( MULTISITE_ADMIN => true ) ); ?></td>
 							</tr>
 							<tr>
-								<th scope="row">Secure Connection (TLS)</th>
-								<td><?php $this->print_checkbox_ldap_tls( array( 'multisite_admin' => true ) ); ?></td>
+								<th scope="row"><?php _e( 'Custom lost password URL', 'authorizer' ); ?></th>
+								<td><?php $this->print_text_ldap_lostpassword_url( array( MULTISITE_ADMIN => true ) ); ?></td>
 							</tr>
 							<tr>
-								<th scope="row">Custom lost password URL</th>
-								<td><?php $this->print_text_ldap_lostpassword_url( array( 'multisite_admin' => true ) ); ?></td>
+								<th scope="row"><?php _e( 'LDAP attribute containing first name', 'authorizer' ); ?></th>
+								<td><?php $this->print_text_ldap_attr_first_name( array( MULTISITE_ADMIN => true ) ); ?></td>
 							</tr>
 							<tr>
-								<th scope="row">LDAP attribute containing first name</th>
-								<td><?php $this->print_text_ldap_attr_first_name( array( 'multisite_admin' => true ) ); ?></td>
+								<th scope="row"><?php _e( 'LDAP attribute containing last name', 'authorizer' ); ?></th>
+								<td><?php $this->print_text_ldap_attr_last_name( array( MULTISITE_ADMIN => true ) ); ?></td>
 							</tr>
 							<tr>
-								<th scope="row">LDAP attribute containing last name</th>
-								<td><?php $this->print_text_ldap_attr_last_name( array( 'multisite_admin' => true ) ); ?></td>
-							</tr>
-							<tr>
-								<th scope="row">LDAP attribute update</th>
-								<td><?php $this->print_checkbox_ldap_attr_update_on_login( array( 'multisite_admin' => true ) ); ?></td>
+								<th scope="row"><?php _e( 'LDAP attribute update', 'authorizer' ); ?></th>
+								<td><?php $this->print_checkbox_ldap_attr_update_on_login( array( MULTISITE_ADMIN => true ) ); ?></td>
 							</tr>
 						</tbody></table>
 
 						<?php $this->print_section_info_advanced(); ?>
 						<table class="form-table"><tbody>
 							<tr>
-								<th scope="row">Limit invalid login attempts</th>
-								<td><?php $this->print_text_auth_advanced_lockouts( array( 'multisite_admin' => true ) ); ?></td>
+								<th scope="row"><?php _e( 'Limit invalid login attempts', 'authorizer' ); ?></th>
+								<td><?php $this->print_text_auth_advanced_lockouts( array( MULTISITE_ADMIN => true ) ); ?></td>
 							</tr>
 							<tr>
-								<th scope="row">Hide WordPress Logins</th>
-								<td><?php $this->print_checkbox_auth_advanced_hide_wp_login( array( 'multisite_admin' => true ) ); ?></td>
+								<th scope="row"><?php _e( 'Hide WordPress Logins', 'authorizer' ); ?></th>
+								<td><?php $this->print_checkbox_auth_advanced_hide_wp_login( array( MULTISITE_ADMIN => true ) ); ?></td>
 							</tr>
 						</tbody></table>
 
 						<br class="clear" />
 					</div>
-					<input type="button" name="submit" id="submit" class="button button-primary" value="Save Changes" onclick="save_auth_multisite_settings(this);" />
+					<input type="button" name="submit" id="submit" class="button button-primary" value="<?php _e( 'Save Changes', 'authorizer' ); ?>" onclick="save_auth_multisite_settings(this);" />
 				</form>
 			</div>
 			<?php
@@ -3965,7 +4064,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			$auth_multisite_settings = get_blog_option( BLOG_ID_CURRENT_SITE, 'auth_multisite_settings', array() );
 
 			// Sanitize settings
-			$auth_multisite_settings = $this->sanitize_options( $_POST, 'multisite' );
+			$auth_multisite_settings = $this->sanitize_options( $_POST );
 
 			// Filter options to only the allowed values (multisite options are a subset of all options)
 			$allowed = array(
@@ -4026,7 +4125,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			// Only users who can edit can see the authorizer dashboard widget
 			if ( current_user_can( 'create_users' ) ) {
 				// Add dashboard widget for adding/editing users with access
-				wp_add_dashboard_widget( 'auth_dashboard_widget', 'Authorizer Settings', array( $this, 'add_auth_dashboard_widget' ) );
+				wp_add_dashboard_widget( 'auth_dashboard_widget', __( 'Authorizer Settings', 'authorizer' ), array( $this, 'add_auth_dashboard_widget' ) );
 			}
 		} // END add_dashboard_widgets()
 
@@ -4035,15 +4134,15 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			?><form method="post" id="auth_settings_access_form" action="">
 				<?php $this->print_section_info_access_login(); ?>
 				<div>
-					<h2>Pending Users</h2>
+					<h2><?php _e( 'Pending Users', 'authorizer' ); ?></h2>
 					<?php $this->print_combo_auth_access_users_pending(); ?>
 				</div>
 				<div>
-					<h2>Approved Users</h2>
+					<h2><?php _e( 'Approved Users', 'authorizer' ); ?></h2>
 					<?php $this->print_combo_auth_access_users_approved(); ?>
 				</div>
 				<div>
-					<h2>Blocked Users</h2>
+					<h2><?php _e( 'Blocked Users', 'authorizer' ); ?></h2>
 					<?php $this->print_combo_auth_access_users_blocked(); ?>
 				</div>
 				<br class="clear" />
@@ -4119,7 +4218,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				// Look through the approved users (of the current blog in a
 				// multisite install, or just of the single site) and add a
 				// usermeta reference if the user is found.
-				$auth_settings_access_users_approved = $this->get_plugin_option( 'access_users_approved', 'single admin' );
+				$auth_settings_access_users_approved = $this->get_plugin_option( 'access_users_approved', SINGLE_ADMIN );
 				$should_update_auth_settings_access_users_approved = false;
 				foreach ( $auth_settings_access_users_approved as $index => $approved_user ) {
 					if ( $email === $approved_user['email'] ) {
@@ -4184,7 +4283,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 						// already there--someone else might have just done it).
 						if ( ! $this->is_email_in_list( $pending_user['email'], 'pending' ) ) {
 							$auth_settings_access_users_pending = $this->sanitize_user_list(
-								$this->get_plugin_option( 'access_users_pending', 'single admin' )
+								$this->get_plugin_option( 'access_users_pending', SINGLE_ADMIN )
 							);
 							array_push( $auth_settings_access_users_pending, $pending_user );
 							update_option( 'auth_settings_access_users_pending', $auth_settings_access_users_pending );
@@ -4195,7 +4294,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 						// Remove user from pending list and save
 						if ( $this->is_email_in_list( $pending_user['email'], 'pending' ) ) {
 							$auth_settings_access_users_pending = $this->sanitize_user_list(
-								$this->get_plugin_option( 'access_users_pending', 'single admin' )
+								$this->get_plugin_option( 'access_users_pending', SINGLE_ADMIN )
 							);
 							foreach ( $auth_settings_access_users_pending as $key => $existing_user ) {
 								if ( $pending_user['email'] == $existing_user['email'] ) {
@@ -4273,7 +4372,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 						if ( $approved_user['multisite_user'] !== 'false' ) {
 							if ( ! $this->is_email_in_list( $approved_user['email'], 'approved', 'multisite' ) ) {
 								$auth_multisite_settings_access_users_approved = $this->sanitize_user_list(
-									$this->get_plugin_option( 'access_users_approved', 'multisite admin' )
+									$this->get_plugin_option( 'access_users_approved', MULTISITE_ADMIN )
 								);
 								$approved_user['date_added'] = date( 'M Y' );
 								array_push( $auth_multisite_settings_access_users_approved, $approved_user );
@@ -4282,7 +4381,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 						} else {
 							if ( ! $this->is_email_in_list( $approved_user['email'], 'approved' ) ) {
 								$auth_settings_access_users_approved = $this->sanitize_user_list(
-									$this->get_plugin_option( 'access_users_approved', 'single admin' )
+									$this->get_plugin_option( 'access_users_approved', SINGLE_ADMIN )
 								);
 								$approved_user['date_added'] = date( 'M Y' );
 								array_push( $auth_settings_access_users_approved, $approved_user );
@@ -4317,7 +4416,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 						if ( $approved_user['multisite_user'] !== 'false' ) {
 							if ( $this->is_email_in_list( $approved_user['email'], 'approved', 'multisite' ) ) {
 								$auth_multisite_settings_access_users_approved = $this->sanitize_user_list(
-									$this->get_plugin_option( 'access_users_approved', 'multisite admin' )
+									$this->get_plugin_option( 'access_users_approved', MULTISITE_ADMIN )
 								);
 								foreach ( $auth_multisite_settings_access_users_approved as $key => $existing_user ) {
 									if ( $approved_user['email'] == $existing_user['email'] ) {
@@ -4330,7 +4429,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 						} else {
 							if ( $this->is_email_in_list( $approved_user['email'], 'approved' ) ) {
 								$auth_settings_access_users_approved = $this->sanitize_user_list(
-									$this->get_plugin_option( 'access_users_approved', 'single admin' )
+									$this->get_plugin_option( 'access_users_approved', SINGLE_ADMIN )
 								);
 								foreach ( $auth_settings_access_users_approved as $key => $existing_user ) {
 									if ( $approved_user['email'] == $existing_user['email'] ) {
@@ -4359,7 +4458,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 						if ( $approved_user['multisite_user'] !== 'false' ) {
 							if ( $this->is_email_in_list( $approved_user['email'], 'approved', 'multisite' ) ) {
 								$auth_multisite_settings_access_users_approved = $this->sanitize_user_list(
-									$this->get_plugin_option( 'access_users_approved', 'multisite admin' )
+									$this->get_plugin_option( 'access_users_approved', MULTISITE_ADMIN )
 								);
 								foreach ( $auth_multisite_settings_access_users_approved as $key => $existing_user ) {
 									if ( $approved_user['email'] == $existing_user['email'] ) {
@@ -4373,7 +4472,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 							// Update user's role in approved list and save.
 							if ( $this->is_email_in_list( $approved_user['email'], 'approved' ) ) {
 								$auth_settings_access_users_approved = $this->sanitize_user_list(
-									$this->get_plugin_option( 'access_users_approved', 'single admin' )
+									$this->get_plugin_option( 'access_users_approved', SINGLE_ADMIN )
 								);
 								foreach ( $auth_settings_access_users_approved as $key => $existing_user ) {
 									if ( $approved_user['email'] == $existing_user['email'] ) {
@@ -4405,7 +4504,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 						// already there--someone else might have just done it).
 						if ( ! $this->is_email_in_list( $blocked_user['email'], 'blocked' ) ) {
 							$auth_settings_access_users_blocked = $this->sanitize_user_list(
-								$this->get_plugin_option( 'access_users_blocked', 'single admin' )
+								$this->get_plugin_option( 'access_users_blocked', SINGLE_ADMIN )
 							);
 							$blocked_user['date_added'] = date( 'M Y' );
 							array_push( $auth_settings_access_users_blocked, $blocked_user );
@@ -4423,7 +4522,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 						// Remove user from blocked list and save
 						if ( $this->is_email_in_list( $blocked_user['email'], 'blocked' ) ) {
 							$auth_settings_access_users_blocked = $this->sanitize_user_list(
-								$this->get_plugin_option( 'access_users_blocked', 'single admin' )
+								$this->get_plugin_option( 'access_users_blocked', SINGLE_ADMIN )
 							);
 							foreach ( $auth_settings_access_users_blocked as $key => $existing_user ) {
 								if ( $blocked_user['email'] == $existing_user['email'] ) {
@@ -4455,17 +4554,17 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		 * Retrieves a specific plugin option from db. Multisite enabled.
 		 *
 		 * @param string  $option        Option name
-		 * @param string  $admin_mode    'multisite admin' will retrieve the multisite value
+		 * @param string  $admin_mode    MULTISITE_ADMIN will retrieve the multisite value
 		 * @param string  $override_mode 'allow override' will retrieve the multisite value if it exists
 		 * @param string  $print_mode    'print overlay' will output overlay that hides this option on the settings page
 		 * @return mixed                 Option value, or null on failure
 		 */
-		private function get_plugin_option( $option, $admin_mode = 'single admin', $override_mode = 'no override', $print_mode = 'no overlay' ) {
+		private function get_plugin_option( $option, $admin_mode = SINGLE_ADMIN, $override_mode = 'no override', $print_mode = 'no overlay' ) {
 
 			// Special case for user lists (they are saved seperately to prevent concurrency issues).
 			if ( in_array( $option, array( 'access_users_pending', 'access_users_approved', 'access_users_blocked' ) ) ) {
-				$list = $admin_mode === 'multisite admin' ? array() : get_option( 'auth_settings_' . $option );
-				if ( is_multisite() && $admin_mode === 'multisite admin' ) {
+				$list = $admin_mode === MULTISITE_ADMIN ? array() : get_option( 'auth_settings_' . $option );
+				if ( is_multisite() && $admin_mode === MULTISITE_ADMIN ) {
 					$list = get_blog_option( BLOG_ID_CURRENT_SITE, 'auth_multisite_settings_' . $option, array() );
 				}
 				return $list;
@@ -4482,7 +4581,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			// If requested and appropriate, print the overlay hiding the
 			// single site option that is overridden by a multisite option.
 			if (
-				$admin_mode !== 'multisite admin' &&
+				$admin_mode !== MULTISITE_ADMIN &&
 				$override_mode === 'allow override' &&
 				$print_mode === 'print overlay' &&
 				array_key_exists( 'multisite_override', $auth_settings ) &&
@@ -4497,7 +4596,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				$id = "auth_settings_$option"; ?>
 				<div id="overlay-hide-auth_settings_<?php echo $option; ?>" class="auth_multisite_override_overlay">
 					<span class="overlay-note">
-						This setting is overridden by a <a href="<?php echo network_admin_url( 'admin.php?page=authorizer&tab=external' ); ?>">multisite option</a>.
+						<?php _e( 'This setting is overridden by a', 'authorizer' ); ?> <a href="<?php echo network_admin_url( 'admin.php?page=authorizer&tab=external' ); ?>"><?php _e( 'multisite option', 'authorizer' ); ?></a>.
 					</span>
 				</div>
 				<?php
@@ -4509,19 +4608,24 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				$auth_settings = $this->get_plugin_options( $admin_mode, 'no override' );
 			}
 
+			// Set option to null if it wasn't found.
+			if ( ! array_key_exists( $option, $auth_settings ) ) {
+				return null;
+			}
+
 			return $auth_settings[$option];
 		}
 
 		/**
 		 * Retrieves all plugin options from db. Multisite enabled.
 		 *
-		 * @param string  $admin_mode    'multisite admin' will retrieve the multisite value
+		 * @param string  $admin_mode    MULTISITE_ADMIN will retrieve the multisite value
 		 * @param string  $override_mode 'allow override' will retrieve the multisite value if it exists
 		 * @return mixed                 Option value, or null on failure
 		 */
-		private function get_plugin_options( $admin_mode = 'single admin', $override_mode = 'no override' ) {
-			// Grab plugin settings (skip if in multisite admin mode).
-			$auth_settings = $admin_mode === 'multisite admin' ? array() : get_option( 'auth_settings' );
+		private function get_plugin_options( $admin_mode = SINGLE_ADMIN, $override_mode = 'no override' ) {
+			// Grab plugin settings (skip if in MULTISITE_ADMIN mode).
+			$auth_settings = $admin_mode === MULTISITE_ADMIN ? array() : get_option( 'auth_settings' );
 
 			// Initialize to empty array if the plugin option doesn't exist.
 			if ( $auth_settings === FALSE ) {
@@ -4535,7 +4639,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 
 				// Return the multisite options if we're viewing the network admin options page.
 				// Otherwise override options with their multisite equivalents.
-				if ( $admin_mode === 'multisite admin' ) {
+				if ( $admin_mode === MULTISITE_ADMIN ) {
 					$auth_settings = $auth_multisite_settings;
 				} elseif (
 					$override_mode === 'allow override' &&
@@ -4554,8 +4658,8 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 					// since access_users_approved has a multisite equivalent,
 					// you must retrieve them both seperately. This is done
 					// because the two lists should be treated differently.
-					// $approved_users    = $this->get_plugin_option( 'access_users_approved', 'single admin' );
-					// $ms_approved_users = $this->get_plugin_option( 'access_users_approved', 'multisite admin' );
+					// $approved_users    = $this->get_plugin_option( 'access_users_approved', SINGLE_ADMIN );
+					// $ms_approved_users = $this->get_plugin_option( 'access_users_approved', MULTISITE_ADMIN );
 
 					// Override external services (google, cas, or ldap) and associated options
 					$auth_settings['google'] = $auth_multisite_settings['google'];
@@ -4601,6 +4705,88 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				}
 			}
 			return $auth_settings;
+		}
+
+
+		/**
+		 * Remove user from authorizer lists when that user is deleted in WordPress.
+		 * Run on action hook: delete_user
+		 */
+		function remove_user_from_authorizer_when_deleted( $user_id ) {
+			$userdata = get_userdata( $user_id );
+			$deleted_email = $userdata->user_email;
+
+			// Remove user from pending/approved lists and save.
+			$list_names = array( 'access_users_pending', 'access_users_approved' );
+			foreach ( $list_names as $list_name ) {
+				$user_list = $this->sanitize_user_list( $this->get_plugin_option( $list_name, SINGLE_ADMIN ) );
+				$list_changed = false;
+				foreach ( $user_list as $key => $existing_user ) {
+					if ( $deleted_email === $existing_user['email'] ) {
+						$list_changed = true;
+						unset( $user_list[$key] );
+					}
+				}
+				if ( $list_changed ) {
+					update_option( 'auth_settings_' . $list_name, $user_list );
+				}
+			}
+		}
+
+
+		/**
+		 * Remove multisite user from authorizer lists when that user is deleted from Network Users.
+		 * Run on action hook: wpmu_delete_user
+		 */
+		function remove_network_user_from_authorizer_when_deleted( $user_id ) {
+			$userdata = get_userdata( $user_id );
+			$deleted_email = $userdata->user_email;
+
+			// Go through multisite approved user list and remove this user.
+			$auth_multisite_settings_access_users_approved = $this->sanitize_user_list(
+				$this->get_plugin_option( 'access_users_approved', MULTISITE_ADMIN )
+			);
+			$list_changed = false;
+			foreach ( $auth_multisite_settings_access_users_approved as $key => $existing_user ) {
+				if ( $deleted_email === $existing_user['email'] ) {
+					$list_changed = true;
+					unset( $auth_multisite_settings_access_users_approved[$key] );
+				}
+			}
+			if ( $list_changed ) {
+				update_blog_option( BLOG_ID_CURRENT_SITE, 'auth_multisite_settings_access_users_approved', $auth_multisite_settings_access_users_approved );
+			}
+
+			// Go through all pending/approved lists on individual sites and remove this user from them.
+			foreach ( wp_get_sites( array( 'limit' => 999999 ) ) as $site ) {
+				$this->remove_network_user_from_site_when_removed( $user_id, $site['blog_id'] );
+			}
+
+		}
+
+
+		/**
+		 * Remove multisite user from a specific site's lists when that user is removed from the site.
+		 * Run on action hook: remove_user_from_blog
+		 */
+		function remove_network_user_from_site_when_removed( $user_id, $blog_id ) {
+			$userdata = get_userdata( $user_id );
+			$deleted_email = $userdata->user_email;
+
+			$list_names = array( 'access_users_pending', 'access_users_approved' );
+			foreach ( $list_names as $list_name ) {
+				$user_list = get_blog_option( $blog_id, 'auth_settings_' . $list_name, array() );
+				$list_changed = false;
+				foreach ( $user_list as $key => $existing_user ) {
+					if ( $deleted_email === $existing_user['email'] ) {
+						$list_changed = true;
+						unset( $user_list[$key] );
+					}
+				}
+				if ( $list_changed ) {
+					update_blog_option( $blog_id, 'auth_settings_' . $list_name, $user_list );
+				}
+			}
 		}
 
 
@@ -4746,26 +4932,26 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 
 			switch ( $list ) {
 			case 'pending':
-				$auth_settings_access_users_pending = $this->get_plugin_option( 'access_users_pending', 'single admin' );
+				$auth_settings_access_users_pending = $this->get_plugin_option( 'access_users_pending', SINGLE_ADMIN );
 				return $this->in_multi_array( $email, $auth_settings_access_users_pending );
 				break;
 			case 'blocked':
-				$auth_settings_access_users_blocked = $this->get_plugin_option( 'access_users_blocked', 'single admin' );
+				$auth_settings_access_users_blocked = $this->get_plugin_option( 'access_users_blocked', SINGLE_ADMIN );
 				return $this->in_multi_array( $email, $auth_settings_access_users_blocked );
 				break;
 			case 'approved':
 			default:
 				if ( $multisite_mode !== 'single' ) {
 					// Get multisite users only.
-					$auth_settings_access_users_approved = $this->get_plugin_option( 'access_users_approved', 'multisite admin' );
+					$auth_settings_access_users_approved = $this->get_plugin_option( 'access_users_approved', MULTISITE_ADMIN );
 				} else if ( is_multisite() && $this->get_plugin_option( 'advanced_override_multisite' ) == '1' ) {
 					// This site has overridden any multisite settings, so only get its users.
-					$auth_settings_access_users_approved = $this->get_plugin_option( 'access_users_approved', 'single admin' );
+					$auth_settings_access_users_approved = $this->get_plugin_option( 'access_users_approved', SINGLE_ADMIN );
 				} else {
 					// Get all site users and all multisite users.
 					$auth_settings_access_users_approved = array_merge(
-						$this->get_plugin_option( 'access_users_approved', 'single admin' ),
-						$this->get_plugin_option( 'access_users_approved', 'multisite admin' )
+						$this->get_plugin_option( 'access_users_approved', SINGLE_ADMIN ),
+						$this->get_plugin_option( 'access_users_approved', MULTISITE_ADMIN )
 					);
 				}
 				return $this->in_multi_array( $email, $auth_settings_access_users_approved );
@@ -4777,31 +4963,31 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		 * Helper function to get number of users (including multisite users)
 		 * in a given list (pending, approved, or blocked).
 		 *   @param string $list
-		 *   @param string $admin_mode 'single admin' or 'multisite admin' determines whether to include multisite users
+		 *   @param string $admin_mode SINGLE_ADMIN or MULTISITE_ADMIN determines whether to include multisite users
 		 *   @return int number of users in list
 		 */
-		function get_user_count_from_list( $list, $admin_mode = 'single admin' ) {
+		function get_user_count_from_list( $list, $admin_mode = SINGLE_ADMIN ) {
 			$auth_settings_access_users = array();
 
 			switch ( $list ) {
 			case 'pending':
-				$auth_settings_access_users = $this->get_plugin_option( 'access_users_pending', 'single admin' );
+				$auth_settings_access_users = $this->get_plugin_option( 'access_users_pending', SINGLE_ADMIN );
 				break;
 			case 'blocked':
-				$auth_settings_access_users = $this->get_plugin_option( 'access_users_blocked', 'single admin' );
+				$auth_settings_access_users = $this->get_plugin_option( 'access_users_blocked', SINGLE_ADMIN );
 				break;
 			case 'approved':
-				if ( $admin_mode !== 'single admin' ) {
+				if ( $admin_mode !== SINGLE_ADMIN ) {
 					// Get multisite users only.
-					$auth_settings_access_users = $this->get_plugin_option( 'access_users_approved', 'multisite admin' );
+					$auth_settings_access_users = $this->get_plugin_option( 'access_users_approved', MULTISITE_ADMIN );
 				} else if ( is_multisite() && $this->get_plugin_option( 'advanced_override_multisite' ) == '1' ) {
 					// This site has overridden any multisite settings, so only get its users.
-					$auth_settings_access_users = $this->get_plugin_option( 'access_users_approved', 'single admin' );
+					$auth_settings_access_users = $this->get_plugin_option( 'access_users_approved', SINGLE_ADMIN );
 				} else {
 					// Get all site users and all multisite users.
 					$auth_settings_access_users = array_merge(
-						$this->get_plugin_option( 'access_users_approved', 'single admin' ),
-						$this->get_plugin_option( 'access_users_approved', 'multisite admin' )
+						$this->get_plugin_option( 'access_users_approved', SINGLE_ADMIN ),
+						$this->get_plugin_option( 'access_users_approved', MULTISITE_ADMIN )
 					);
 				}
 			}
@@ -4961,9 +5147,47 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 
 
 		/**
+		 * Load translated strings from *.mo files in /languages.
+		 */
+		function load_textdomain() {
+			load_plugin_textdomain(
+				'authorizer',
+				false,
+				plugin_basename( dirname( __FILE__ ) ) . '/languages'
+			);
+		}
+
+
+		/**
 		 * Plugin Update Routines.
 		 */
 		function auth_update_check() {
+			// Update: Set default values for newly added options (forgot to do
+			// this, so some users are getting debug log notices about undefined
+			// indexes in $auth_settings).
+			$update_if_older_than = 20160318;
+			$auth_version = get_option( 'auth_version' );
+			if ( $auth_version === false || intval( $auth_version ) < $update_if_older_than ) {
+				// Provide default values for any $auth_settings options that don't exist.
+				if ( is_multisite() ) {
+					global $wpdb;
+					$old_blog = $wpdb->blogid;
+					// Get all blog ids
+					$blogs = wp_get_sites( array( 'limit' => 999999 ) );
+					foreach ( $blogs as $blog ) {
+						switch_to_blog( $blog['blog_id'] );
+						// Set meaningful defaults for other sites in the network.
+						$this->set_default_options();
+					}
+					switch_to_blog( $old_blog );
+				} else {
+					// Set meaningful defaults for this site.
+					$this->set_default_options();
+				}
+				// Update version to reflect this change has been made.
+				update_option( 'auth_version', $update_if_older_than );
+			}
+
 			// Update: migrate user lists to own options (addresses concurrency
 			// when saving plugin options, since user lists are changed often
 			// and we don't want to overwrite changes to the lists when an
