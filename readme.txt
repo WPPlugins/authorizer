@@ -2,7 +2,7 @@
 Contributors: figureone, the_magician, pkarjala, aargh-a-knot, elarequi, jojaba
 Tags: cas, ldap, google, google plus, login, authentication, authorization, access, education, limit login attempts, oauth
 Requires at least: 3.8
-Tested up to: 4.4.2
+Tested up to: 4.5.1
 Stable tag: trunk
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
@@ -59,6 +59,13 @@ The [University of Hawai'i][uh], which provides authentication for student, facu
 12. Authorizer Option overridden by a Network Admin Option.
 
 == Changelog ==
+
+= 2.5.1 =
+* Updated Spanish translations. Props @elarequi.
+* Fix: Include translatable strings found in javascript files.
+* Fix: Force lowercase emails from LDAP. Props @akompanas.
+* Fix: Set some LDAP defaults likely to be the same on all installs : ldap_port, ldap_attr_username.
+* Fix: Construct LDAP default email domain from LDAP search base, not from host (helps to differentiate between subdomain installs and top level domains with country codes).
 
 = 2.5.0 =
 * Translations: Props to @elarequi for wrapping text strings in the translation functions and for providing Spanish translations.

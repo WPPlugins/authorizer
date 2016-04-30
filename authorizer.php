@@ -3,7 +3,7 @@
 Plugin Name: Authorizer
 Plugin URI: https://github.com/figureone/authorizer
 Description: Authorizer limits login attempts, restricts access to specified users, and authenticates against external sources (e.g., Google, LDAP, or CAS).
-Version: 2.5.0
+Version: 2.5.1
 Author: Paul Ryan
 Author URI: http://www.linkedin.com/in/paulrryan/
 Text Domain: authorizer
@@ -1012,10 +1012,24 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		 *                       user, or WP_Error() object on failure.
 		 */
 		private function custom_authenticate_ldap( $auth_settings, $username, $password ) {
-			// Get the TLD from the LDAP host for use in matching email addresses
+			// Get the TLD from the LDAP search base domain components (dc). For
+			// example, ou=people,dc=example,dc=edu,dc=uk would yield user@example.edu.uk
+			$search_base_components = explode( ',', trim( $auth_settings['ldap_search_base'] ) );
+			$tld = array();
+			foreach ( $search_base_components as $search_base_component ) {
+				$component = explode( '=', $search_base_component );
+				if ( count( $component ) === 2 && $component[0] === 'dc' ) {
+					$tld[] = $component[1];
+				}
+			}
+			$tld = implode( '.', $tld );
+
+			// If the TLD is still empty, get the TLD from the LDAP host for use in matching email addresses
 			// For example: example.edu is the TLD for ldap.example.edu, so user
 			// 'bob' will have the following email address: bob@example.edu.
-			$tld = preg_match( '/[^.]*\.[^.]*$/', $auth_settings['ldap_host'], $matches ) === 1 ? $matches[0] : '';
+			if ( empty( $tld ) ) {
+				$tld = preg_match( '/[^.]*\.[^.]*$/', $auth_settings['ldap_host'], $matches ) === 1 ? $matches[0] : '';
+			}
 
 			// remove top level domain if it exists in the username (i.e., if user entered their email)
 			$username = str_replace( '@' . $tld, '', $username );
@@ -1102,7 +1116,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				}
 				// Get user email if it is specified in another field.
 				if ( array_key_exists( 'ldap_attr_email', $auth_settings ) && strlen( $auth_settings['ldap_attr_email'] ) > 0 && array_key_exists( $auth_settings['ldap_attr_email'], $ldap_entries[$i] ) && $ldap_entries[$i][$auth_settings['ldap_attr_email']]['count'] > 0 && strlen( $ldap_entries[$i][$auth_settings['ldap_attr_email']][0] ) > 0 ) {
-					$email = $ldap_entries[$i][$auth_settings['ldap_attr_email']][0];
+					$email = strtolower( $ldap_entries[$i][$auth_settings['ldap_attr_email']][0] );
 				}
 			}
 
@@ -1764,8 +1778,18 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				plugins_url( 'js/authorizer.js', __FILE__ ),
 				array( 'jquery-effects-shake' ), '2.3.2', true
 			);
-			$js_auth_config = array( 'baseurl' => get_bloginfo( 'url' ) );
-			wp_localize_script( 'authorizer', 'auth_config',  $js_auth_config );
+			wp_localize_script( 'authorizer', 'auth_L10n', array(
+				'baseurl' => get_bloginfo( 'url' ),
+				'saved' => esc_html__( 'Saved', 'authorizer' ),
+				'failed' => esc_html__( 'Failed', 'authorizer' ),
+				'local_wordpress_user' => esc_html__( 'Local WordPress user', 'authorizer' ),
+				'block_ban_user' => esc_html__( 'Block/Ban user', 'authorizer' ),
+				'remove_user' => esc_html__( 'Remove user', 'authorizer' ),
+				'no_users_in' => esc_html__( 'No users in', 'authorizer' ),
+				'save_changes' => esc_html__( 'Save Changes', 'authorizer' ),
+				'private_pages' => esc_html__( 'Private Pages', 'authorizer' ),
+				'public_pages' => esc_html__( 'Public Pages', 'authorizer' ),
+			));
 
 			wp_enqueue_script(
 				'jquery.multi-select',
@@ -2357,13 +2381,13 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				$auth_settings['ldap_host'] = '';
 			}
 			if ( ! array_key_exists( 'ldap_port', $auth_settings ) ) {
-				$auth_settings['ldap_port'] = '';
+				$auth_settings['ldap_port'] = '389';
 			}
 			if ( ! array_key_exists( 'ldap_search_base', $auth_settings ) ) {
 				$auth_settings['ldap_search_base'] = '';
 			}
 			if ( ! array_key_exists( 'ldap_uid', $auth_settings ) ) {
-				$auth_settings['ldap_uid'] = '';
+				$auth_settings['ldap_uid'] = 'uid';
 			}
 			if ( ! array_key_exists( 'ldap_attr_email', $auth_settings ) ) {
 				$auth_settings['ldap_attr_email'] = '';
@@ -2506,13 +2530,13 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 					$auth_multisite_settings['ldap_host'] = '';
 				}
 				if ( ! array_key_exists( 'ldap_port', $auth_multisite_settings ) ) {
-					$auth_multisite_settings['ldap_port'] = '';
+					$auth_multisite_settings['ldap_port'] = '389';
 				}
 				if ( ! array_key_exists( 'ldap_search_base', $auth_multisite_settings ) ) {
 					$auth_multisite_settings['ldap_search_base'] = '';
 				}
 				if ( ! array_key_exists( 'ldap_uid', $auth_multisite_settings ) ) {
-					$auth_multisite_settings['ldap_uid'] = '';
+					$auth_multisite_settings['ldap_uid'] = 'uid';
 				}
 				if ( ! array_key_exists( 'ldap_attr_email', $auth_multisite_settings ) ) {
 					$auth_multisite_settings['ldap_attr_email'] = '';
