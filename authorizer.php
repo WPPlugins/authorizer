@@ -3,7 +3,7 @@
 Plugin Name: Authorizer
 Plugin URI: https://github.com/figureone/authorizer
 Description: Authorizer limits login attempts, restricts access to specified users, and authenticates against external sources (e.g., Google, LDAP, or CAS).
-Version: 2.5.1
+Version: 2.6.1
 Author: Paul Ryan
 Author URI: http://www.linkedin.com/in/paulrryan/
 Text Domain: authorizer
@@ -41,13 +41,6 @@ define( 'SINGLE_ADMIN', 'single_admin' );
 // @see https://wiki.jasig.org/display/CASC/phpCAS+installation+guide
 if ( ! defined( 'PHPCAS_VERSION' ) ) {
 	require_once dirname( __FILE__ ) . '/inc/CAS-1.3.4/CAS.php';
-}
-
-// Add Google API PHP Client if it's not included.
-// @see https://github.com/google/google-api-php-client
-if ( ! class_exists( 'Google_Client' ) ) {
-	set_include_path( get_include_path() . PATH_SEPARATOR . dirname( __FILE__ ) . '/inc/google-api-php-client/src' );
-	require_once dirname( __FILE__ ) . '/inc/google-api-php-client/src/Google/Client.php';
 }
 
 if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
@@ -389,12 +382,17 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			// Start external authentication.
 			$externally_authenticated_emails = array();
 			$authenticated_by = '';
+			$result = null;
 
 			// Try Google authentication if it's enabled and we don't have a
 			// successful login yet.
-			if ( $auth_settings['google'] === '1' ) {
+			if (
+				$auth_settings['google'] === '1' &&
+				count( $externally_authenticated_emails ) === 0 &&
+				! is_wp_error( $result )
+			) {
 				$result = $this->custom_authenticate_google( $auth_settings );
-				if ( ! is_wp_error( $result ) ) {
+				if ( ! is_null( $result ) && ! is_wp_error( $result ) ) {
 					if ( is_array( $result['email'] ) ) {
 						$externally_authenticated_emails = $result['email'];
 					} else {
@@ -406,9 +404,13 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 
 			// Try CAS authentication if it's enabled and we don't have a
 			// successful login yet.
-			if ( $auth_settings['cas'] === '1' && count( $externally_authenticated_emails ) === 0 ) {
+			if (
+				$auth_settings['cas'] === '1' &&
+				count( $externally_authenticated_emails ) === 0 &&
+				! is_wp_error( $result )
+			) {
 				$result = $this->custom_authenticate_cas( $auth_settings );
-				if ( ! is_wp_error( $result ) ) {
+				if ( ! is_null( $result ) && ! is_wp_error( $result ) ) {
 					if ( is_array( $result['email'] ) ) {
 						$externally_authenticated_emails = $result['email'];
 					} else {
@@ -420,9 +422,13 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 
 			// Try LDAP authentication if it's enabled and we don't have an
 			// authenticated user yet.
-			if ( $auth_settings['ldap'] === '1' && count( $externally_authenticated_emails ) === 0 ) {
+			if (
+				$auth_settings['ldap'] === '1' &&
+				count( $externally_authenticated_emails ) === 0 &&
+				! is_wp_error( $result )
+			) {
 				$result = $this->custom_authenticate_ldap( $auth_settings, $username, $password );
-				if ( ! is_wp_error( $result ) ) {
+				if ( ! is_null( $result ) && ! is_wp_error( $result ) ) {
 					if ( is_array( $result['email'] ) ) {
 						$externally_authenticated_emails = $result['email'];
 					} else {
@@ -435,7 +441,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			// Skip to WordPress authentication if we don't have an externally
 			// authenticated user.
 			if ( count( array_filter( $externally_authenticated_emails ) ) < 1 ) {
-				return null;
+				return $result;
 			}
 
 			// Remove duplicate and blank emails, if any.
@@ -544,7 +550,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 					// Notify user about blocked status and return without authenticating them.
 					$redirect_to = ! empty( $_REQUEST['redirect_to'] ) ? $_REQUEST['redirect_to'] : home_url();
 					$page_title = sprintf(
-						/* translators: %s: Name of blog */
+						/* TRANSLATORS: %s: Name of blog */
 						__( '%s - Access Restricted', 'authorizer' ),
 						get_bloginfo( 'name' )
 					);
@@ -560,14 +566,29 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				}
 			}
 
-			// If this externally authenticated user isn't in the approved list
-			// and login access is set to "All authenticated users," add them
-			// to the approved list (they'll get an account created below if
-			// they don't have one yet).
+			// Get the default role for this new user.
+			$default_role = $user && is_array( $user->roles ) && count( $user->roles ) > 0 ? $user->roles[0] : $auth_settings['access_default_role'];
+			/**
+			 * Filter the role of the user currently logging in. The role will be
+			 * set to the default (specified in Authorizer options) for new users,
+			 * or the user's current role for existing users. This filter allows
+			 * changing user roles based on custom CAS/LDAP attributes.
+			 * @param bool $role Role of the user currently logging in.
+			 * @param array $user_data User data returned from external service.
+			 */
+			$approved_role = apply_filters( 'authorizer_custom_role', $default_role, $user_data );
+
+			// Iterate through each of the email addresses provided by the external
+			// service and determine if any of them have access.
 			$last_email = end( $user_emails );
 			reset( $user_emails );
 			foreach ( $user_emails as $user_email ) {
 				$is_newly_approved_user = false;
+
+				// If this externally authenticated user isn't in the approved list
+				// and login access is set to "All authenticated users," add them
+				// to the approved list (they'll get an account created below if
+				// they don't have one yet).
 				if ( ! $this->is_email_in_list( $user_email, 'approved' ) && $auth_settings['access_who_can_login'] === 'external_users' ) {
 					$is_newly_approved_user = true;
 
@@ -584,7 +605,6 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 					}
 
 					// Add this user to the approved list.
-					$approved_role = $user && is_array( $user->roles ) && count( $user->roles ) > 0 ? $user->roles[0] : $auth_settings['access_default_role'];
 					$approved_user = array(
 						'email' => $user_email,
 						'role' => $approved_role,
@@ -596,9 +616,16 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 
 				// Check our externally authenticated user against the approved
 				// list. If they are approved, log them in (and create their account
-				// if necessary)
+				// if necessary).
 				if ( $is_newly_approved_user || $this->is_email_in_list( $user_email, 'approved' ) ) {
 					$user_info = $is_newly_approved_user ? $approved_user : $this->get_user_info_from_list( $user_email, $auth_settings_access_users_approved );
+
+					// If this user's role was modified above (in the
+					// authorizer_custom_role filter), use that value instead of
+					// whatever is specified in the approved list.
+					if ( $default_role !== $approved_role ) {
+						$user_info['role'] = $approved_role;
+					}
 
 					// If the approved external user does not have a WordPress account, create it
 					if ( ! $user ) {
@@ -694,6 +721,15 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 								));
 							}
 						}
+
+						// Update this user's role if it was modified in the
+						// authorizer_custom_role filter.
+						if ( $default_role !== $approved_role ) {
+							wp_update_user( array(
+								'ID' => $user->ID,
+								'role' => $approved_role,
+							));
+						}
 					}
 
 					// If this is multisite, add new user to current blog.
@@ -728,7 +764,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 					if ( strlen( $user_email ) > 0 && ! $this->is_email_in_list( $user_email, 'pending' ) ) {
 						$pending_user = array();
 						$pending_user['email'] = $user_email;
-						$pending_user['role'] = $auth_settings['access_default_role'];
+						$pending_user['role'] = $approved_role;
 						$pending_user['date_added'] = '';
 						array_push( $auth_settings_access_users_pending, $pending_user );
 						update_option( 'auth_settings_access_users_pending', $auth_settings_access_users_pending );
@@ -743,14 +779,14 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 							wp_mail(
 								$user_recipient->user_email,
 								sprintf(
-									/* translators: 1: User email 2: Name of site */
+									/* TRANSLATORS: 1: User email 2: Name of site */
 									__( 'Action required: Pending user %1$s at %2$s', 'authorizer' ),
 									$pending_user['email'],
 									$site_name
 								),
 								sprintf(
-									/* translators: 1: Name of site 2: URL of site 3: URL of authorizer */
-									__( 'A new user has tried to access the %1$s site you manage at:\n%2$s\n\nPlease log in to approve or deny their request:\n%3$s\n', 'authorizer' ),
+									/* TRANSLATORS: 1: Name of site 2: URL of site 3: URL of authorizer */
+									__( "A new user has tried to access the %1\$s site you manage at:\n%2\$s\n\nPlease log in to approve or deny their request:\n%3\$s\n", 'authorizer' ),
 									$site_name,
 									$site_url,
 									$authorizer_options_url
@@ -809,12 +845,21 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			// Grab plugin settings.
 			$auth_settings = $this->get_plugin_options( SINGLE_ADMIN, 'allow override' );
 
+			// Add Google API PHP Client.
+			// @see https://github.com/google/google-api-php-client branch:v1-master
+			require_once dirname( __FILE__ ) . '/inc/google-api-php-client/src/Google/autoload.php';
+
 			// Build the Google Client.
 			$client = new Google_Client();
 			$client->setApplicationName( 'WordPress' );
 			$client->setClientId( $auth_settings['google_clientid'] );
 			$client->setClientSecret( $auth_settings['google_clientsecret'] );
 			$client->setRedirectUri( 'postmessage' );
+
+			// If the hosted domain parameter is set, restrict logins to that domain.
+			if ( array_key_exists( 'google_hosteddomain', $auth_settings ) && strlen( $auth_settings['google_hosteddomain'] ) > 0 ) {
+				$client->setHostedDomain( $auth_settings['google_hosteddomain'] );
+			}
 
 			// Get one time use token (if it doesn't exist, we'll create one below)
 			session_start();
@@ -846,17 +891,27 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		 * @return [mixed] Array containing email, authenticated_by,
 		 *                       first_name, last_name, and username
 		 *                       strings for the successfully authenticated
-		 *                       user, or WP_Error() object on failure.
+		 *                       user, or WP_Error() object on failure,
+		 *                       or null if not attempting a google login.
 		 */
 		private function custom_authenticate_google( $auth_settings ) {
+			// Move on if Google auth hasn't been requested here.
+			if ( empty( $_GET['external'] ) || $_GET['external'] !== 'google' ) {
+				return null;
+			}
+
 			// Get one time use token
 			session_start();
 			$token = array_key_exists( 'token', $_SESSION ) ? json_decode( $_SESSION['token'] ) : null;
 
 			// No token, so this is not a succesful Google login.
 			if ( is_null( $token ) ) {
-				return new WP_Error( 'no_google_login', __( 'No Google credentials provided.', 'authorizer' ) );
+				return null;
 			}
+
+			// Add Google API PHP Client.
+			// @see https://github.com/google/google-api-php-client branch:v1-master
+			require_once dirname( __FILE__ ) . '/inc/google-api-php-client/src/Google/autoload.php';
 
 			// Build the Google Client.
 			$client = new Google_Client();
@@ -865,8 +920,18 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			$client->setClientSecret( $auth_settings['google_clientsecret'] );
 			$client->setRedirectUri( 'postmessage' );
 
+			// If the hosted domain parameter is set, restrict logins to that domain.
+			if ( array_key_exists( 'google_hosteddomain', $auth_settings ) && strlen( $auth_settings['google_hosteddomain'] ) > 0 ) {
+				$client->setHostedDomain( $auth_settings['google_hosteddomain'] );
+			}
+
 			// Verify this is a successful Google authentication
-			$ticket = $client->verifyIdToken( $token->id_token, $auth_settings['google_clientid'] );
+			try {
+				$ticket = $client->verifyIdToken( $token->id_token, $auth_settings['google_clientid'] );
+			} catch ( Google_Auth_Exception $e ) {
+				// Invalid ticket, so this in not a successful Google login.
+				return new WP_Error( 'invalid_google_login', __( 'Invalid Google credentials provided.', 'authorizer' ) );
+			}
 
 			// Invalid ticket, so this in not a successful Google login.
 			if ( ! $ticket ) {
@@ -876,7 +941,25 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			// Get email address
 			$attributes = $ticket->getAttributes();
 			$email = $attributes['payload']['email'];
+			$email_domain = substr( strrchr( $email, '@' ), 1 );
 			$username = current( explode( '@', $email ) );
+
+			// Fail if hd param is set and the logging in user's email address doesn't
+			// match the allowed hosted domain.
+			// See: https://developers.google.com/identity/protocols/OpenIDConnect#hd-param
+			// See: https://github.com/google/google-api-php-client/blob/v1-master/src/Google/Client.php#L407-L416
+			// Note: Will have to upgrade to google-api-php-client v2 or higher for
+			// this to function server-side; it's not complete in v1, so this check
+			// is only performed here.
+			if (
+				array_key_exists( 'google_hosteddomain', $auth_settings ) &&
+				strlen( $auth_settings['google_hosteddomain'] ) > 0 &&
+				$email_domain !== $auth_settings['google_hosteddomain']
+			) {
+				$this->custom_logout();
+				return new WP_Error( 'invalid_google_login', __( 'Google credentials do not match the allowed hosted domain', 'authorizer' ) . ' (' . $auth_settings['google_hosteddomain'] . ').' );
+			}
+
 
 			return array(
 				'email' => $email,
@@ -895,12 +978,13 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		 * @param array   $auth_settings Plugin settings
 		 * @return [mixed] Array containing 'email' and 'authenticated_by'
 		 *                       strings for the successfully authenticated
-		 *                       user, or WP_Error() object on failure.
+		 *                       user, or WP_Error() object on failure,
+		 *                       or null if not attempting a CAS login.
 		 */
 		private function custom_authenticate_cas( $auth_settings ) {
 			// Move on if CAS hasn't been requested here.
 			if ( empty( $_GET['external'] ) || $_GET['external'] !== 'cas' ) {
-				return new WP_Error( 'cas_not_available', __( 'CAS is not enabled.', 'authorizer' ) );
+				return null;
 			}
 
 			// Get the CAS server version (default to SAML_VERSION_1_1).
@@ -919,11 +1003,35 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 
 			// Update server certificate bundle if it doesn't exist or is older
 			// than 3 months, then use it to ensure CAS server is legitimate.
+			// Note: only try to update if the system has the php_openssl extension;
+			// otherwise the file_get_contents() call will fail (Unable to find the
+			// socket transport "ssl").
 			$cacert_path = plugin_dir_path( __FILE__ ) . 'inc/cacert.pem';
 			$time_90_days = 90 * 24 * 60 * 60; // days * hours * minutes * seconds
 			$time_90_days_ago = time() - $time_90_days;
-			if ( ! file_exists( $cacert_path ) || filemtime( $cacert_path ) < $time_90_days_ago ) {
-				$cacert_contents = file_get_contents( 'http://curl.haxx.se/ca/cacert.pem' );
+			if (
+				extension_loaded( 'openssl' ) &&
+				( ! file_exists( $cacert_path ) || filemtime( $cacert_path ) < $time_90_days_ago )
+			) {
+				$cacert_url = 'https://curl.haxx.se/ca/cacert.pem';
+
+				// If this WordPress install is behind a proxy, use it to retrieve the updated certs.
+				if ( defined( 'WP_PROXY_HOST' ) && defined( 'WP_PROXY_PORT' ) ) {
+					$context = stream_context_create( array(
+						'http' => array(
+							'proxy' => 'tcp://' . WP_PROXY_HOST . ':' . WP_PROXY_PORT,
+						),
+						'ssl' => array(
+							'SNI_enabled' => true,
+							'SNI_server_name' => parse_url( $cacert_url, PHP_URL_HOST ),
+						),
+					));
+					$cacert_contents = file_get_contents( $cacert_url, false, $context );
+				} else {
+					$cacert_contents = file_get_contents( $cacert_url );
+				}
+
+				// Write out the updated certs to the plugin directory.
 				if ( $cacert_contents !== false ) {
 					file_put_contents( $cacert_path, $cacert_contents );
 				} else {
@@ -954,37 +1062,44 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				}
 			}
 
-			// Get the TLD from the CAS host for use in matching email addresses
-			// For example: example.edu is the TLD for authn.example.edu, so user
-			// 'bob' will have the following email address: bob@example.edu.
-			$tld = preg_match( '/[^.]*\.[^.]*$/', $auth_settings['cas_host'], $matches ) === 1 ? $matches[0] : '';
+			// Get username (as specified by the CAS server).
+			$username = phpCAS::getUser();
+
+			// If we can't get the logging in user's email address from a CAS attribute,
+			// just use the domain from the CAS server hostname. This will only be
+			// used if we can't discover the email address from CAS attributes.
+			$domain = $auth_settings['cas_host'];
 
 			// Get username that successfully authenticated against the external service (CAS).
-			$externally_authenticated_email = strtolower( phpCAS::getUser() ) . '@' . $tld;
+			$externally_authenticated_email = strtolower( $username ) . '@' . $domain;
 
 			// Retrieve the user attributes (e.g., email address, first name, last name) from the CAS server.
 			$cas_attributes = phpCAS::getAttributes();
 
-			// If a CAS attribute has been specified as containing the email address, use that instead.
-			// Email attribute can be a string or an array of strings.
-			if (
-				array_key_exists( 'cas_attr_email', $auth_settings ) &&
-				strlen( $auth_settings['cas_attr_email'] ) > 0 &&
-				array_key_exists( $auth_settings['cas_attr_email'], $cas_attributes ) && (
-					(
-						is_array( $cas_attributes[$auth_settings['cas_attr_email']] ) &&
-						count( $cas_attributes[$auth_settings['cas_attr_email']] ) > 0
-					) || (
-						is_string( $cas_attributes[$auth_settings['cas_attr_email']] ) &&
-						strlen( $cas_attributes[$auth_settings['cas_attr_email']] ) > 0
+			// Get user email if it is specified in another field.
+			if ( array_key_exists( 'cas_attr_email', $auth_settings ) && strlen( $auth_settings['cas_attr_email'] ) > 0 ) {
+				// If the email attribute starts with an at symbol (@), assume that the
+				// email domain is manually entered there (instead of a reference to a
+				// CAS attribute), and combine that with the username to create the email.
+				// Otherwise, look up the CAS attribute for email.
+				if ( substr( $auth_settings['cas_attr_email'], 0, 1 ) === '@' ) {
+					$externally_authenticated_email = strtolower( $username . $auth_settings['cas_attr_email'] );
+				} else if (
+					// If a CAS attribute has been specified as containing the email address, use that instead.
+					// Email attribute can be a string or an array of strings.
+					array_key_exists( $auth_settings['cas_attr_email'], $cas_attributes ) && (
+						(
+							is_array( $cas_attributes[$auth_settings['cas_attr_email']] ) &&
+							count( $cas_attributes[$auth_settings['cas_attr_email']] ) > 0
+						) || (
+							is_string( $cas_attributes[$auth_settings['cas_attr_email']] ) &&
+							strlen( $cas_attributes[$auth_settings['cas_attr_email']] ) > 0
+						)
 					)
-				)
-			) {
-				$externally_authenticated_email = $cas_attributes[$auth_settings['cas_attr_email']];
+				) {
+					$externally_authenticated_email = $cas_attributes[$auth_settings['cas_attr_email']];
+				}
 			}
-
-			// Get username (as specified by the CAS server).
-			$username = phpCAS::getUser();
 
 			// Get user first name and last name.
 			$first_name = array_key_exists( 'cas_attr_first_name', $auth_settings ) && strlen( $auth_settings['cas_attr_first_name'] ) > 0 && array_key_exists( $auth_settings['cas_attr_first_name'], $cas_attributes ) && strlen( $cas_attributes[$auth_settings['cas_attr_first_name']] ) > 0 ? $cas_attributes[$auth_settings['cas_attr_first_name']] : '';
@@ -1009,44 +1124,43 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		 * @param string  $password      Attempted password from authenticate action
 		 * @return [mixed] Array containing 'email' and 'authenticated_by'
 		 *                       strings for the successfully authenticated
-		 *                       user, or WP_Error() object on failure.
+		 *                       user, or WP_Error() object on failure,
+		 *                       or null if skipping LDAP auth and falling back to WP auth.
 		 */
 		private function custom_authenticate_ldap( $auth_settings, $username, $password ) {
-			// Get the TLD from the LDAP search base domain components (dc). For
+			// Get the FQDN from the LDAP search base domain components (dc). For
 			// example, ou=people,dc=example,dc=edu,dc=uk would yield user@example.edu.uk
 			$search_base_components = explode( ',', trim( $auth_settings['ldap_search_base'] ) );
-			$tld = array();
+			$domain = array();
 			foreach ( $search_base_components as $search_base_component ) {
 				$component = explode( '=', $search_base_component );
 				if ( count( $component ) === 2 && $component[0] === 'dc' ) {
-					$tld[] = $component[1];
+					$domain[] = $component[1];
 				}
 			}
-			$tld = implode( '.', $tld );
+			$domain = implode( '.', $domain );
 
-			// If the TLD is still empty, get the TLD from the LDAP host for use in matching email addresses
-			// For example: example.edu is the TLD for ldap.example.edu, so user
-			// 'bob' will have the following email address: bob@example.edu.
-			if ( empty( $tld ) ) {
-				$tld = preg_match( '/[^.]*\.[^.]*$/', $auth_settings['ldap_host'], $matches ) === 1 ? $matches[0] : '';
+			// If we can't get the logging in user's email address from an LDAP attribute,
+			// just use the domain from the LDAP host. This will only be used if we
+			// can't discover the email address from an LDAP attribute.
+			if ( empty( $domain ) ) {
+				$domain = $auth_settings['ldap_host'];
 			}
 
-			// remove top level domain if it exists in the username (i.e., if user entered their email)
-			$username = str_replace( '@' . $tld, '', $username );
+			// remove @domain if it exists in the username (i.e., if user entered their email)
+			$username = str_replace( '@' . $domain, '', $username );
 
 			// Fail with error message if username or password is blank.
 			if ( empty( $username ) ) {
-				return null;
+				return new WP_Error( 'empty_username', __( 'You must provide a username or email.', 'authorizer' ) );
 			}
 			if ( empty( $password ) ) {
 				return new WP_Error( 'empty_password', __( 'You must provide a password.', 'authorizer' ) );
 			}
 
-			// Make sure php5-ldap extension is installed on server.
+			// If php5-ldap extension isn't installed on server, fall back to WP auth.
 			if ( ! function_exists( 'ldap_connect' ) ) {
-				// Note: this error message won't get shown to the user because
-				// authenticate will fall back to WP auth when this fails.
-				return new WP_Error( 'ldap_not_installed', __( 'LDAP logins are disabled because this server does not support them.', 'authorizer' ) );
+				return null;
 			}
 
 			// Authenticate against LDAP using options provided in plugin settings.
@@ -1075,7 +1189,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			$result = @ldap_bind( $ldap, $bind_rdn, $bind_password );
 			if ( ! $result ) {
 				// Can't connect to LDAP, so fall back to WordPress authentication.
-				return new WP_Error( 'ldap_error', __( 'Could not authenticate using LDAP.', 'authorizer' ) );
+				return null;
 			}
 			// Look up the bind DN (and first/last name) of the user trying to
 			// log in by performing an LDAP search for the login username in
@@ -1087,7 +1201,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			if ( array_key_exists( 'ldap_attr_last_name', $auth_settings ) && strlen( $auth_settings['ldap_attr_last_name'] ) > 0 ) {
 				array_push( $ldap_attributes_to_retrieve, $auth_settings['ldap_attr_last_name'] );
 			}
-			if ( array_key_exists( 'ldap_attr_email', $auth_settings ) && strlen( $auth_settings['ldap_attr_email'] ) > 0 ) {
+			if ( array_key_exists( 'ldap_attr_email', $auth_settings ) && strlen( $auth_settings['ldap_attr_email'] ) > 0 && substr( $auth_settings['ldap_attr_email'], 0, 1 ) !== '@' ) {
 				array_push( $ldap_attributes_to_retrieve, $auth_settings['ldap_attr_email'] );
 			}
 			$ldap_search = ldap_search(
@@ -1098,9 +1212,9 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			);
 			$ldap_entries = ldap_get_entries( $ldap, $ldap_search );
 
-			// If we didn't find any users in ldap, exit with error (rely on default wordpress authentication)
+			// If we didn't find any users in ldap, fall back to WordPress authentication.
 			if ( $ldap_entries['count'] < 1 ) {
-				return new WP_Error( 'no_ldap', __( 'No LDAP user found.', 'authorizer' ) );
+				return null;
 			}
 
 			// Get the bind dn and first/last names; if there are multiple results returned, just get the last one.
@@ -1115,8 +1229,16 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 					$last_name = $ldap_entries[$i][$auth_settings['ldap_attr_last_name']][0];
 				}
 				// Get user email if it is specified in another field.
-				if ( array_key_exists( 'ldap_attr_email', $auth_settings ) && strlen( $auth_settings['ldap_attr_email'] ) > 0 && array_key_exists( $auth_settings['ldap_attr_email'], $ldap_entries[$i] ) && $ldap_entries[$i][$auth_settings['ldap_attr_email']]['count'] > 0 && strlen( $ldap_entries[$i][$auth_settings['ldap_attr_email']][0] ) > 0 ) {
-					$email = strtolower( $ldap_entries[$i][$auth_settings['ldap_attr_email']][0] );
+				if ( array_key_exists( 'ldap_attr_email', $auth_settings ) && strlen( $auth_settings['ldap_attr_email'] ) > 0 ) {
+					// If the email attribute starts with an at symbol (@), assume that the
+					// email domain is manually entered there (instead of a reference to an
+					// LDAP attribute), and combine that with the username to create the email.
+					// Otherwise, look up the LDAP attribute for email.
+					if ( substr( $auth_settings['ldap_attr_email'], 0, 1 ) === '@' ) {
+						$email = strtolower( $username . $auth_settings['ldap_attr_email'] );
+					} else if ( array_key_exists( $auth_settings['ldap_attr_email'], $ldap_entries[$i] ) && $ldap_entries[$i][$auth_settings['ldap_attr_email']]['count'] > 0 && strlen( $ldap_entries[$i][$auth_settings['ldap_attr_email']][0] ) > 0 ) {
+						$email = strtolower( $ldap_entries[$i][$auth_settings['ldap_attr_email']][0] );
+					}
 				}
 			}
 
@@ -1126,11 +1248,11 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				// through to wp authentication after failing LDAP (since
 				// this could be a local account that happens to be the
 				// same name as an LDAP user).
-				return new WP_Error( 'using_wp_authentication', __( 'Moving on to WordPress authentication.', 'authorizer' ) );
+				return null;
 			}
 
 			// User successfully authenticated against LDAP, so set the relevant variables.
-			$externally_authenticated_email = $username . '@' . $tld;
+			$externally_authenticated_email = $username . '@' . $domain;
 
 			// If an LDAP attribute has been specified as containing the email address, use that instead.
 			if ( strlen( $email ) > 0 ) {
@@ -1169,8 +1291,20 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			// If logged in to CAS, Log out of CAS.
 			if ( $current_user_authenticated_by === 'cas' && $auth_settings['cas'] === '1' ) {
 				if ( ! array_key_exists( 'PHPCAS_CLIENT', $GLOBALS ) || ! array_key_exists( 'phpCAS', $_SESSION ) ) {
+
+					// Get the CAS server version (default to SAML_VERSION_1_1).
+					// See: https://developer.jasig.org/cas-clients/php/1.3.4/docs/api/group__public.html
+					$cas_version = SAML_VERSION_1_1;
+					if ( $auth_settings['cas_version'] === 'CAS_VERSION_3_0' ) {
+						$cas_version = CAS_VERSION_3_0;
+					} else if ( $auth_settings['cas_version'] === 'CAS_VERSION_2_0' ) {
+						$cas_version = CAS_VERSION_2_0;
+					} else if ( $auth_settings['cas_version'] === 'CAS_VERSION_1_0' ) {
+						$cas_version = CAS_VERSION_1_0;
+					}
+
 					// Set the CAS client configuration if it hasn't been set already.
-					phpCAS::client( SAML_VERSION_1_1, $auth_settings['cas_host'], intval( $auth_settings['cas_port'] ), $auth_settings['cas_path'] );
+					phpCAS::client( $cas_version, $auth_settings['cas_host'], intval( $auth_settings['cas_port'] ), $auth_settings['cas_path'] );
 					// Restrict logout request origin to the CAS server only (prevent DDOS).
 					phpCAS::handleLogoutRequests( true, array( $auth_settings['cas_host'] ) );
 				}
@@ -1180,8 +1314,12 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			}
 
 			// If session token set, log out of Google.
-			if ( $current_user_authenticated_by === 'google' && array_key_exists( 'token', $_SESSION ) ) {
+			if ( $current_user_authenticated_by === 'google' || array_key_exists( 'token', $_SESSION ) ) {
 				$token = json_decode( $_SESSION['token'] )->access_token;
+
+				// Add Google API PHP Client.
+				// @see https://github.com/google/google-api-php-client branch:v1-master
+				require_once dirname( __FILE__ ) . '/inc/google-api-php-client/src/Google/autoload.php';
 
 				// Build the Google Client.
 				$client = new Google_Client();
@@ -1190,11 +1328,16 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				$client->setClientSecret( $auth_settings['google_clientsecret'] );
 				$client->setRedirectUri( 'postmessage' );
 
+				// If the hosted domain parameter is set, restrict logins to that domain.
+				if ( array_key_exists( 'google_hosteddomain', $auth_settings ) && strlen( $auth_settings['google_hosteddomain'] ) > 0 ) {
+					$client->setHostedDomain( $auth_settings['google_hosteddomain'] );
+				}
+
 				// Revoke the token
 				$client->revokeToken( $token );
 
 				// Remove the credentials from the user's session.
-				$_SESSION['token'] = '';
+				unset( $_SESSION['token'] );
 			}
 
 		} // END custom_logout()
@@ -1232,7 +1375,14 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				// Allow access if option is set to 'everyone'
 				( $auth_settings['access_who_can_view'] == 'everyone' ) ||
 				// Allow access to approved external users and logged in users if option is set to 'logged_in_users'
-				( $auth_settings['access_who_can_view'] == 'logged_in_users' && $this->is_user_logged_in_and_blog_user() && $this->is_email_in_list( $current_user->user_email, 'approved' ) )
+				( $auth_settings['access_who_can_view'] == 'logged_in_users' && $this->is_user_logged_in_and_blog_user() && $this->is_email_in_list( $current_user->user_email, 'approved' ) ) ||
+				// Allow access for requests to /wp-json/oauth1 so oauth clients can authenticate to use the REST API
+				( property_exists( $wp, 'matched_query' ) && stripos( $wp->matched_query, "rest_oauth1=" ) === 0 ) ||
+				// Allow access for non-GET requests to /wp-json/*, since REST API authentication already covers them
+				( property_exists( $wp, 'matched_query' ) && stripos( $wp->matched_query, "rest_route=" ) === 0 && $_SERVER['REQUEST_METHOD'] !== 'GET' ) ||
+				// Allow access for GET requests to /wp-json/ (root), since REST API discovery calls rely on this
+				( property_exists( $wp, 'matched_query' ) && $wp->matched_query === 'rest_route=/' )
+				// Note that GET requests to a rest endpoint will be restricted by authorizer. In that case, error messages will be returned as JSON.
 			);
 
 			/**
@@ -1262,6 +1412,11 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				return $wp;
 			}
 
+			// Allow HEAD requests to the root (usually discovery from a REST client).
+			if ( $_SERVER['REQUEST_METHOD'] === 'HEAD' && empty( $wp->request ) && empty( $wp->matched_query ) ) {
+				return $wp;
+			}
+
 			// We've determined that the current user doesn't have access, so we deal with them now.
 
 			// Fringe case: In a multisite, a user of a different blog can
@@ -1285,7 +1440,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				}
 			}
 			$current_page_id = empty( $wp->request ) ? 'home' : $this->get_id_from_pagename( $current_page_name );
-			if ( ! is_array( $auth_settings['access_public_pages'] ) ) {
+			if ( ! array_key_exists( 'access_public_pages', $auth_settings ) || ! is_array( $auth_settings['access_public_pages'] ) ) {
 				$auth_settings['access_public_pages'] = array();
 			}
 			if ( in_array( $current_page_id, $auth_settings['access_public_pages'] ) ) {
@@ -1310,7 +1465,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				}
 			}
 
-			// Check to see if this page can't be found and nonexistent (404) pages are public.
+			// Check to see if this page can't be found. If so, allow showing the 404 page.
 			if ( strlen( $current_page_name ) > 0 && strlen( $current_page_id ) < 1 ) {
 				if ( in_array( 'auth_public_404', $auth_settings['access_public_pages'] ) ) {
 					if ( $auth_settings['access_public_warning'] === 'no_warning' ) {
@@ -1323,10 +1478,21 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 
 			}
 
+			// User is denied access, so show them the error message. Render as JSON
+			// if this is a REST API call; otherwise, show the error message via
+			// wp_die() (rendered html), or redirect to the login URL.
 			$current_path = empty( $_SERVER['REQUEST_URI'] ) ? home_url() : $_SERVER['REQUEST_URI'];
-			if ( $auth_settings['access_redirect'] === 'message' ) {
+			if ( property_exists( $wp, 'matched_query' ) && stripos( $wp->matched_query, "rest_route=" ) === 0 && $_SERVER['REQUEST_METHOD'] === 'GET' ) {
+				wp_send_json( array(
+					'code' => 'rest_cannot_view',
+					'message' => strip_tags( $auth_settings['access_redirect_to_message'] ),
+					'data' => array(
+						'status' => 401,
+					),
+				));
+			} else if ( $auth_settings['access_redirect'] === 'message' ) {
 				$page_title = sprintf(
-					/* translators: %s: Name of blog */
+					/* TRANSLATORS: %s: Name of blog */
 					__( '%s - Access Restricted', 'authorizer' ),
 					get_bloginfo( 'name' )
 				);
@@ -1462,6 +1628,16 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 						location.href = location.href.replace( 'reauth=1', '' );
 					}
 
+					function auth_update_querystring_param( uri, key, value ) {
+						var re = new RegExp( '([?&])' + key + '=.*?(&|$)', 'i' );
+						var separator = uri.indexOf( '?' ) !== -1 ? '&' : '?';
+						if ( uri.match( re ) ) {
+							return uri.replace( re, '$1' + key + '=' + value + '$2' );
+						} else {
+							return uri + separator + key + '=' + value;
+						}
+					}
+
 					function signInCallback( authResult ) {
 						var $ = jQuery;
 						if ( authResult['status'] && authResult['status']['signed_in'] ) {
@@ -1479,7 +1655,12 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 								//console.log( response );
 
 								// Reload wp-login.php to continue the authentication process.
-								location.reload();
+								var new_href = auth_update_querystring_param( location.href, 'external', 'google' );
+								if ( location.href === new_href ) {
+									location.reload();
+								} else {
+									location.href = new_href;
+								}
 							});
 						} else {
 							// Update the app to reflect a signed out user
@@ -1488,6 +1669,11 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 							//   "access_denied" - User denied access to your app
 							//   "immediate_failed" - Could not automatically log in the user
 							//console.log('Sign-in state: ' + authResult['error']);
+
+							// If user denies access, reload the login page.
+							if ( authResult['error'] === 'access_denied' || authResult['error'] === 'user_signed_out' ) {
+								window.location.reload();
+							}
 						}
 					}
 				</script>
@@ -1500,31 +1686,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		 */
 		function login_form_add_external_service_links() {
 			// Grab plugin settings.
-			$auth_settings = $this->get_plugin_options( SINGLE_ADMIN, 'allow override' );
-
-			$auth_url_cas = '';
-			if ( $auth_settings['cas'] === '1' ) {
-				$auth_url_cas = 'http' . ( isset( $_SERVER['HTTPS'] ) ? 's' : '' ) . '://' . $_SERVER['HTTP_HOST'] . $_SERVER['REQUEST_URI'];
-				// Remove force reauth param if it exists so this
-				// authentication attempt doesn't get stopped by WordPress.
-				if ( strpos( $auth_url_cas, 'reauth=1' ) !== false ) {
-					if ( strpos( $auth_url_cas, '&reauth=1' ) !== false ) {
-						// There are parames before reauth, so just remove reauth
-						$auth_url_cas = str_replace( '&reauth=1', '', $auth_url_cas );
-					} elseif ( strpos( $auth_url_cas, '?reauth=1&' ) !== false ) {
-						// Reauth is first param with others behind it, so remove it and next delimiter.
-						$auth_url_cas = str_replace( 'reauth=1&', '', $auth_url_cas );
-					} else {
-						// Reauth is first and only param, so remove it and '?'
-						$auth_url_cas = str_replace( '?reauth=1', '', $auth_url_cas );
-					}
-
-				}
-				// Add special param indicating this is CAS authentication attempt.
-				if ( strpos( $auth_url_cas, 'external=cas' ) === false ) {
-					$auth_url_cas .= strpos( $auth_url_cas, '?' ) !== false ? '&external=cas' : '?external=cas';
-				}
-			} ?>
+			$auth_settings = $this->get_plugin_options( SINGLE_ADMIN, 'allow override' ); ?>
 			<div id="auth-external-service-login">
 				<?php if ( $auth_settings['google'] === '1' ): ?>
 					<p><a id="googleplus_button" class="button button-primary button-external button-google"><span class="dashicons dashicons-googleplus"></span><span class="label"><?php _e( 'Sign in with Google', 'authorizer' ); ?></span></a></p>
@@ -1532,13 +1694,13 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				<?php endif; ?>
 
 				<?php if ( $auth_settings['cas'] === '1' ): ?>
-					<p><a class="button button-primary button-external button-cas" href="<?php echo $auth_url_cas; ?>">
+					<p><a class="button button-primary button-external button-cas" href="<?php echo $this->modify_current_url_for_cas_login(); ?>">
 						<span class="dashicons dashicons-lock"></span>
 						<span class="label"><?php
 							printf(
-								/* translators: %s: Custom CAS label from authorizer options */
+								/* TRANSLATORS: %s: Custom CAS label from authorizer options */
 								__( 'Sign in with %s', 'authorizer' ),
-					 			$auth_settings['cas_custom_label']
+								$auth_settings['cas_custom_label']
 							);
 						?></span>
 					</a></p>
@@ -1578,32 +1740,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				( ! array_key_exists( 'google', $auth_settings ) || $auth_settings['google'] !== '1' ) &&
 				array_key_exists( 'advanced_hide_wp_login', $auth_settings ) && $auth_settings['advanced_hide_wp_login'] === '1'
 			) {
-				// Generate CAS authentication URL.
-				$auth_url_cas = 'http' . ( isset( $_SERVER['HTTPS'] ) ? 's' : '' ) . '://' . $_SERVER['HTTP_HOST'] . $_SERVER['REQUEST_URI'];
-
-				// Remove force reauth param if it exists so this
-				// authentication attempt doesn't get stopped by WordPress.
-				if ( strpos( $auth_url_cas, 'reauth=1' ) !== false ) {
-					if ( strpos( $auth_url_cas, '&reauth=1' ) !== false ) {
-						// There are parames before reauth, so just remove reauth
-						$auth_url_cas = str_replace( '&reauth=1', '', $auth_url_cas );
-					} elseif ( strpos( $auth_url_cas, '?reauth=1&' ) !== false ) {
-						// Reauth is first param with others behind it, so remove it and next delimiter.
-						$auth_url_cas = str_replace( 'reauth=1&', '', $auth_url_cas );
-					} else {
-						// Reauth is first and only param, so remove it and '?'
-						$auth_url_cas = str_replace( '?reauth=1', '', $auth_url_cas );
-					}
-
-				}
-
-				// Add special param indicating this is CAS authentication attempt.
-				if ( strpos( $auth_url_cas, 'external=cas' ) === false ) {
-					$auth_url_cas .= strpos( $auth_url_cas, '?' ) !== false ? '&external=cas' : '?external=cas';
-				}
-
-				// Redirect to CAS.
-				wp_redirect( $auth_url_cas );
+				wp_redirect( $this->modify_current_url_for_cas_login() );
 				exit;
 			}
 		} // END login_head_maybe_redirect_to_cas()
@@ -2017,6 +2154,13 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				'auth_settings_external' // Section this setting is shown on
 			);
 			add_settings_field(
+				'auth_settings_google_hosteddomain', // HTML element ID
+				__( 'Google Hosted Domain', 'authorizer' ), // HTML element Title
+				array( $this, 'print_text_google_hosteddomain' ), // Callback (echos form element)
+				'authorizer', // Page this setting is shown on (slug)
+				'auth_settings_external' // Section this setting is shown on
+			);
+			add_settings_field(
 				'auth_settings_external_cas', // HTML element ID
 				__( 'CAS Logins', 'authorizer' ), // HTML element Title
 				array( $this, 'print_checkbox_auth_external_cas' ), // Callback (echos form element)
@@ -2284,15 +2428,15 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			}
 			if ( ! array_key_exists( 'access_email_approved_users_subject', $auth_settings ) ) {
 				$auth_settings['access_email_approved_users_subject'] = sprintf(
-					/* translators: %s: Shortcode for name of site */
+					/* TRANSLATORS: %s: Shortcode for name of site */
 					__( 'Welcome to %s!', 'authorizer' ),
 					'[site_name]'
 				);
 			}
 			if ( ! array_key_exists( 'access_email_approved_users_body', $auth_settings ) ) {
 				$auth_settings['access_email_approved_users_body'] = sprintf(
-					/* translators: 1: Shortcode for user email 2: Shortcode for site name 3: Shortcode for site URL */
-					__( 'Hello %1$s,\nWelcome to %2$s! You now have access to all content on the site. Please visit us here:\n%3$s\n', 'authorizer' ),
+					/* TRANSLATORS: 1: Shortcode for user email 2: Shortcode for site name 3: Shortcode for site URL */
+					__( "Hello %1\$s,\nWelcome to %2\$s! You now have access to all content on the site. Please visit us here:\n%3\$s\n", 'authorizer' ),
 					'[user_email]',
 					'[site_name]',
 					'[site_url]'
@@ -2344,6 +2488,9 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			}
 			if ( ! array_key_exists( 'google_clientsecret', $auth_settings ) ) {
 				$auth_settings['google_clientsecret'] = '';
+			}
+			if ( ! array_key_exists( 'google_hosteddomain', $auth_settings ) ) {
+				$auth_settings['google_hosteddomain'] = '';
 			}
 
 			if ( ! array_key_exists( 'cas_custom_label', $auth_settings ) ) {
@@ -2495,6 +2642,9 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				}
 				if ( ! array_key_exists( 'google_clientsecret', $auth_multisite_settings ) ) {
 					$auth_multisite_settings['google_clientsecret'] = '';
+				}
+				if ( ! array_key_exists( 'google_hosteddomain', $auth_multisite_settings ) ) {
+					$auth_multisite_settings['google_hosteddomain'] = '';
 				}
 				if ( ! array_key_exists( 'cas_custom_label', $auth_multisite_settings ) ) {
 					$auth_multisite_settings['cas_custom_label'] = 'CAS';
@@ -3165,7 +3315,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			);
 
 			?><small><?php printf(
-				/* translators: 1: Shortcode for site name 2: Shortcode for site URL 3: Shortcode for user email */
+				/* TRANSLATORS: 1: Shortcode for site name 2: Shortcode for site URL 3: Shortcode for user email */
 				__( 'You can use %1$s, %2$s, and %3$s shortcodes.', 'authorizer' ),
 				'<b>[site_name]</b>',
 				'<b>[site_url]</b>',
@@ -3336,6 +3486,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				</li>
 				<li><?php _e( 'Copy/paste your new Client ID/Secret pair into the fields below.', 'authorizer' ); ?></li>
 				<li><?php _e( '<strong>Note</strong>: Navigate to <em>APIs and Auth</em> &gt; <em>Consent screen</em> to change the way the Google consent screen appears after a user has successfully entered their password, but before they are redirected back to WordPress.', 'authorizer' ); ?></li>
+				<li><?php _e( 'Note: Google may have a more recent version of these instructions in their <a href="https://developers.google.com/identity/sign-in/web/devconsole-project" target="_blank">developer documentation</a>.', 'authorizer' ); ?></li>
 			</ol>
 			<input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="1234567890123-kdjr85yt6vjr6d8g7dhr8g7d6durjf7g.apps.googleusercontent.com" style="width:560px;" /><?php
 		} // END print_text_google_clientid()
@@ -3349,16 +3500,41 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="sDNgX5_pr_5bly-frKmvp8jT" style="width:220px;" /><?php
 		} // END print_text_google_clientsecret()
 
+		function print_text_google_hosteddomain( $args = '' ) {
+			// Get plugin option.
+			$option = 'google_hosteddomain';
+			$auth_settings_option = $this->get_plugin_option( $option, $this->get_admin_mode( $args ), 'allow override', 'print overlay' );
+
+			// Print option elements.
+			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="" style="width:220px;" /><br />
+			<small><?php _e( 'Restrict Google logins to a specific Google Apps hosted domain (for example, mycollege.edu). Leave blank to allow all Google sign-ins.', 'authorizer' ); ?></small>
+			<?php
+		} // END print_text_google_hosteddomain()
+
 		function print_checkbox_auth_external_cas( $args = '' ) {
 			// Get plugin option.
 			$option = 'cas';
 			$auth_settings_option = $this->get_plugin_option( $option, $this->get_admin_mode( $args ), 'allow override', 'print overlay' );
 
 			// Make sure php5-curl extension is installed on server.
-			$curl_installed_message = ! function_exists( 'curl_init' ) ? '<span style="color: red;">(Warning: <a href="http://www.php.net//manual/en/curl.installation.php" target="_blank" style="color: red;">PHP CURL extension</a> is <strong>not</strong> installed)</span>' : '';
+			$curl_installed_message = ! function_exists( 'curl_init' ) ? __( '<a href="http://www.php.net//manual/en/curl.installation.php" target="_blank" style="color: red;">PHP CURL extension</a> is not installed', 'authorizer' ) : '';
+
+			// Make sure php_openssl extension is installed on server.
+			$openssl_installed_message = ! extension_loaded( 'openssl' ) ? __( '<a href="http://stackoverflow.com/questions/23424459/enable-php-openssl-not-working" target="_blank" style="color: red;">PHP openssl extension</a> is not installed', 'authorizer' ) : '';
+
+			// Build error message string.
+			$error_message = '';
+			if ( strlen( $curl_installed_message ) > 0 || strlen( $openssl_installed_message ) > 0 ) {
+				$error_message = '<span style="color: red;">(' .
+					__( 'Warning', 'authorizer' ) . ': ' .
+					$curl_installed_message .
+					( strlen( $curl_installed_message ) > 0 && strlen( $openssl_installed_message ) > 0 ? '; ' : '' ) .
+					$openssl_installed_message .
+					')</span>';
+			}
 
 			// Print option elements.
-			?><input type="checkbox" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="1"<?php checked( 1 == $auth_settings_option ); ?> /><label for="auth_settings_<?php echo $option; ?>"><?php _e( 'Enable CAS Logins', 'authorizer' ); ?></label> <?php echo $curl_installed_message; ?><?php
+			?><input type="checkbox" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="1"<?php checked( 1 == $auth_settings_option ); ?> /><label for="auth_settings_<?php echo $option; ?>"><?php _e( 'Enable CAS Logins', 'authorizer' ); ?></label> <?php echo $error_message; ?><?php
 		} // END print_checkbox_auth_external_cas()
 
 		function print_text_cas_custom_label( $args = '' ) {
@@ -3417,7 +3593,8 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			$auth_settings_option = $this->get_plugin_option( $option, $this->get_admin_mode( $args ), 'allow override', 'print overlay' );
 
 			// Print option elements.
-			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="mail" /><?php
+			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="mail" />
+			<br /><small><?php _e( "Note: If your CAS server doesn't return an attribute containing an email, you can specify the @domain portion of the email address here, and the email address will be constructed from it and the username. For example, if user 'bob' logs in and his email address should be bob@example.edu, then enter <strong>@example.edu</strong> in this field.", 'authorizer' ); ?></small><?php
 		} // END print_text_cas_attr_email()
 
 		function print_text_cas_attr_first_name( $args = '' ) {
@@ -3512,7 +3689,8 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			$auth_settings_option = $this->get_plugin_option( $option, $this->get_admin_mode( $args ), 'allow override', 'print overlay' );
 
 			// Print option elements.
-			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="mail" /><?php
+			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="mail" />
+			<br /><small><?php _e( "Note: If your LDAP server doesn't return an attribute containing an email, you can specify the @domain portion of the email address here, and the email address will be constructed from it and the username. For example, if user 'bob' logs in and his email address should be bob@example.edu, then enter <strong>@example.edu</strong> in this field.", 'authorizer' ); ?></small><?php
 		} // END print_text_ldap_attr_email()
 
 		function print_text_ldap_user( $args = '' ) {
@@ -3947,6 +4125,10 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 								<td><?php $this->print_text_google_clientsecret( array( MULTISITE_ADMIN => true ) ); ?></td>
 							</tr>
 							<tr>
+								<th scope="row"><?php _e( 'Google Hosted Domain', 'authorizer' ); ?></th>
+								<td><?php $this->print_text_google_hosteddomain( array( MULTISITE_ADMIN => true ) ); ?></td>
+							</tr>
+							<tr>
 								<th scope="row"><?php _e( 'CAS Logins', 'authorizer' ); ?></th>
 								<td><?php $this->print_checkbox_auth_external_cas( array( MULTISITE_ADMIN => true ) ); ?></td>
 							</tr>
@@ -3965,6 +4147,10 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 							<tr>
 								<th scope="row"><?php _e( 'CAS server path/context', 'authorizer' ); ?></th>
 								<td><?php $this->print_text_cas_path( array( MULTISITE_ADMIN => true ) ); ?></td>
+							</tr>
+							<tr>
+								<th scope="row"><?php _e( 'CAS server version', 'authorizer' ); ?></th>
+								<td><?php $this->print_select_cas_version( array( MULTISITE_ADMIN => true ) ); ?></td>
 							</tr>
 							<tr>
 								<th scope="row"><?php _e( 'CAS attribute containing email', 'authorizer' ); ?></th>
@@ -4099,6 +4285,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				'google',
 				'google_clientid',
 				'google_clientsecret',
+				'google_hosteddomain',
 				'cas',
 				'cas_custom_label',
 				'cas_host',
@@ -4689,6 +4876,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 					$auth_settings['google'] = $auth_multisite_settings['google'];
 					$auth_settings['google_clientid'] = $auth_multisite_settings['google_clientid'];
 					$auth_settings['google_clientsecret'] = $auth_multisite_settings['google_clientsecret'];
+					$auth_settings['google_hosteddomain'] = $auth_multisite_settings['google_hosteddomain'];
 					$auth_settings['cas'] = $auth_multisite_settings['cas'];
 					$auth_settings['cas_custom_label'] = $auth_multisite_settings['cas_custom_label'];
 					$auth_settings['cas_host'] = $auth_multisite_settings['cas_host'];
@@ -4891,7 +5079,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		 * Basic encryption using a public (not secret!) key. Used for general
 		 * database obfuscation of passwords.
 		 */
-		private static $key = '8QxnrvjdtweisvCBKEY!+0';
+		private static $key = "8QxnrvjdtweisvCBKEY!+0\0\0";
 		function encrypt( $text ) {
 			$result = '';
 
@@ -5183,13 +5371,57 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 
 
 		/**
+		 * Generate CAS authentication URL (wp-login.php URL with reauth=1 removed
+		 * and external=cas added).
+		 */
+		function modify_current_url_for_cas_login() {
+			// Construct the URL of the current page (wp-login.php).
+			$url = 'http' . ( isset( $_SERVER['HTTPS'] ) ? 's' : '' ) . '://' . $_SERVER['HTTP_HOST'] . $_SERVER['REQUEST_URI'];
+
+			// Parse the URL into its components.
+			$parsed_url = parse_url( $url );
+
+			// Fix up the querystring values (remove reauth, make sure external=cas).
+			$querystring = array();
+			if ( array_key_exists( 'query', $parsed_url ) ) {
+				parse_str( $parsed_url['query'], $querystring );
+			}
+			unset( $querystring['reauth'] );
+			$querystring['external'] = 'cas';
+			$parsed_url['query'] = http_build_query( $querystring );
+
+			// Return the URL as a string.
+			return $this->unparse_url( $parsed_url );
+		}
+
+
+		/**
+		 * Reconstruct a URL after it has been deconstructed with parse_url().
+		 * @param $parsed_url array() with keys from parse_url().
+		 * @return string URL constructed from the components in $parsed_url.
+		 */
+		function unparse_url( $parsed_url = array() ) {
+			$scheme = isset( $parsed_url['scheme'] ) ? $parsed_url['scheme'] . '://' : '';
+			$host = isset( $parsed_url['host'] ) ? $parsed_url['host'] : '';
+			$port = isset( $parsed_url['port'] ) ? ':' . $parsed_url['port'] : '';
+			$user = isset( $parsed_url['user'] ) ? $parsed_url['user'] : '';
+			$pass = isset( $parsed_url['pass'] ) ? ':' . $parsed_url['pass']  : '';
+			$pass = $user || $pass ? "$pass@" : '';
+			$path = isset( $parsed_url['path'] ) ? $parsed_url['path'] : '';
+			$query = isset( $parsed_url['query'] ) ? '?' . $parsed_url['query'] : '';
+			$fragment = isset( $parsed_url['fragment'] ) ? '#' . $parsed_url['fragment'] : '';
+			return "$scheme$user$pass$host$port$path$query$fragment";
+		}
+
+
+		/**
 		 * Plugin Update Routines.
 		 */
 		function auth_update_check() {
 			// Update: Set default values for newly added options (forgot to do
 			// this, so some users are getting debug log notices about undefined
 			// indexes in $auth_settings).
-			$update_if_older_than = 20160318;
+			$update_if_older_than = 20160831;
 			$auth_version = get_option( 'auth_version' );
 			if ( $auth_version === false || intval( $auth_version ) < $update_if_older_than ) {
 				// Provide default values for any $auth_settings options that don't exist.
