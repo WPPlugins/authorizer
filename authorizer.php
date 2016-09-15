@@ -3,7 +3,7 @@
 Plugin Name: Authorizer
 Plugin URI: https://github.com/figureone/authorizer
 Description: Authorizer limits login attempts, restricts access to specified users, and authenticates against external sources (e.g., Google, LDAP, or CAS).
-Version: 2.6.2
+Version: 2.6.3
 Author: Paul Ryan
 Author URI: http://www.linkedin.com/in/paulrryan/
 Text Domain: authorizer
@@ -105,6 +105,9 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			// Update the user meta with this user's failed login attempt.
 			add_action( 'wp_login_failed', array( $this, 'update_login_failed_count' ) );
 
+			// Add users who successfully login to the approved list.
+			add_action( 'wp_login', array( $this, 'ensure_wordpress_user_in_approved_list_on_login' ), 10, 2 );
+
 			// Create menu item in Settings
 			add_action( 'admin_menu', array( $this, 'add_plugin_page' ) );
 
@@ -181,6 +184,16 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				add_action( 'wpmu_delete_user', array( $this, 'remove_network_user_from_authorizer_when_deleted' ) );
 			}
 
+			// Add user to authorizer approved list when that user is added to a blog from the Users screen.
+			// Multisite: invite_user action fired when adding (inviting) an existing network user to the current site (with email confirmation).
+			add_action( 'invite_user', array( $this, 'add_existing_user_to_authorizer_when_created' ), 10, 3 );
+			// Multisite: added_existing_user action fired when adding an existing network user to the current site (without email confirmation).
+			add_action( 'added_existing_user', array( $this, 'add_existing_user_to_authorizer_when_created_noconfirmation' ), 10, 2 );
+			// Multisite: after_signup_user action fired when adding a new user to the site (with or without email confirmation).
+			add_action( 'after_signup_user', array( $this, 'add_new_user_to_authorizer_when_created' ), 10, 4 );
+			// Single site: edit_user_created_user action fired when adding a new user to the site (with or without email notification).
+			add_action( 'edit_user_created_user', array( $this, 'add_new_user_to_authorizer_when_created_single_site' ), 10, 2 );
+
 		}
 
 
@@ -253,7 +266,6 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			$auth_settings_access_users_pending = $this->get_plugin_option( 'access_users_pending', SINGLE_ADMIN );
 			$auth_settings_access_users_approved = $this->get_plugin_option( 'access_users_approved', SINGLE_ADMIN );
 			$auth_settings_access_users_blocked = $this->get_plugin_option( 'access_users_blocked', SINGLE_ADMIN );
-			$default_role = $this->get_plugin_option( 'access_default_role', SINGLE_ADMIN, 'allow override' );
 			$updated = false;
 			foreach ( get_users() as $user ) {
 				// Skip if user is in blocked list.
@@ -275,7 +287,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				if ( ! $this->in_multi_array( $user->user_email, $auth_settings_access_users_approved ) ) {
 					$approved_user = array(
 						'email' => $user->user_email,
-						'role' => count( $user->roles ) > 0 ? $user->roles[0] : $default_role,
+						'role' => count( $user->roles ) > 0 ? $user->roles[0] : '',
 						'date_added' => date( 'M Y', strtotime( $user->user_registered ) ),
 						'local_user' => true,
 					);
@@ -1794,6 +1806,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 
 			// Check whether we should redirect to CAS.
 			if (
+				strpos( $_SERVER['QUERY_STRING'], 'external=wordpress' ) === false &&
 				array_key_exists( 'cas_auto_login', $auth_settings ) && $auth_settings['cas_auto_login'] === '1' &&
 				array_key_exists( 'cas', $auth_settings ) && $auth_settings['cas'] === '1' &&
 				( ! array_key_exists( 'ldap', $auth_settings ) || $auth_settings['ldap'] !== '1' ) &&
@@ -1852,6 +1865,20 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				update_option( 'auth_settings_advanced_lockouts_time_last_failed', time() );
 				update_option( 'auth_settings_advanced_lockouts_failed_attempts', $num_attempts + 1 );
 			}
+		}
+
+
+		/**
+		 * When they successfully log in, make sure WordPress users are in the approved list.
+		 *
+		 * @action wp_login
+		 *
+		 * @param  string $user_login Username of the user logging in.
+		 * @param  WP_User $user WP_User object of the user logging in.
+		 * @return null
+		 */
+		function ensure_wordpress_user_in_approved_list_on_login( $user_login, $user ) {
+			$this->add_user_to_authorizer_when_created( $user->user_email, $user->user_registered, $user->user_roles );
 		}
 
 
@@ -4829,6 +4856,12 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 
 					if ( $blocked_user['edit_action'] === 'add' ) {
 
+						// Add auth_blocked usermeta for the user.
+						$blocked_wp_user = get_user_by( 'email', $blocked_user['email'] );
+						if ( $blocked_wp_user !== false ) {
+							update_user_meta( $blocked_wp_user->ID, 'auth_blocked', 'yes' );
+						}
+
 						// Add new user to blocked list and save (skip if it's
 						// already there--someone else might have just done it).
 						if ( ! $this->is_email_in_list( $blocked_user['email'], 'blocked' ) ) {
@@ -5117,6 +5150,128 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				if ( $list_changed ) {
 					update_blog_option( $blog_id, 'auth_settings_' . $list_name, $user_list );
 				}
+			}
+		}
+
+
+		/**
+		 * Multisite:
+		 * When an existing user is invited to the current site (or a new user is created),
+		 * add them to the authorizer approved list. This action fires when the admin
+		 * doesn't select the "Skip Confirmation Email" option.
+		 *
+		 * @action invite_user
+		 *
+		 * @param int $user_id The invited user's ID.
+		 * @param array $role The role of the invited user (or none if a new user creation).
+		 * @param string $newuser_key The key of the invitation.
+		 */
+		function add_existing_user_to_authorizer_when_created( $user_id, $role = array(), $newuser_key = '' ) {
+			$user = get_user_by( 'id', $user_id );
+			$this->add_user_to_authorizer_when_created( $user->user_email, $user->user_registered, $user->user_roles, $role );
+		}
+
+
+		/**
+		 * Multisite:
+		 * When an existing user is invited to the current site (or a new user is created),
+		 * add them to the authorizer approved list. This action fires when the admin
+		 * selects the "Skip Confirmation Email" option.
+		 *
+		 * @action added_existing_user
+		 *
+		 * @param int $user_id The invited user's ID.
+		 * @param mixed $result True on success or a WP_Error object if the user doesn't exist.
+		 */
+		function add_existing_user_to_authorizer_when_created_noconfirmation( $user_id, $result ) {
+			$user = get_user_by( 'id', $user_id );
+			$this->add_user_to_authorizer_when_created( $user->user_email, $user->user_registered, $user->user_roles );
+		}
+
+
+		/**
+		 * Multisite:
+		 * When a new user is invited to the current site (or a new user is created),
+		 * add them to the authorizer approved list.
+		 *
+		 * @action after_signup_user
+		 *
+		 * @param string $user User's requested login name.
+		 * @param string $user_email User's email address.
+		 * @param string $key User's activation key.
+		 * @param array $meta Additional signup meta.
+		 */
+		function add_new_user_to_authorizer_when_created( $user, $user_email, $key, $meta ) {
+			$this->add_user_to_authorizer_when_created( $user_email, time() );
+		}
+
+
+		/**
+		 * Single site:
+		 * When a new user is added in single site mode, add them to the authorizer
+		 * approved list.
+		 *
+		 * @action edit_user_created_user
+		 *
+		 * @param int $user_id ID of the newly created user.
+		 * @param string $notify Type of notification that should happen. See wp_send_new_user_notifications()
+		 *                       for more information on possible values.
+		 */
+		function add_new_user_to_authorizer_when_created_single_Site( $user_id, $notify ) {
+			$user = get_user_by( 'id', $user_id );
+			$this->add_user_to_authorizer_when_created( $user->user_email, $user->user_registered, $user->user_roles );
+		}
+
+
+		/**
+		 * Helper: When a new user is added/invited to the current site (or a new
+		 * user is created), add them to the authorizer approved list.
+		 */
+		private function add_user_to_authorizer_when_created( $user_email, $date_registered, $user_roles = array(), $default_role = array() ) {
+			$auth_multisite_settings_access_users_approved = is_multisite() ? get_blog_option( BLOG_ID_CURRENT_SITE, 'auth_multisite_settings_access_users_approved', array() ) : array();
+			$auth_settings_access_users_pending = $this->get_plugin_option( 'access_users_pending', SINGLE_ADMIN );
+			$auth_settings_access_users_approved = $this->get_plugin_option( 'access_users_approved', SINGLE_ADMIN );
+			$auth_settings_access_users_blocked = $this->get_plugin_option( 'access_users_blocked', SINGLE_ADMIN );
+
+			// Get default role if one isn't specified.
+			if ( count( $default_role ) < 1 ) {
+				$default_role = '';
+			} else {
+				$default_role = strtolower( $default_role['name'] );
+			}
+
+			$updated = false;
+
+			// Skip if user is in blocked list.
+			if ( $this->in_multi_array( $user_email, $auth_settings_access_users_blocked ) ) {
+				return;
+			}
+			// Remove from pending list if there.
+			foreach ( $auth_settings_access_users_pending as $key => $pending_user ) {
+				if ( $pending_user['email'] == $user_email ) {
+					unset( $auth_settings_access_users_pending[$key] );
+					$updated = true;
+				}
+			}
+			// Skip if user is in multisite approved list.
+			if ( $this->in_multi_array( $user_email, $auth_multisite_settings_access_users_approved ) ) {
+				return;
+			}
+			// Add to approved list if not there.
+			if ( ! $this->in_multi_array( $user_email, $auth_settings_access_users_approved ) ) {
+				$approved_user = array(
+					'email' => $user_email,
+					'role' => is_array( $user_roles ) && count( $user_roles ) > 0 ? $user_roles[0] : $default_role,
+					'date_added' => date( 'M Y', strtotime( $date_registered ) ),
+					'local_user' => true,
+				);
+				array_push( $auth_settings_access_users_approved, $approved_user );
+				$updated = true;
+			}
+
+			if ( $updated ) {
+				update_option( 'auth_settings_access_users_pending', $auth_settings_access_users_pending );
+				update_option( 'auth_settings_access_users_approved', $auth_settings_access_users_approved );
 			}
 		}
 
