@@ -1,9 +1,9 @@
 <?php
 /*
 Plugin Name: Authorizer
-Plugin URI: https://github.com/figureone/authorizer
+Plugin URI: https://github.com/uhm-coe/authorizer
 Description: Authorizer limits login attempts, restricts access to specified users, and authenticates against external sources (e.g., Google, LDAP, or CAS).
-Version: 2.6.3
+Version: 2.6.4
 Author: Paul Ryan
 Author URI: http://www.linkedin.com/in/paulrryan/
 Text Domain: authorizer
@@ -44,7 +44,7 @@ define( 'SINGLE_ADMIN', 'single_admin' );
 // Add phpCAS library if it's not included.
 // @see https://wiki.jasig.org/display/CASC/phpCAS+installation+guide
 if ( ! defined( 'PHPCAS_VERSION' ) ) {
-	require_once dirname( __FILE__ ) . '/inc/CAS-1.3.4/CAS.php';
+	require_once dirname( __FILE__ ) . '/vendor/CAS-1.3.4/CAS.php';
 }
 
 
@@ -232,7 +232,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 
 				// Run plugin activation on each site in the network.
 				$current_blog_id = $wpdb->blogid;
-				$sites = function_exists( 'get_sites' ) ? get_sites() : wp_get_sites( array( 'limit' => 999999 ) );
+				$sites = function_exists( 'get_sites' ) ? get_sites() : wp_get_sites( array( 'limit' => PHP_INT_MAX ) );
 				foreach ( $sites as $site ) {
 					$blog_id = function_exists( 'get_sites' ) ? $site->blog_id : $site['blog_id'];
 					switch_to_blog( $blog_id );
@@ -682,7 +682,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 							$username = $username[0];
 						}
 						if ( get_user_by( 'login', $username ) !== false ) {
-							$username = $approved_user['email'];
+							$username = $user_info['email'];
 						}
 						$result = wp_insert_user(
 							array(
@@ -715,7 +715,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 								get_blogs_of_user( $user->ID )
 							);
 
-							$sites = function_exists( 'get_sites' ) ? get_sites() : wp_get_sites( array( 'limit' => 999999 ) );
+							$sites = function_exists( 'get_sites' ) ? get_sites() : wp_get_sites( array( 'limit' => PHP_INT_MAX ) );
 							foreach ( $sites as $site ) {
 								$blog_id = function_exists( 'get_sites' ) ? $site->blog_id : $site['blog_id'];
 
@@ -919,7 +919,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 
 			// Add Google API PHP Client.
 			// @see https://github.com/google/google-api-php-client branch:v1-master
-			require_once dirname( __FILE__ ) . '/inc/google-api-php-client/src/Google/autoload.php';
+			require_once dirname( __FILE__ ) . '/vendor/google-api-php-client/src/Google/autoload.php';
 
 			// Build the Google Client.
 			$client = new Google_Client();
@@ -983,7 +983,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 
 			// Add Google API PHP Client.
 			// @see https://github.com/google/google-api-php-client branch:v1-master
-			require_once dirname( __FILE__ ) . '/inc/google-api-php-client/src/Google/autoload.php';
+			require_once dirname( __FILE__ ) . '/vendor/google-api-php-client/src/Google/autoload.php';
 
 			// Build the Google Client.
 			$client = new Google_Client();
@@ -1074,41 +1074,29 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			phpCAS::client( $cas_version, $auth_settings['cas_host'], intval( $auth_settings['cas_port'] ), $auth_settings['cas_path'] );
 
 			// Update server certificate bundle if it doesn't exist or is older
-			// than 3 months, then use it to ensure CAS server is legitimate.
-			// Note: only try to update if the system has the php_openssl extension;
-			// otherwise the file_get_contents() call will fail (Unable to find the
-			// socket transport "ssl").
-			$cacert_path = plugin_dir_path( __FILE__ ) . 'inc/cacert.pem';
-			$time_90_days = 90 * 24 * 60 * 60; // days * hours * minutes * seconds
-			$time_90_days_ago = time() - $time_90_days;
+			// than 6 months, then use it to ensure CAS server is legitimate.
+			// Note: only try to update if the system has the php_openssl extension.
+			$cacert_url = 'https://curl.haxx.se/ca/cacert.pem';
+			$cacert_path = plugin_dir_path( __FILE__ ) . 'vendor/cacert.pem';
+			$time_180_days = 180 * 24 * 60 * 60; // days * hours * minutes * seconds
+			$time_180_days_ago = time() - $time_180_days;
 			if (
 				extension_loaded( 'openssl' ) &&
 				( ! file_exists( $cacert_path ) || filemtime( $cacert_path ) < $time_90_days_ago )
 			) {
-				$cacert_url = 'https://curl.haxx.se/ca/cacert.pem';
-
-				// If this WordPress install is behind a proxy, use it to retrieve the updated certs.
-				if ( defined( 'WP_PROXY_HOST' ) && defined( 'WP_PROXY_PORT' ) ) {
-					$context = stream_context_create( array(
-						'http' => array(
-							'proxy' => 'tcp://' . WP_PROXY_HOST . ':' . WP_PROXY_PORT,
-						),
-						'ssl' => array(
-							'SNI_enabled' => true,
-							'SNI_server_name' => parse_url( $cacert_url, PHP_URL_HOST ),
-						),
-					));
-					$cacert_contents = file_get_contents( $cacert_url, false, $context );
-				} else {
-					$cacert_contents = file_get_contents( $cacert_url );
+				// Get new cacert.pem file from https://curl.haxx.se/ca/cacert.pem.
+				$response = wp_safe_remote_get( $cacert_url );
+				if (
+					is_wp_error( $response ) ||
+					200 !== wp_remote_retrieve_response_code( $response ) ||
+					! array_key_exists( 'body', $response )
+				) {
+					new WP_Error( 'cannot_update_cacert', __( 'Unable to update outdated server certificates from https://curl.haxx.se/ca/cacert.pem.', 'authorizer' ) );
 				}
+				$cacert_contents = $response['body'];
 
 				// Write out the updated certs to the plugin directory.
-				if ( $cacert_contents !== false ) {
-					file_put_contents( $cacert_path, $cacert_contents );
-				} else {
-					return new WP_Error( 'cannot_update_cacert', __( 'Unable to update outdated server certificates from http://curl.haxx.se/ca/cacert.pem.', 'authorizer' ) );
-				}
+				file_put_contents( $cacert_path, $cacert_contents );
 			}
 			phpCAS::setCasServerCACert( $cacert_path );
 
@@ -1222,6 +1210,14 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			// remove @domain if it exists in the username (i.e., if user entered their email)
 			$username = str_replace( '@' . $domain, '', $username );
 
+			// Fail silently (fall back to WordPress authentication) if both username
+			// and password are empty (this will be the case when visiting wp-login.php
+			// for the first time, or when clicking the Log In button without filling
+			// out either field.
+			if ( empty( $username ) && empty( $password ) ) {
+				return null;
+			}
+
 			// Fail with error message if username or password is blank.
 			if ( empty( $username ) ) {
 				return new WP_Error( 'empty_username', __( 'You must provide a username or email.', 'authorizer' ) );
@@ -1246,7 +1242,9 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			$ldap = ldap_connect( $auth_settings['ldap_host'], $auth_settings['ldap_port'] );
 			ldap_set_option( $ldap, LDAP_OPT_PROTOCOL_VERSION, 3 );
 			if ( $auth_settings['ldap_tls'] == 1 ) {
-				ldap_start_tls( $ldap );
+				if( ! ldap_start_tls( $ldap ) ) {
+					return null;
+				}
 			}
 
 			// Set bind credentials; attempt an anonymous bind if not provided.
@@ -1391,7 +1389,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 
 				// Add Google API PHP Client.
 				// @see https://github.com/google/google-api-php-client branch:v1-master
-				require_once dirname( __FILE__ ) . '/inc/google-api-php-client/src/Google/autoload.php';
+				require_once dirname( __FILE__ ) . '/vendor/google-api-php-client/src/Google/autoload.php';
 
 				// Build the Google Client.
 				$client = new Google_Client();
@@ -1491,11 +1489,9 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 
 			// We've determined that the current user doesn't have access, so we deal with them now.
 
-			// Fringe case: In a multisite, a user of a different blog can
-			// successfully log in, but they aren't on the 'approved' whitelist
-			// for this blog. Flag these users, and redirect them to their
-			// profile page with a message (so we don't get into a redirect
-			// loop on the wp-login.php page).
+			// Fringe case: In a multisite, a user of a different blog can successfully
+			// log in, but they aren't on the 'approved' whitelist for this blog.
+			// If that's the case, add them to the pending list for this blog.
 			if ( is_multisite() && is_user_logged_in() && ! $has_access ) {
 				$current_user = wp_get_current_user();
 
@@ -1613,10 +1609,12 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		function auth_public_scripts() {
 			// Load (and localize) public scripts
 			$current_path = empty( $_SERVER['REQUEST_URI'] ) ? home_url() : $_SERVER['REQUEST_URI'];
-			wp_enqueue_script( 'auth_public_scripts', plugins_url( '/js/authorizer-public.js', __FILE__ ), array(), '2.3.2' );
+			wp_enqueue_script( 'auth_public_scripts', plugins_url( '/js/authorizer-public.js', __FILE__ ), array( 'jquery' ), '2.3.2' );
 			$auth_localized = array(
 				'wp_login_url' => wp_login_url( $current_path ),
-				'public_warning' => get_option( 'auth_settings_advanced_public_notice' )
+				'public_warning' => get_option( 'auth_settings_advanced_public_notice' ),
+				'anonymous_notice' => $this->get_plugin_option( 'access_redirect_to_message' ),
+				'log_in' => esc_html__( 'Log In', 'authorizer' ),
 			);
 			wp_localize_script( 'auth_public_scripts', 'auth', $auth_localized );
 			//update_option( 'auth_settings_advanced_public_notice', false);
@@ -2015,14 +2013,14 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 
 			wp_enqueue_script(
 				'jquery.multi-select',
-				plugins_url( 'inc/jquery.multi-select/js/jquery.multi-select.js', __FILE__ ),
+				plugins_url( 'vendor/jquery.multi-select/js/jquery.multi-select.js', __FILE__ ),
 				array( 'jquery' ), '1.8', true
 			);
 
 			wp_register_style( 'authorizer-css', plugins_url( 'css/authorizer.css', __FILE__ ), array(), '2.3.2' );
 			wp_enqueue_style( 'authorizer-css' );
 
-			wp_register_style( 'jquery-multi-select-css', plugins_url( 'inc/jquery.multi-select/css/multi-select.css', __FILE__ ), array(), '1.8' );
+			wp_register_style( 'jquery-multi-select-css', plugins_url( 'vendor/jquery.multi-select/css/multi-select.css', __FILE__ ), array(), '1.8' );
 			wp_enqueue_style( 'jquery-multi-select-css' );
 
 			add_action( 'admin_notices', array( $this, 'admin_notices' ) ); // Add any notices to the top of the options page.
@@ -3196,7 +3194,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 						<input type="text" id="auth_settings_<?php echo $option; ?>_<?php echo $key; ?>" value="<?php echo $approved_user['email']; ?>" readonly="true" class="auth-email" />
 						<select id="auth_settings_<?php echo $option; ?>_<?php echo $key; ?>_role" class="auth-role" onchange="<?php echo $js_function_prefix; ?>change_role( this );">
 							<?php $disable_input = $is_current_user ? 'disabled' : null; ?>
-							<?php $this->wp_dropdown_permitted_roles( $approved_user['role'], $disable_input ); ?>
+							<?php $this->wp_dropdown_permitted_roles( $approved_user['role'], $disable_input, $admin_mode ); ?>
 						</select>
 						<input type="text" id="auth_settings_<?php echo $option; ?>_<?php echo $key; ?>_date_added" value="<?php echo date( 'M Y', strtotime( $approved_user['date_added'] ) ); ?>" readonly="true" class="auth-date-added" />
 						<?php if ( strlen( $advanced_usermeta ) > 0 ) :
@@ -3231,7 +3229,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			<div id="new_auth_settings_<?php echo $option; ?>">
 				<input type="text" id="new_approved_user_email" placeholder="<?php _e( 'email address', 'authorizer' ); ?>" class="auth-email new" />
 				<select id="new_approved_user_role" class="auth-role">
-					<?php $this->wp_dropdown_permitted_roles( $access_default_role ); ?>
+					<?php $this->wp_dropdown_permitted_roles( $access_default_role, 'not disabled', $admin_mode ); ?>
 				</select>
 				<div class="btn-group">
 					<a href="javascript:void(0);" class="btn button-primary dropdown-toggle" id="approve_user_new" onclick="<?php echo $js_function_prefix; ?>add_user(this, 'approved' );"><span class="glyphicon glyphicon-ok"></span> <?php _e( 'Approve', 'authorizer' ); ?></a>
@@ -3593,7 +3591,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				<li><?php _e( 'Within the project, navigate to <em>APIs and Auth</em> &gt; <em>Credentials</em>, then click <strong>Create New Client ID</strong> under OAuth. Use these settings:', 'authorizer' ); ?>
 					<ul>
 						<li><?php _e( 'Application Type: <strong>Web application</strong>', 'authorizer' ); ?></li>
-						<li><?php _e( 'Authorized Javascript Origins:', 'authorizer' ); ?> <strong><?php echo $site_url_host; ?></strong></li>
+						<li><?php _e( 'Authorized Javascript Origins:', 'authorizer' ); ?> <strong><?php echo rtrim( $site_url_host, '/' ); ?></strong></li>
 						<li><?php _e( 'Authorized Redirect URI: <em>none</em>', 'authorizer' ); ?></li>
 					</ul>
 				</li>
@@ -3697,7 +3695,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		function print_select_cas_version( $args = '' ) {
 			// Get plugin option.
 			$option = 'cas_version';
-			$auth_settings_option = $this->get_plugin_option( $option, $this->get_admin_mode( $args ), 'allow_override', 'print overlay' );
+			$auth_settings_option = $this->get_plugin_option( $option, $this->get_admin_mode( $args ), 'allow override', 'print overlay' );
 
 			// Print option elements.
 			?><select id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]">
@@ -4678,6 +4676,13 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 					if ( $approved_user['edit_action'] === 'add' ) {
 						$new_user = get_user_by( 'email', $approved_user['email'] );
 						if ( $new_user !== false ) {
+							// If we're adding an existing multisite user, make sure their
+							// newly-assigned role is updated on all sites they are already in.
+							if ( is_multisite() && $approved_user['multisite_user'] !== 'false' ) {
+								foreach ( get_blogs_of_user( $new_user->ID ) as $blog ) {
+									add_user_to_blog( $blog->userblog_id, $new_user->ID, $approved_user['role'] );
+								}
+							}
 							// If this user already has an account on another site in the network, add them to this site.
 							if ( is_multisite() ) {
 								add_user_to_blog( get_current_blog_id(), $new_user->ID, $approved_user['role'] );
@@ -4749,7 +4754,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 						// on individual sites and remove this user from them (to prevent duplicate entries).
 						if ( $approved_user['multisite_user'] !== 'false' && is_multisite() ) {
 							$list_names = array( 'access_users_pending', 'access_users_approved', 'access_users_blocked' );
-							$sites = function_exists( 'get_sites' ) ? get_sites() : wp_get_sites( array( 'limit' => 999999 ) );
+							$sites = function_exists( 'get_sites' ) ? get_sites() : wp_get_sites( array( 'limit' => PHP_INT_MAX ) );
 							foreach ( $sites as $site ) {
 								$blog_id = function_exists( 'get_sites' ) ? $site->blog_id : $site['blog_id'];
 								foreach ( $list_names as $list_name ) {
@@ -5120,7 +5125,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			}
 
 			// Go through all pending/approved lists on individual sites and remove this user from them.
-			$sites = function_exists( 'get_sites' ) ? get_sites() : wp_get_sites( array( 'limit' => 999999 ) );
+			$sites = function_exists( 'get_sites' ) ? get_sites() : wp_get_sites( array( 'limit' => PHP_INT_MAX ) );
 			foreach ( $sites as $site ) {
 				$blog_id = function_exists( 'get_sites' ) ? $site->blog_id : $site['blog_id'];
 				$this->remove_network_user_from_site_when_removed( $user_id, $blog_id );
@@ -5539,7 +5544,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 
 			// Use curl to retrieve the URL.
 			$handle = curl_init( $url );
-			$cacert_path = plugin_dir_path( __FILE__ ) . 'inc/cacert.pem';
+			$cacert_path = plugin_dir_path( __FILE__ ) . 'vendor/cacert.pem';
 			curl_setopt( $handle, CURLOPT_CAINFO, $cacert_path );
 			curl_setopt( $handle, CURLOPT_RETURNTRANSFER, TRUE );
 			curl_setopt( $handle, CURLOPT_SSL_VERIFYPEER, FALSE );
@@ -5555,22 +5560,35 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 
 		// Helper function that builds option tags for a select element for all
 		// roles the current user has permission to assign.
-		function wp_dropdown_permitted_roles( $selected_role = 'subscriber', $disable_input = 'not disabled' ) {
+		function wp_dropdown_permitted_roles( $selected_role = 'subscriber', $disable_input = 'not disabled', $admin_mode = SINGLE_ADMIN ) {
 			$roles = get_editable_roles();
 			$current_user = wp_get_current_user();
 
-			// If the currently selected role is not in the list of roles, it
-			// either doesn't exist or the current user is not permitted to
-			// assign it.
-			if ( strlen( $selected_role ) > 0 && ! array_key_exists( $selected_role, $roles ) ) {
-				?><option value="<?php echo $selected_role; ?>"><?php echo ucfirst( $selected_role ); ?></option><?php
-
-				// If the role exists, that means the user isn't permitted to
-				// assign it, so assume they can't edit that user's role at
-				// all. Return only the one role for the dropdown list.
-				if ( ! is_null( get_role( $selected_role ) ) ) {
-					return;
+			// If we're in network admin, also show any roles that might exist only on
+			// specific sites in the network (themes can add their own roles).
+			if ( $admin_mode === MULTISITE_ADMIN ) {
+				$sites = function_exists( 'get_sites' ) ? get_sites() : wp_get_sites( array( 'limit' => PHP_INT_MAX ) );
+				foreach ( $sites as $site ) {
+					$blog_id = function_exists( 'get_sites' ) ? $site->blog_id : $site['blog_id'];
+					switch_to_blog( $blog_id );
+					$roles = array_merge( $roles, get_editable_roles() );
+					restore_current_blog();
 				}
+				$unique_role_names = array();
+				foreach ( $roles as $role_name => $role_info ) {
+					if ( array_key_exists( $role_name, $unique_role_names ) ) {
+						unset( $roles[$role_name] );
+					} else {
+						$unique_role_names[$role_name] = true;
+					}
+				}
+			}
+
+			// If the currently selected role exists, but is not in the list of roles,
+			// the current user is not permitted to assign it. Assume they can't edit
+			// that user's role at all. Return only the one role for the dropdown list.
+			if ( strlen( $selected_role ) > 0 && ! array_key_exists( $selected_role, $roles ) && ! is_null( get_role( $selected_role ) ) ) {
+				return;
 			}
 
 			// Print an option element for each permitted role.
@@ -5589,8 +5607,8 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			}
 
 			// Print default role (no role).
-			$selected = $selected_role === '' ? ' selected="selected"' : '';
-			$disabled = $selected_role !== '' && $disable_input === 'disabled' ? ' disabled="disabled"' : '';
+			$selected = strlen( $selected_role ) == 0 || ! array_key_exists( $selected_role, $roles ) ? ' selected="selected"' : '';
+			$disabled = strlen( $selected_role ) > 0 && $disable_input === 'disabled' ? ' disabled="disabled"' : '';
 			if ( is_multisite() && current_user_can( 'manage_network' ) ) {
 				$disabled = '';
 			}
@@ -5716,17 +5734,16 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			if ( $auth_version === false || intval( $auth_version ) < $update_if_older_than ) {
 				// Provide default values for any $auth_settings options that don't exist.
 				if ( is_multisite() ) {
-					global $wpdb;
-					$old_blog = $wpdb->blogid;
 					// Get all blog ids
-					$sites = function_exists( 'get_sites' ) ? get_sites() : wp_get_sites( array( 'limit' => 999999 ) );
+					$sites = function_exists( 'get_sites' ) ? get_sites() : wp_get_sites( array( 'limit' => PHP_INT_MAX ) );
 					foreach ( $sites as $site ) {
 						$blog_id = function_exists( 'get_sites' ) ? $site->blog_id : $site['blog_id'];
 						switch_to_blog( $blog_id );
 						// Set meaningful defaults for other sites in the network.
 						$this->set_default_options();
+						// Switch back to original blog. See: https://codex.wordpress.org/Function_Reference/restore_current_blog
+						restore_current_blog();
 					}
-					switch_to_blog( $old_blog );
 				} else {
 					// Set meaningful defaults for this site.
 					$this->set_default_options();

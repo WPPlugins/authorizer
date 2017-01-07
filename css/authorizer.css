@@ -234,11 +234,15 @@ div.section_info, div.section_info ~ table {
 	padding: 8px;
 	opacity: 0;
 	border: 1px solid #aaa;
-	margin: 2%;
+	margin: 11px 15em;
 	position: absolute;
 	-webkit-transition: opacity 0.1s ease-in-out;
 	-moz-transition: opacity 0.1s ease-in-out;
 	transition: opacity 0.1s ease-in-out;
+	cursor: default;
+}
+.auth_multisite_override_overlay .overlay-note a {
+	cursor: pointer;
 }
 .auth_multisite_override_overlay:hover .overlay-note {
 	opacity: 1;
@@ -465,8 +469,8 @@ html.busy, html.busy * {
 @font-face {
 	font-family: 'Glyphicons Halflings';
 
-	src: url('../inc/bootstrap/fonts/glyphicons-halflings-regular.eot');
-	src: url('../inc/bootstrap/fonts/glyphicons-halflings-regular.eot?#iefix') format('embedded-opentype'), url('../inc/bootstrap/fonts/glyphicons-halflings-regular.woff') format('woff'), url('../inc/bootstrap/fonts/glyphicons-halflings-regular.ttf') format('truetype'), url('../inc/bootstrap/fonts/glyphicons-halflings-regular.svg#glyphicons_halflingsregular') format('svg');
+	src: url('../vendor/bootstrap/fonts/glyphicons-halflings-regular.eot');
+	src: url('../vendor/bootstrap/fonts/glyphicons-halflings-regular.eot?#iefix') format('embedded-opentype'), url('../vendor/bootstrap/fonts/glyphicons-halflings-regular.woff') format('woff'), url('../vendor/bootstrap/fonts/glyphicons-halflings-regular.ttf') format('truetype'), url('../vendor/bootstrap/fonts/glyphicons-halflings-regular.svg#glyphicons_halflingsregular') format('svg');
 }
 .glyphicon {
 	position: relative;
