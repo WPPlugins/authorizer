@@ -3,7 +3,7 @@
 Plugin Name: Authorizer
 Plugin URI: https://github.com/uhm-coe/authorizer
 Description: Authorizer limits login attempts, restricts access to specified users, and authenticates against external sources (e.g., Google, LDAP, or CAS).
-Version: 2.6.5
+Version: 2.6.6
 Author: Paul Ryan
 Author URI: http://www.linkedin.com/in/paulrryan/
 Text Domain: authorizer
@@ -193,6 +193,13 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			add_action( 'after_signup_user', array( $this, 'add_new_user_to_authorizer_when_created' ), 10, 4 );
 			// Single site: edit_user_created_user action fired when adding a new user to the site (with or without email notification).
 			add_action( 'edit_user_created_user', array( $this, 'add_new_user_to_authorizer_when_created_single_site' ), 10, 2 );
+
+			// Add user to network approved users (and remove from individual sites)
+			// when user is elevated to super admin status.
+			add_action( 'grant_super_admin', array( $this, 'grant_super_admin__add_to_network_approved' ) );
+			// Remove user from network approved users (and add them to the approved
+			// list on sites they are already on) when super admin status is removed.
+			add_action( 'revoke_super_admin', array( $this, 'revoke_super_admin__remove_from_network_approved' ) );
 
 		}
 
@@ -566,8 +573,8 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			$allow_login = apply_filters( 'authorizer_allow_login', true, $user_data );
 
 			// Check our externally authenticated user against the block list.
-			// If they are blocked, set the relevant user meta field, and show
-			// them an error screen.
+			// If any of their email addresses are blocked, set the relevant user
+			// meta field, and show them an error screen.
 			foreach ( $user_emails as $user_email ) {
 				if ( ! $allow_login || $this->is_email_in_list( $user_email, 'blocked' ) ) {
 
@@ -626,6 +633,13 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			reset( $user_emails );
 			foreach ( $user_emails as $user_email ) {
 				$is_newly_approved_user = false;
+
+				// If this externally authenticated user is an existing administrator
+				// (administrator in single site mode, or super admin in network mode),
+				// and is not in the blocked list, let them in.
+				if ( $user && is_super_admin( $user->ID ) ) {
+					return;
+				}
 
 				// If this externally authenticated user isn't in the approved list
 				// and login access is set to "All authenticated users," add them
@@ -823,11 +837,6 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 
 					return $user;
 
-				} elseif ( $user && in_array( 'administrator', $user->roles ) ) {
-					// User has a WordPress account, but is not in the blocked or approved
-					// list. If they are an administrator, let them in.
-					return;
-
 				// Note: only do this for the last email address we are checking (we need
 				// to iterate through them all to make sure one of them isn't approved).
 				} elseif ( $user_email === $last_email ) {
@@ -846,24 +855,27 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 						$site_url = get_bloginfo( 'url' );
 						$authorizer_options_url = $auth_settings['advanced_admin_menu'] === 'settings' ? admin_url( 'options-general.php?page=authorizer' ) : admin_url( '?page=authorizer' );
 
-						// Notify instructor about new pending user if that option is set.
-						foreach ( get_users( array( 'role' => $auth_settings['access_role_receive_pending_emails'] ) ) as $user_recipient ) {
-							wp_mail(
-								$user_recipient->user_email,
-								sprintf(
-									/* TRANSLATORS: 1: User email 2: Name of site */
-									__( 'Action required: Pending user %1$s at %2$s', 'authorizer' ),
-									$pending_user['email'],
-									$site_name
-								),
-								sprintf(
-									/* TRANSLATORS: 1: Name of site 2: URL of site 3: URL of authorizer */
-									__( "A new user has tried to access the %1\$s site you manage at:\n%2\$s\n\nPlease log in to approve or deny their request:\n%3\$s\n", 'authorizer' ),
-									$site_name,
-									$site_url,
-									$authorizer_options_url
-								)
-							);
+						// Notify users with the role specified in "Which role should
+						// receive email notifications about pending users?".
+						if ( strlen( $auth_settings['access_role_receive_pending_emails'] ) > 0 ) {
+							foreach ( get_users( array( 'role' => $auth_settings['access_role_receive_pending_emails'] ) ) as $user_recipient ) {
+								wp_mail(
+									$user_recipient->user_email,
+									sprintf(
+										/* TRANSLATORS: 1: User email 2: Name of site */
+										__( 'Action required: Pending user %1$s at %2$s', 'authorizer' ),
+										$pending_user['email'],
+										$site_name
+									),
+									sprintf(
+										/* TRANSLATORS: 1: Name of site 2: URL of site 3: URL of authorizer */
+										__( "A new user has tried to access the %1\$s site you manage at:\n%2\$s\n\nPlease log in to approve or deny their request:\n%3\$s\n", 'authorizer' ),
+										$site_name,
+										$site_url,
+										$authorizer_options_url
+									)
+								);
+							}
 						}
 					}
 
@@ -1125,13 +1137,15 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			// Get username (as specified by the CAS server).
 			$username = phpCAS::getUser();
 
-			// If we can't get the logging in user's email address from a CAS attribute,
-			// try to guess the domain from the CAS server hostname. This will only be
-			// used if we can't discover the email address from CAS attributes.
-			$domain_guess = preg_match( '/[^.]*\.[^.]*$/', $auth_settings['cas_host'], $matches ) === 1 ? $matches[0] : '';
-
-			// Get username that successfully authenticated against the external service (CAS).
-			$externally_authenticated_email = strtolower( $username ) . '@' . $domain_guess;
+			// Get email that successfully authenticated against the external service (CAS).
+			$externally_authenticated_email = strtolower( $username );
+			if ( ! filter_var( $externally_authenticated_email, FILTER_VALIDATE_EMAIL ) ) {
+				// If we can't get the user's email address from a CAS attribute,
+				// try to guess the domain from the CAS server hostname. This will only
+				// be used if we can't discover the email address from CAS attributes.
+				$domain_guess = preg_match( '/[^.]*\.[^.]*$/', $auth_settings['cas_host'], $matches ) === 1 ? $matches[0] : '';
+				$externally_authenticated_email = strtolower( $username ) . '@' . $domain_guess;
+			}
 
 			// Retrieve the user attributes (e.g., email address, first name, last name) from the CAS server.
 			$cas_attributes = phpCAS::getAttributes();
@@ -2813,6 +2827,8 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				update_blog_option( BLOG_ID_CURRENT_SITE, 'auth_multisite_settings', $auth_multisite_settings );
 				update_blog_option( BLOG_ID_CURRENT_SITE, 'auth_multisite_settings_access_users_approved', $auth_multisite_settings_access_users_approved );
 			}
+
+			return $auth_settings;
 		}
 
 
@@ -3629,13 +3645,21 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			$option = 'cas';
 			$auth_settings_option = $this->get_plugin_option( $option, $this->get_admin_mode( $args ), 'allow override', 'print overlay' );
 
+			// Make sure php5-curl extension is installed on server.
+			$curl_installed_message = ! function_exists( 'curl_init' ) ? __( '<a href="http://www.php.net//manual/en/curl.installation.php" target="_blank" style="color: red;">PHP CURL extension</a> is not installed', 'authorizer' ) : '';
+
 			// Make sure php_openssl extension is installed on server.
 			$openssl_installed_message = ! extension_loaded( 'openssl' ) ? __( '<a href="http://stackoverflow.com/questions/23424459/enable-php-openssl-not-working" target="_blank" style="color: red;">PHP openssl extension</a> is not installed', 'authorizer' ) : '';
 
 			// Build error message string.
 			$error_message = '';
-			if ( strlen( $openssl_installed_message ) > 0 ) {
-				$error_message = '<span style="color: red;">(' . __( 'Warning', 'authorizer' ) . ': ' . $openssl_installed_message . ')</span>';
+			if ( strlen( $curl_installed_message ) > 0 || strlen( $openssl_installed_message ) > 0 ) {
+				$error_message = '<span style="color: red;">(' .
+					__( 'Warning', 'authorizer' ) . ': ' .
+					$curl_installed_message .
+					( strlen( $curl_installed_message ) > 0 && strlen( $openssl_installed_message ) > 0 ? '; ' : '' ) .
+					$openssl_installed_message .
+					')</span>';
 			}
 
 			// Print option elements.
@@ -4984,9 +5008,9 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			// Grab plugin settings (skip if in MULTISITE_ADMIN mode).
 			$auth_settings = $admin_mode === MULTISITE_ADMIN ? array() : get_option( 'auth_settings' );
 
-			// Initialize to empty array if the plugin option doesn't exist.
+			// Initialize to default values if the plugin option doesn't exist.
 			if ( $auth_settings === FALSE ) {
-				$auth_settings = array();
+				$auth_settings = $this->set_default_options();
 			}
 
 			// Merge multisite options if we're in a network and the current site hasn't overridden multisite settings.
@@ -5071,8 +5095,8 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		 * Run on action hook: delete_user
 		 */
 		function remove_user_from_authorizer_when_deleted( $user_id ) {
-			$userdata = get_userdata( $user_id );
-			$deleted_email = $userdata->user_email;
+			$user = get_user_by( 'id', $user_id );
+			$deleted_email = $user->user_email;
 
 			// Remove user from pending/approved lists and save.
 			$list_names = array( 'access_users_pending', 'access_users_approved' );
@@ -5097,8 +5121,8 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		 * Run on action hook: wpmu_delete_user
 		 */
 		function remove_network_user_from_authorizer_when_deleted( $user_id ) {
-			$userdata = get_userdata( $user_id );
-			$deleted_email = $userdata->user_email;
+			$user = get_user_by( 'id', $user_id );
+			$deleted_email = $user->user_email;
 
 			// Go through multisite approved user list and remove this user.
 			$auth_multisite_settings_access_users_approved = $this->sanitize_user_list(
@@ -5130,8 +5154,8 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		 * Run on action hook: remove_user_from_blog
 		 */
 		function remove_network_user_from_site_when_removed( $user_id, $blog_id ) {
-			$userdata = get_userdata( $user_id );
-			$deleted_email = $userdata->user_email;
+			$user = get_user_by( 'id', $user_id );
+			$deleted_email = $user->user_email;
 
 			$list_names = array( 'access_users_pending', 'access_users_approved' );
 			foreach ( $list_names as $list_name ) {
@@ -5147,6 +5171,38 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 					update_blog_option( $blog_id, 'auth_settings_' . $list_name, $user_list );
 				}
 			}
+		}
+
+
+		/**
+		 * Helper: Add multisite user to a specific site's approved list.
+		 */
+		function add_network_user_to_site( $user_id, $blog_id ) {
+			// Switch to blog.
+			switch_to_blog( $blog_id );
+
+			// Get user details and role.
+			$access_default_role = $this->get_plugin_option( 'access_default_role', SINGLE_ADMIN, 'allow override' );
+			$user = get_user_by( 'id', $user_id );
+			$user_email = $user->user_email;
+			$user_role = $user && is_array( $user->roles ) && count( $user->roles ) > 0 ? $user->roles[0] : $access_default_role;
+
+			// Add user to approved list if not already there and not in blocked list.
+			$auth_settings_access_users_approved = $this->get_plugin_option( 'access_users_approved', SINGLE_ADMIN );
+			$auth_settings_access_users_blocked = $this->get_plugin_option( 'access_users_blocked', SINGLE_ADMIN );
+			if ( ! $this->in_multi_array( $user_email, $auth_settings_access_users_approved ) && ! $this->in_multi_array( $user_email, $auth_settings_access_users_blocked ) ) {
+				$approved_user = array(
+					'email' => $user_email,
+					'role' => $user_role,
+					'date_added' => date( 'M Y', strtotime( $user->user_registered ) ),
+					'local_user' => true,
+				);
+				array_push( $auth_settings_access_users_approved, $approved_user );
+				update_option( 'auth_settings_access_users_approved', $auth_settings_access_users_approved );
+			}
+
+			// Restore original blog.
+			restore_current_blog();
 		}
 
 
@@ -5213,7 +5269,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		 * @param string $notify Type of notification that should happen. See wp_send_new_user_notifications()
 		 *                       for more information on possible values.
 		 */
-		function add_new_user_to_authorizer_when_created_single_Site( $user_id, $notify ) {
+		function add_new_user_to_authorizer_when_created_single_site( $user_id, $notify ) {
 			$user = get_user_by( 'id', $user_id );
 			$this->add_user_to_authorizer_when_created( $user->user_email, $user->user_registered, $user->user_roles );
 		}
@@ -5271,6 +5327,83 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			}
 		}
 
+
+		/**
+		 * Multisite:
+		 * When a user is granted super admin status (checkbox on network user edit
+		 * screen), add them to the authorizer network approved list. Also remove
+		 * them from pending/approved list on any individual sites.
+		 *
+		 * @action grant_super_admin
+		 *
+		 * @param int $user_id The user's ID.
+		 */
+		function grant_super_admin__add_to_network_approved( $user_id ) {
+			$user = get_user_by( 'id', $user_id );
+			$user_email = $user->user_email;
+
+			// Add user to multisite approved user list (if not already there).
+			$auth_multisite_settings_access_users_approved = $this->sanitize_user_list(
+				$this->get_plugin_option( 'access_users_approved', MULTISITE_ADMIN )
+			);
+			if ( ! $this->in_multi_array( $user_email, $auth_multisite_settings_access_users_approved ) ) {
+				$multisite_approved_user = array(
+					'email' => $user_email,
+					'role' => count( $user->roles ) > 0 ? $user->roles[0] : 'administrator',
+					'date_added' => date( 'M Y', strtotime( $user->user_registered ) ),
+					'local_user' => true,
+				);
+				array_push( $auth_multisite_settings_access_users_approved, $multisite_approved_user );
+				update_blog_option( BLOG_ID_CURRENT_SITE, 'auth_multisite_settings_access_users_approved', $auth_multisite_settings_access_users_approved );
+			}
+
+			// Go through all pending/approved lists on individual sites and remove this user from them.
+			$sites = function_exists( 'get_sites' ) ? get_sites() : wp_get_sites( array( 'limit' => PHP_INT_MAX ) );
+			foreach ( $sites as $site ) {
+				$blog_id = function_exists( 'get_sites' ) ? $site->blog_id : $site['blog_id'];
+				$this->remove_network_user_from_site_when_removed( $user_id, $blog_id );
+			}
+
+		}
+
+		/**
+		 * Multisite:
+		 * When a user's super admin status is revoked (checkbox on network user edit
+		 * screen), remove them from the authorizer network approved list. Also add
+		 * them to approved list on any individual sites they are already a part of.
+		 *
+		 * @action revoke_super_admin
+		 *
+		 * @param int $user_id The user's ID.
+		 */
+		function revoke_super_admin__remove_from_network_approved( $user_id ) {
+			$user = get_user_by( 'id', $user_id );
+			$revoked_email = $user->user_email;
+
+			// Go through multisite approved user list and remove this user.
+			$auth_multisite_settings_access_users_approved = $this->sanitize_user_list(
+				$this->get_plugin_option( 'access_users_approved', MULTISITE_ADMIN )
+			);
+			$list_changed = false;
+			foreach ( $auth_multisite_settings_access_users_approved as $key => $existing_user ) {
+				if ( $revoked_email === $existing_user['email'] ) {
+					$list_changed = true;
+					unset( $auth_multisite_settings_access_users_approved[$key] );
+				}
+			}
+			if ( $list_changed ) {
+				update_blog_option( BLOG_ID_CURRENT_SITE, 'auth_multisite_settings_access_users_approved', $auth_multisite_settings_access_users_approved );
+			}
+
+			// Go through this user's current sites and add them to the approved list
+			// (since they are no longer on the network approved list).
+			$sites_of_user = get_blogs_of_user( $user_id );
+			foreach ( $sites_of_user as $site ) {
+				$blog_id = $site->userblog_id;
+				$this->add_network_user_to_site( $user_id, $blog_id );
+			}
+
+		}
 
 		private function maybe_email_welcome_message( $email ) {
 			// Get option for whether to email welcome messages.
