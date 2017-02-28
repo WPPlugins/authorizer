@@ -3,7 +3,7 @@
 Plugin Name: Authorizer
 Plugin URI: https://github.com/uhm-coe/authorizer
 Description: Authorizer limits login attempts, restricts access to specified users, and authenticates against external sources (e.g., Google, LDAP, or CAS).
-Version: 2.6.6
+Version: 2.6.7
 Author: Paul Ryan
 Author URI: http://www.linkedin.com/in/paulrryan/
 Text Domain: authorizer
@@ -1114,10 +1114,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 
 			// Authenticate against CAS
 			try {
-				if ( ! phpCAS::isAuthenticated() ) {
-					phpCAS::forceAuthentication();
-					die();
-				}
+				phpCAS::forceAuthentication();
 			} catch ( CAS_AuthenticationException $e ) {
 				// CAS server threw an error in isAuthenticated(), potentially because
 				// the cached ticket is outdated. Try renewing the authentication.
@@ -1252,8 +1249,29 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			$last_name = '';
 			$email = '';
 
+			// Construct LDAP connection parameters. ldap_connect() takes either a
+			// hostname or a full LDAP URI as its first parameter (works with OpenLDAP
+			// 2.x.x or later). If it's an LDAP URI, the second parameter, $port, is
+			// ignored, and port must be specified in the full URI. An LDAP URI is of
+			// the form ldap://hostname:port or ldaps://hostname:port.
+			$ldap_host = $auth_settings['ldap_host'];
+			$ldap_port = intval( $auth_settings['ldap_port'] );
+			$parsed_host = parse_url( $ldap_host );
+			// Fail (fall back to WordPress auth) if invalid host is specified.
+			if ( $parsed_host === false ) {
+				return null;
+			}
+			// If a scheme is in the LDAP host, use full LDAP URI instead of just hostname.
+			if ( array_key_exists( 'scheme', $parsed_host ) ) {
+				// If the port isn't in the LDAP URI, use the one in the LDAP port field.
+				if ( ! array_key_exists( 'port', $parsed_host ) ) {
+					$parsed_host['port'] = $ldap_port;
+				}
+				$ldap_host = $this->build_url( $parsed_host );
+			}
+
 			// Establish LDAP connection.
-			$ldap = ldap_connect( $auth_settings['ldap_host'], $auth_settings['ldap_port'] );
+			$ldap = ldap_connect( $ldap_host, $ldap_port );
 			ldap_set_option( $ldap, LDAP_OPT_PROTOCOL_VERSION, 3 );
 			if ( $auth_settings['ldap_tls'] == 1 ) {
 				if( ! ldap_start_tls( $ldap ) ) {
@@ -2357,6 +2375,13 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				'auth_settings_external' // Section this setting is shown on
 			);
 			add_settings_field(
+				'auth_settings_ldap_tls', // HTML element ID
+				__( 'Secure Connection (TLS)', 'authorizer' ), // HTML element Title
+				array( $this, 'print_checkbox_ldap_tls' ), // Callback (echos form element)
+				'authorizer', // Page this setting is shown on (slug)
+				'auth_settings_external' // Section this setting is shown on
+			);
+			add_settings_field(
 				'auth_settings_ldap_search_base', // HTML element ID
 				__( 'LDAP Search Base', 'authorizer' ), // HTML element Title
 				array( $this, 'print_text_ldap_search_base' ), // Callback (echos form element)
@@ -2388,13 +2413,6 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				'auth_settings_ldap_password', // HTML element ID
 				__( 'LDAP Directory User Password', 'authorizer' ), // HTML element Title
 				array( $this, 'print_password_ldap_password' ), // Callback (echos form element)
-				'authorizer', // Page this setting is shown on (slug)
-				'auth_settings_external' // Section this setting is shown on
-			);
-			add_settings_field(
-				'auth_settings_ldap_tls', // HTML element ID
-				__( 'Secure Connection (TLS)', 'authorizer' ), // HTML element Title
-				array( $this, 'print_checkbox_ldap_tls' ), // Callback (echos form element)
 				'authorizer', // Page this setting is shown on (slug)
 				'auth_settings_external' // Section this setting is shown on
 			);
@@ -2628,6 +2646,9 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			if ( ! array_key_exists( 'ldap_port', $auth_settings ) ) {
 				$auth_settings['ldap_port'] = '389';
 			}
+			if ( ! array_key_exists( 'ldap_tls', $auth_settings ) ) {
+				$auth_settings['ldap_tls'] = '1';
+			}
 			if ( ! array_key_exists( 'ldap_search_base', $auth_settings ) ) {
 				$auth_settings['ldap_search_base'] = '';
 			}
@@ -2642,9 +2663,6 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			}
 			if ( ! array_key_exists( 'ldap_password', $auth_settings ) ) {
 				$auth_settings['ldap_password'] = '';
-			}
-			if ( ! array_key_exists( 'ldap_tls', $auth_settings ) ) {
-				$auth_settings['ldap_tls'] = '1';
 			}
 			if ( ! array_key_exists( 'ldap_lostpassword_url', $auth_settings ) ) {
 				$auth_settings['ldap_lostpassword_url'] = '';
@@ -2780,6 +2798,9 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				if ( ! array_key_exists( 'ldap_port', $auth_multisite_settings ) ) {
 					$auth_multisite_settings['ldap_port'] = '389';
 				}
+				if ( ! array_key_exists( 'ldap_tls', $auth_multisite_settings ) ) {
+					$auth_multisite_settings['ldap_tls'] = '1';
+				}
 				if ( ! array_key_exists( 'ldap_search_base', $auth_multisite_settings ) ) {
 					$auth_multisite_settings['ldap_search_base'] = '';
 				}
@@ -2794,9 +2815,6 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				}
 				if ( ! array_key_exists( 'ldap_password', $auth_multisite_settings ) ) {
 					$auth_multisite_settings['ldap_password'] = '';
-				}
-				if ( ! array_key_exists( 'ldap_tls', $auth_multisite_settings ) ) {
-					$auth_multisite_settings['ldap_tls'] = '1';
 				}
 				if ( ! array_key_exists( 'ldap_lostpassword_url', $auth_multisite_settings ) ) {
 					$auth_multisite_settings['ldap_lostpassword_url'] = '';
@@ -2923,11 +2941,11 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			// Sanitize LDAP Port (int)
 			$auth_settings['ldap_port'] = filter_var( $auth_settings['ldap_port'], FILTER_SANITIZE_NUMBER_INT );
 
-			// Sanitize LDAP attributes (basically make sure they don't have any parentheses)
-			$auth_settings['ldap_uid'] = filter_var( $auth_settings['ldap_uid'], FILTER_SANITIZE_EMAIL );
-
 			// Sanitize LDAP TLS (checkbox: value can only be '1' or empty string)
 			$auth_settings['ldap_tls'] = array_key_exists( 'ldap_tls', $auth_settings ) && strlen( $auth_settings['ldap_tls'] ) > 0 ? '1' : '';
+
+			// Sanitize LDAP attributes (basically make sure they don't have any parentheses)
+			$auth_settings['ldap_uid'] = filter_var( $auth_settings['ldap_uid'], FILTER_SANITIZE_EMAIL );
 
 			// Sanitize LDAP Lost Password URL
 			$auth_settings['ldap_lostpassword_url'] = filter_var( $auth_settings['ldap_lostpassword_url'], FILTER_SANITIZE_URL );
@@ -3793,7 +3811,8 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			$auth_settings_option = $this->get_plugin_option( $option, $this->get_admin_mode( $args ), 'allow override', 'print overlay' );
 
 			// Print option elements.
-			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="ldap.example.edu" /><?php
+			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="ldap.example.edu" style="width:330px;" />
+			<br /><small><?php _e( "Specify either a hostname (for example, ldap.example.edu) or a full LDAP URI (for example, ldaps://ldap.example.edu:636).", 'authorizer' ); ?></small><?php
 		}
 
 
@@ -3803,7 +3822,18 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			$auth_settings_option = $this->get_plugin_option( $option, $this->get_admin_mode( $args ), 'allow override', 'print overlay' );
 
 			// Print option elements.
-			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="389" style="width:50px;" /><?php
+			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="389" style="width:50px;" />
+			<br /><small><?php _e( "If a full LDAP URI (ldaps://hostname:port) is specified above, this field is ignored.", 'authorizer' ); ?></small><?php
+		}
+
+
+		function print_checkbox_ldap_tls( $args = '' ) {
+			// Get plugin option.
+			$option = 'ldap_tls';
+			$auth_settings_option = $this->get_plugin_option( $option, $this->get_admin_mode( $args ), 'allow override', 'print overlay' );
+
+			// Print option elements.
+			?><input type="checkbox" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="1"<?php checked( 1 == $auth_settings_option ); ?> /><label for="auth_settings_<?php echo $option; ?>"><?php _e( 'Use TLS', 'authorizer' ); ?></label><?php
 		}
 
 
@@ -3813,7 +3843,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			$auth_settings_option = $this->get_plugin_option( $option, $this->get_admin_mode( $args ), 'allow override', 'print overlay' );
 
 			// Print option elements.
-			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="ou=people,dc=example,dc=edu" style="width:225px;" /><?php
+			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="ou=people,dc=example,dc=edu" style="width:330px;" /><?php
 		}
 
 
@@ -3856,16 +3886,6 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			// Print option elements.
 			?><input type="password" id="garbage_to_stop_autofill" name="garbage" value="" autocomplete="off" style="display:none;" />
 			<input type="password" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $this->decrypt( base64_decode( $auth_settings_option ) ); ?>" autocomplete="off" /><?php
-		}
-
-
-		function print_checkbox_ldap_tls( $args = '' ) {
-			// Get plugin option.
-			$option = 'ldap_tls';
-			$auth_settings_option = $this->get_plugin_option( $option, $this->get_admin_mode( $args ), 'allow override', 'print overlay' );
-
-			// Print option elements.
-			?><input type="checkbox" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="1"<?php checked( 1 == $auth_settings_option ); ?> /><label for="auth_settings_<?php echo $option; ?>"><?php _e( 'Use TLS', 'authorizer' ); ?></label><?php
 		}
 
 
@@ -4343,6 +4363,10 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 								<td><?php $this->print_text_ldap_port( array( MULTISITE_ADMIN => true ) ); ?></td>
 							</tr>
 							<tr>
+								<th scope="row"><?php _e( 'Secure Connection (TLS)', 'authorizer' ); ?></th>
+								<td><?php $this->print_checkbox_ldap_tls( array( MULTISITE_ADMIN => true ) ); ?></td>
+							</tr>
+							<tr>
 								<th scope="row"><?php _e( 'LDAP Search Base', 'authorizer' ); ?></th>
 								<td><?php $this->print_text_ldap_search_base( array( MULTISITE_ADMIN => true ) ); ?></td>
 							</tr>
@@ -4361,10 +4385,6 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 							<tr>
 								<th scope="row"><?php _e( 'LDAP Directory User Password', 'authorizer' ); ?></th>
 								<td><?php $this->print_password_ldap_password( array( MULTISITE_ADMIN => true ) ); ?></td>
-							</tr>
-							<tr>
-								<th scope="row"><?php _e( 'Secure Connection (TLS)', 'authorizer' ); ?></th>
-								<td><?php $this->print_checkbox_ldap_tls( array( MULTISITE_ADMIN => true ) ); ?></td>
 							</tr>
 							<tr>
 								<th scope="row"><?php _e( 'Custom lost password URL', 'authorizer' ); ?></th>
@@ -4459,12 +4479,12 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				'ldap',
 				'ldap_host',
 				'ldap_port',
+				'ldap_tls',
 				'ldap_search_base',
 				'ldap_uid',
 				'ldap_attr_email',
 				'ldap_user',
 				'ldap_password',
-				'ldap_tls',
 				'ldap_lostpassword_url',
 				'ldap_attr_first_name',
 				'ldap_attr_last_name',
@@ -5061,12 +5081,12 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 					$auth_settings['ldap'] = $auth_multisite_settings['ldap'];
 					$auth_settings['ldap_host'] = $auth_multisite_settings['ldap_host'];
 					$auth_settings['ldap_port'] = $auth_multisite_settings['ldap_port'];
+					$auth_settings['ldap_tls'] = $auth_multisite_settings['ldap_tls'];
 					$auth_settings['ldap_search_base'] = $auth_multisite_settings['ldap_search_base'];
 					$auth_settings['ldap_uid'] = $auth_multisite_settings['ldap_uid'];
 					$auth_settings['ldap_attr_email'] = $auth_multisite_settings['ldap_attr_email'];
 					$auth_settings['ldap_user'] = $auth_multisite_settings['ldap_user'];
 					$auth_settings['ldap_password'] = $auth_multisite_settings['ldap_password'];
-					$auth_settings['ldap_tls'] = $auth_multisite_settings['ldap_tls'];
 					$auth_settings['ldap_lostpassword_url'] = $auth_multisite_settings['ldap_lostpassword_url'];
 					$auth_settings['ldap_attr_first_name'] = $auth_multisite_settings['ldap_attr_first_name'];
 					$auth_settings['ldap_attr_last_name'] = $auth_multisite_settings['ldap_attr_last_name'];
@@ -5665,6 +5685,26 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 
 			// Return true if the document has loaded successfully without any redirection or error
 			return $response_code >= 200 && $response_code < 300;
+		}
+
+
+		/**
+		 * Helper function to reconstruct a URL split using parse_url().
+		 * @param  array  $parts Array returned from parse_url().
+		 * @return string URL.
+		 */
+		function build_url( $parts = array() ) {
+			return
+				( isset( $parts['scheme'] ) ? "{$parts['scheme']}:" : '' ) .
+				( ( isset( $parts['user'] ) || isset( $parts['host'] ) ) ? '//' : '' ) .
+				( isset( $parts['user'] ) ? "{$parts['user']}" : '' ) .
+				( isset( $parts['pass'] ) ? ":{$parts['pass']}" : '' ) .
+				( isset( $parts['user'] ) ? '@' : '' ) .
+				( isset( $parts['host'] ) ? "{$parts['host']}" : '' ) .
+				( isset( $parts['port'] ) ? ":{$parts['port']}" : '' ) .
+				( isset( $parts['path'] ) ? "{$parts['path']}" : '' ) .
+				( isset( $parts['query'] ) ? "?{$parts['query']}" : '' ) .
+				( isset( $parts['fragment'] ) ? "#{$parts['fragment']}" : '' );
 		}
 
 

@@ -13,10 +13,12 @@ Authorizer limits login attempts, restricts access to specified users, and authe
 
 *Authorizer* restricts access to a WordPress site to specific users, typically students enrolled in a university course. It maintains a list of approved users that you can edit to determine who has access. It also replaces the default WordPress login/authorization system with one relying on an external server, such as Google, CAS, or LDAP. Finally, *Authorizer* lets you limit invalid login attempts to prevent bots from compromising your users' accounts.
 
+View or contribute to the plugin source on Github: [https://github.com/uhm-coe/authorizer](https://github.com/uhm-coe/authorizer)
+
 *Authorizer* requires the following:
 
 * **CAS server** (2.x, 3.x, 4.x, or 5.x) or **LDAP server** (plugin needs the URL)
-* PHP extentions: php5-mcrypt, php5-ldap, php5-curl
+* PHP extensions: php5-mcrypt, php5-ldap, php5-curl
 
 *Authorizer* provides the following options:
 
@@ -59,6 +61,11 @@ The [University of Hawai'i][uh], which provides authentication for student, facu
 12. Authorizer Option overridden by a Network Admin Option.
 
 == Changelog ==
+
+= 2.6.7 =
+* Support LDAP URI in hostname field (e.g., ldaps://ldap.example.edu:636). Props @timkite for your contribution!
+* Update translatable strings.
+* Simplify CAS login routine.
 
 = 2.6.6 =
 * Fix for mixed line endings in phpCAS library, causing warnings when running PHP Compatibility Checker plugin. Props @wpgirl369/@eshannon3 for the pull request!
