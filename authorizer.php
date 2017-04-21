@@ -3,7 +3,7 @@
 Plugin Name: Authorizer
 Plugin URI: https://github.com/uhm-coe/authorizer
 Description: Authorizer limits login attempts, restricts access to specified users, and authenticates against external sources (e.g., Google, LDAP, or CAS).
-Version: 2.6.7
+Version: 2.6.8
 Author: Paul Ryan
 Author URI: http://www.linkedin.com/in/paulrryan/
 Text Domain: authorizer
@@ -137,6 +137,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 
 			// Verify current user has access to page they are visiting
 			add_action( 'parse_request', array( $this, 'restrict_access' ), 9 );
+			add_action( 'init', array( $this, 'init__maybe_add_network_approved_user' ) );
 
 			// ajax save options from dashboard widget
 			add_action( 'wp_ajax_update_auth_user', array( $this, 'ajax_update_auth_user' ) );
@@ -567,19 +568,20 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			 * Filter whether to block the currently logging in user based on any of
 			 * their user attributes.
 			 *
-			 * @param bool $user_is_blocked Whether to block the currently logging in user.
+			 * @param bool $allow_login Whether to block the currently logging in user.
 			 * @param array $user_data User data returned from external service.
 			 */
 			$allow_login = apply_filters( 'authorizer_allow_login', true, $user_data );
+			$blocked_by_filter = ! $allow_login; // Use this for better readability.
 
 			// Check our externally authenticated user against the block list.
 			// If any of their email addresses are blocked, set the relevant user
 			// meta field, and show them an error screen.
 			foreach ( $user_emails as $user_email ) {
-				if ( ! $allow_login || $this->is_email_in_list( $user_email, 'blocked' ) ) {
+				if ( $blocked_by_filter || $this->is_email_in_list( $user_email, 'blocked' ) ) {
 
 					// Add user to blocked list if it was blocked via the filter.
-					if ( ! $allow_login && ! $this->is_email_in_list( $user_email, 'blocked' ) ) {
+					if ( $blocked_by_filter && ! $this->is_email_in_list( $user_email, 'blocked' ) ) {
 						$auth_settings_access_users_blocked = $this->sanitize_user_list(
 							$this->get_plugin_option( 'access_users_blocked', SINGLE_ADMIN )
 						);
@@ -627,6 +629,16 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			 */
 			$approved_role = apply_filters( 'authorizer_custom_role', $default_role, $user_data );
 
+			/**
+			 * Filter whether to automatically approve the currently logging in user
+			 * based on any of their user attributes.
+			 *
+			 * @param bool  $automatically_approve_login
+			 *   Whether to automatically approve the currently logging in user.
+			 * @param array $user_data User data returned from external service.
+			 */
+			$automatically_approve_login = apply_filters( 'authorizer_automatically_approve_login', false, $user_data );
+
 			// Iterate through each of the email addresses provided by the external
 			// service and determine if any of them have access.
 			$last_email = end( $user_emails );
@@ -642,10 +654,16 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				}
 
 				// If this externally authenticated user isn't in the approved list
-				// and login access is set to "All authenticated users," add them
-				// to the approved list (they'll get an account created below if
-				// they don't have one yet).
-				if ( ! $this->is_email_in_list( $user_email, 'approved' ) && $auth_settings['access_who_can_login'] === 'external_users' ) {
+				// and login access is set to "All authenticated users," or if they were
+				// automatically approved in the "authorizer_approve_login" filter
+				// above, then add them to the approved list (they'll get an account
+				// created below if they don't have one yet).
+				if ( (
+					! $this->is_email_in_list( $user_email, 'approved' ) &&
+					$auth_settings['access_who_can_login'] === 'external_users'
+				) || (
+					$automatically_approve_login
+				)	) {
 					$is_newly_approved_user = true;
 
 					// If this user happens to be in the pending list (rare),
@@ -1344,7 +1362,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				}
 			}
 
-			$result = @ldap_bind( $ldap, $ldap_user_dn, $password );
+			$result = @ldap_bind( $ldap, $ldap_user_dn, html_entity_decode( $password ) );
 			if ( ! $result ) {
 				// We have a real ldap user, but an invalid password. Pass
 				// through to wp authentication after failing LDAP (since
@@ -1578,6 +1596,20 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 
 			}
 
+			// Check to see if the requested category is public. If so, show it.
+			$current_category_name = property_exists( $wp, 'query_vars' ) && array_key_exists( 'category_name', $wp->query_vars ) && strlen( $wp->query_vars['category_name'] ) > 0 ? $wp->query_vars['category_name'] : '';
+			if ( $current_category_name ) {
+				$current_category_name = end( explode( '/', $current_category_name ) );
+				if ( in_array( 'cat_' . $current_category_name, $auth_settings['access_public_pages'] ) ) {
+					if ( $auth_settings['access_public_warning'] === 'no_warning' ) {
+						update_option( 'auth_settings_advanced_public_notice', false );
+					} else {
+						update_option( 'auth_settings_advanced_public_notice', true );
+					}
+					return $wp;
+				}
+			}
+
 			// User is denied access, so show them the error message. Render as JSON
 			// if this is a REST API call; otherwise, show the error message via
 			// wp_die() (rendered html), or redirect to the login URL.
@@ -1611,6 +1643,49 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 
 			// Sanity check: we should never get here
 			wp_die( '<p>Access denied.</p>', 'Site Access Restricted' );
+		}
+
+
+		/**
+		 * On an admin page load, check for edge case (network-approved user who has
+		 * not yet been added to this particular blog in a multisite). Note: we do
+		 * this because check_user_access() runs on the parse_request hook, which
+		 * does not fire on wp-admin pages.
+		 *
+		 * Hook: admin_menu
+		 */
+		public function init__maybe_add_network_approved_user() {
+			global $current_user;
+
+			// If this is a multisite install and we have a logged in user that's not
+			// a member of this blog, but is (network) approved, add them to this blog.
+			if (
+				is_admin() &&
+				is_multisite() &&
+				is_user_logged_in() &&
+				! is_user_member_of_blog() &&
+				$this->is_email_in_list( $current_user->user_email, 'approved' )
+			) {
+				// Get all approved users.
+				$auth_settings_access_users_approved = $this->sanitize_user_list(
+					array_merge(
+						$this->get_plugin_option( 'access_users_approved', SINGLE_ADMIN ),
+						$this->get_plugin_option( 'access_users_approved', MULTISITE_ADMIN )
+					)
+				);
+
+				// Get user info (we need user role).
+				$user_info = $this->get_user_info_from_list(
+					$current_user->user_email,
+					$auth_settings_access_users_approved
+				);
+
+				// Add user to blog.
+				add_user_to_blog( get_current_blog_id(), $current_user->ID, $user_info['role'] );
+
+				// Refresh user permissions.
+				$current_user = new WP_User( $current_user->ID );
+			}
 		}
 
 
@@ -3564,7 +3639,17 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 					</optgroup>
 				<?php endforeach; ?>
 				<optgroup label="<?php _e( 'Categories', 'authorizer' ); ?>">
-					<?php foreach ( get_categories() as $category ) : ?>
+					<?php
+					// If sitepress-multilingual-cms plugin is enabled, temporarily disable
+					// its terms_clauses filter since it conflicts with the category handling.
+					if ( array_key_exists( 'sitepress', $GLOBALS ) && is_object( $GLOBALS['sitepress'] ) ) {
+						remove_filter( 'terms_clauses', array( $GLOBALS['sitepress'], 'terms_clauses' ) );
+						$categories = get_categories( array( 'hide_empty' => false ) );
+						add_filter( 'terms_clauses', array( $GLOBALS['sitepress'], 'terms_clauses' ) );
+					} else {
+						$categories = get_categories( array( 'hide_empty' => false ) );
+					}
+					foreach ( $categories as $category ) : ?>
 						<option value="<?php echo 'cat_' . $category->slug; ?>" <?php echo in_array( 'cat_' . $category->slug, $auth_settings_option ) ? 'selected="selected"' : ''; ?>><?php echo $category->name; ?></option>
 					<?php endforeach; ?>
 				</optgroup>
@@ -3632,7 +3717,8 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				<li><?php _e( '<strong>Note</strong>: Navigate to <em>APIs and Auth</em> &gt; <em>Consent screen</em> to change the way the Google consent screen appears after a user has successfully entered their password, but before they are redirected back to WordPress.', 'authorizer' ); ?></li>
 				<li><?php _e( 'Note: Google may have a more recent version of these instructions in their <a href="https://developers.google.com/identity/sign-in/web/devconsole-project" target="_blank">developer documentation</a>.', 'authorizer' ); ?></li>
 			</ol>
-			<input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="1234567890123-kdjr85yt6vjr6d8g7dhr8g7d6durjf7g.apps.googleusercontent.com" style="width:560px;" /><?php
+			<input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="" style="width:560px;" />
+			<br /><label for="auth_settings_<?php echo $option; ?>" class="helper"><?php _e( 'Example:  1234567890123-kdjr85yt6vjr6d8g7dhr8g7d6durjf7g.apps.googleusercontent.com', 'authorizer'); ?></label><?php
 		}
 
 
@@ -3642,7 +3728,8 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			$auth_settings_option = $this->get_plugin_option( $option, $this->get_admin_mode( $args ), 'allow override', 'print overlay' );
 
 			// Print option elements.
-			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="sDNgX5_pr_5bly-frKmvp8jT" style="width:220px;" /><?php
+			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="" style="width:220px;" />
+			<br /><label for="auth_settings_<?php echo $option; ?>" class="helper"><?php _e( 'Example:  sDNgX5_pr_5bly-frKmvp8jT', 'authorizer'); ?></label><?php
 		}
 
 
@@ -3652,8 +3739,8 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			$auth_settings_option = $this->get_plugin_option( $option, $this->get_admin_mode( $args ), 'allow override', 'print overlay' );
 
 			// Print option elements.
-			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="" style="width:220px;" /><br />
-			<small><?php _e( 'Restrict Google logins to a specific Google Apps hosted domain (for example, mycollege.edu). Leave blank to allow all Google sign-ins.', 'authorizer' ); ?></small>
+			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="" style="width:220px;" />
+			<br /><small><?php _e( 'Restrict Google logins to a specific Google Apps hosted domain (for example, mycollege.edu). Leave blank to allow all Google sign-ins.', 'authorizer' ); ?></small>
 			<?php
 		}
 
@@ -3701,7 +3788,8 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			$auth_settings_option = $this->get_plugin_option( $option, $this->get_admin_mode( $args ), 'allow override', 'print overlay' );
 
 			// Print option elements.
-			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="authn.example.edu" /><?php
+			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="" />
+			<br /><label for="auth_settings_<?php echo $option; ?>" class="helper"><?php _e( 'Example:  authn.example.edu', 'authorizer'); ?></label><?php
 		}
 
 
@@ -3711,7 +3799,8 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			$auth_settings_option = $this->get_plugin_option( $option, $this->get_admin_mode( $args ), 'allow override', 'print overlay' );
 
 			// Print option elements.
-			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="443" style="width:50px;" /><?php
+			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="" style="width:50px;" />
+			<br /><label for="auth_settings_<?php echo $option; ?>" class="helper"><?php _e( 'Example:  443', 'authorizer'); ?></label><?php
 		}
 
 
@@ -3721,7 +3810,8 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			$auth_settings_option = $this->get_plugin_option( $option, $this->get_admin_mode( $args ), 'allow override', 'print overlay' );
 
 			// Print option elements.
-			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="/cas" /><?php
+			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="" />
+			<br /><label for="auth_settings_<?php echo $option; ?>" class="helper"><?php _e( 'Example:  /cas', 'authorizer'); ?></label><?php
 		}
 
 
@@ -3746,7 +3836,8 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			$auth_settings_option = $this->get_plugin_option( $option, $this->get_admin_mode( $args ), 'allow override', 'print overlay' );
 
 			// Print option elements.
-			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="mail" />
+			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="" />
+			<br /><label for="auth_settings_<?php echo $option; ?>" class="helper"><?php _e( 'Example:  mail', 'authorizer'); ?></label>
 			<br /><small><?php _e( "Note: If your CAS server doesn't return an attribute containing an email, you can specify the @domain portion of the email address here, and the email address will be constructed from it and the username. For example, if user 'bob' logs in and his email address should be bob@example.edu, then enter <strong>@example.edu</strong> in this field.", 'authorizer' ); ?></small><?php
 		}
 
@@ -3757,7 +3848,8 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			$auth_settings_option = $this->get_plugin_option( $option, $this->get_admin_mode( $args ), 'allow override', 'print overlay' );
 
 			// Print option elements.
-			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="givenName" /><?php
+			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="" />
+			<br /><label for="auth_settings_<?php echo $option; ?>" class="helper"><?php _e( 'Example:  givenName', 'authorizer'); ?></label><?php
 		}
 
 
@@ -3767,7 +3859,8 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			$auth_settings_option = $this->get_plugin_option( $option, $this->get_admin_mode( $args ), 'allow override', 'print overlay' );
 
 			// Print option elements.
-			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="sn" /><?php
+			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="" />
+			<br /><label for="auth_settings_<?php echo $option; ?>" class="helper"><?php _e( 'Example:  sn', 'authorizer'); ?></label><?php
 		}
 
 
@@ -3811,7 +3904,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			$auth_settings_option = $this->get_plugin_option( $option, $this->get_admin_mode( $args ), 'allow override', 'print overlay' );
 
 			// Print option elements.
-			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="ldap.example.edu" style="width:330px;" />
+			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="" style="width:330px;" />
 			<br /><small><?php _e( "Specify either a hostname (for example, ldap.example.edu) or a full LDAP URI (for example, ldaps://ldap.example.edu:636).", 'authorizer' ); ?></small><?php
 		}
 
@@ -3822,7 +3915,8 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			$auth_settings_option = $this->get_plugin_option( $option, $this->get_admin_mode( $args ), 'allow override', 'print overlay' );
 
 			// Print option elements.
-			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="389" style="width:50px;" />
+			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="" style="width:50px;" />
+			<br /><label for="auth_settings_<?php echo $option; ?>" class="helper"><?php _e( 'Example:  389', 'authorizer' ); ?></label>
 			<br /><small><?php _e( "If a full LDAP URI (ldaps://hostname:port) is specified above, this field is ignored.", 'authorizer' ); ?></small><?php
 		}
 
@@ -3843,7 +3937,8 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			$auth_settings_option = $this->get_plugin_option( $option, $this->get_admin_mode( $args ), 'allow override', 'print overlay' );
 
 			// Print option elements.
-			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="ou=people,dc=example,dc=edu" style="width:330px;" /><?php
+			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="" style="width:330px;" />
+			<br /><label for="auth_settings_<?php echo $option; ?>" class="helper"><?php _e( 'Example:  ou=people,dc=example,dc=edu', 'authorizer'); ?></label><?php
 		}
 
 
@@ -3853,7 +3948,8 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			$auth_settings_option = $this->get_plugin_option( $option, $this->get_admin_mode( $args ), 'allow override', 'print overlay' );
 
 			// Print option elements.
-			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="uid" style="width:80px;" /><?php
+			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="" style="width:80px;" />
+			<br /><label for="auth_settings_<?php echo $option; ?>" class="helper"><?php _e( 'Example:  uid', 'authorizer' ); ?></label><?php
 		}
 
 
@@ -3863,7 +3959,8 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			$auth_settings_option = $this->get_plugin_option( $option, $this->get_admin_mode( $args ), 'allow override', 'print overlay' );
 
 			// Print option elements.
-			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="mail" />
+			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="" />
+			<br /><label for="auth_settings_<?php echo $option; ?>" class="helper"><?php _e( 'Example:  mail', 'authorizer' ); ?></label>
 			<br /><small><?php _e( "Note: If your LDAP server doesn't return an attribute containing an email, you can specify the @domain portion of the email address here, and the email address will be constructed from it and the username. For example, if user 'bob' logs in and his email address should be bob@example.edu, then enter <strong>@example.edu</strong> in this field.", 'authorizer' ); ?></small><?php
 		}
 
@@ -3874,7 +3971,8 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			$auth_settings_option = $this->get_plugin_option( $option, $this->get_admin_mode( $args ), 'allow override', 'print overlay' );
 
 			// Print option elements.
-			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="cn=directory-user,ou=specials,dc=example,dc=edu" style="width:330px;" /><?php
+			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="" style="width:330px;" />
+			<br /><label for="auth_settings_<?php echo $option; ?>" class="helper"><?php _e( 'Example:  cn=directory-user,ou=specials,dc=example,dc=edu', 'authorizer' ); ?></label><?php
 		}
 
 
@@ -3895,7 +3993,8 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			$auth_settings_option = $this->get_plugin_option( $option, $this->get_admin_mode( $args ), 'allow override', 'print overlay' );
 
 			// Print option elements.
-			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="https://myschool.example.edu:8888/am-forgot-password" style="width: 400px;" /><?php
+			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="" style="width: 400px;" />
+			<br /><label for="auth_settings_<?php echo $option; ?>" class="helper"><?php _e( 'Example:  https://myschool.example.edu:8888/am-forgot-password', 'authorizer' ); ?></label><?php
 		}
 
 
@@ -3905,7 +4004,8 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			$auth_settings_option = $this->get_plugin_option( $option, $this->get_admin_mode( $args ), 'allow override', 'print overlay' );
 
 			// Print option elements.
-			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="givenname" /><?php
+			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="" />
+			<br /><label for="auth_settings_<?php echo $option; ?>" class="helper"><?php _e( 'Example:  givenname', 'authorizer' ); ?></label><?php
 		}
 
 
@@ -3915,7 +4015,8 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			$auth_settings_option = $this->get_plugin_option( $option, $this->get_admin_mode( $args ), 'allow override', 'print overlay' );
 
 			// Print option elements.
-			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="sn" /><?php
+			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="" />
+			<br /><label for="auth_settings_<?php echo $option; ?>" class="helper"><?php _e( 'Example:  sn', 'authorizer' ); ?></label><?php
 		}
 
 
