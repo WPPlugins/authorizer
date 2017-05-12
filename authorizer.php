@@ -3,7 +3,7 @@
 Plugin Name: Authorizer
 Plugin URI: https://github.com/uhm-coe/authorizer
 Description: Authorizer limits login attempts, restricts access to specified users, and authenticates against external sources (e.g., Google, LDAP, or CAS).
-Version: 2.6.9
+Version: 2.6.10
 Author: Paul Ryan
 Author URI: http://www.linkedin.com/in/paulrryan/
 Text Domain: authorizer
@@ -133,7 +133,11 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 
 			// Redirect to CAS login when visiting login page (only if option is
 			// enabled, CAS is the only service, and WordPress logins are hidden).
-			add_action( 'login_head', array( $this, 'login_head_maybe_redirect_to_cas' ) );
+			// Note: hook into wp_login_errors filter so this fires after the
+			// authenticate hook (where the redirect to CAS happens), but before html
+			// output is started (so the redirect header doesn't complain about data
+			// already being sent).
+			add_filter( 'wp_login_errors', array( $this, 'wp_login_errors__maybe_redirect_to_cas' ), 10, 2 );
 
 			// Verify current user has access to page they are visiting
 			add_action( 'parse_request', array( $this, 'restrict_access' ), 9 );
@@ -959,9 +963,14 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			$client->setRedirectUri( 'postmessage' );
 
 			// If the hosted domain parameter is set, restrict logins to that domain.
-			if ( array_key_exists( 'google_hosteddomain', $auth_settings ) && strlen( $auth_settings['google_hosteddomain'] ) > 0 ) {
-				$client->setHostedDomain( $auth_settings['google_hosteddomain'] );
-			}
+			// Note: Will have to upgrade to google-api-php-client v2 or higher for
+			// this to function server-side; it's not complete in v1, so this check
+			// is performed manually below.
+			// if ( array_key_exists( 'google_hosteddomain', $auth_settings ) && strlen( $auth_settings['google_hosteddomain'] ) > 0 ) {
+			// 	$google_hosteddomains = explode( "\n", str_replace( "\r", '', $auth_settings['google_hosteddomain'] ) );
+			// 	$google_hosteddomain = trim( $google_hosteddomains[0] );
+			// 	$client->setHostedDomain( $google_hosteddomain );
+			// }
 
 			// Get one time use token (if it doesn't exist, we'll create one below)
 			session_start();
@@ -1023,9 +1032,14 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			$client->setRedirectUri( 'postmessage' );
 
 			// If the hosted domain parameter is set, restrict logins to that domain.
-			if ( array_key_exists( 'google_hosteddomain', $auth_settings ) && strlen( $auth_settings['google_hosteddomain'] ) > 0 ) {
-				$client->setHostedDomain( $auth_settings['google_hosteddomain'] );
-			}
+			// Note: Will have to upgrade to google-api-php-client v2 or higher for
+			// this to function server-side; it's not complete in v1, so this check
+			// is performed manually below.
+			// if ( array_key_exists( 'google_hosteddomain', $auth_settings ) && strlen( $auth_settings['google_hosteddomain'] ) > 0 ) {
+			// 	$google_hosteddomains = explode( "\n", str_replace( "\r", '', $auth_settings['google_hosteddomain'] ) );
+			// 	$google_hosteddomain = trim( $google_hosteddomains[0] );
+			// 	$client->setHostedDomain( $google_hosteddomain );
+			// }
 
 			// Verify this is a successful Google authentication
 			try {
@@ -1053,15 +1067,14 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			// Note: Will have to upgrade to google-api-php-client v2 or higher for
 			// this to function server-side; it's not complete in v1, so this check
 			// is only performed here.
-			if (
-				array_key_exists( 'google_hosteddomain', $auth_settings ) &&
-				strlen( $auth_settings['google_hosteddomain'] ) > 0 &&
-				$email_domain !== $auth_settings['google_hosteddomain']
-			) {
-				$this->custom_logout();
-				return new WP_Error( 'invalid_google_login', __( 'Google credentials do not match the allowed hosted domain', 'authorizer' ) . ' (' . $auth_settings['google_hosteddomain'] . ').' );
+			if ( array_key_exists( 'google_hosteddomain', $auth_settings ) && strlen( $auth_settings['google_hosteddomain'] ) > 0 ) {
+				// Allow multiple whitelisted domains.
+				$google_hosteddomains = explode( "\n", str_replace( "\r", '', $auth_settings['google_hosteddomain'] ) );
+				if ( ! in_array( $email_domain, $google_hosteddomains ) ) {
+					$this->custom_logout();
+					return new WP_Error( 'invalid_google_login', __( 'Google credentials do not match the allowed hosted domain', 'authorizer' ) );
+				}
 			}
-
 
 			return array(
 				'email' => $email,
@@ -1129,6 +1142,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				file_put_contents( $cacert_path, $cacert_contents );
 			}
 			phpCAS::setCasServerCACert( $cacert_path );
+			phpCAS::setFixedServiceURL( site_url( '/wp-login.php?external=cas' ) );
 
 			// Authenticate against CAS
 			try {
@@ -1302,7 +1316,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			$bind_password = NULL;
 			if ( strlen( $auth_settings['ldap_user'] ) > 0 ) {
 				$bind_rdn = $auth_settings['ldap_user'];
-				$bind_password = $this->decrypt( base64_decode( $auth_settings['ldap_password'] ) );
+				$bind_password = $this->decrypt( $auth_settings['ldap_password'] );
 			}
 
 			// Attempt LDAP bind.
@@ -1342,22 +1356,25 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				$ldap_user_dn = $ldap_entries[$i]['dn'];
 
 				// Get user first name and last name.
-				if ( array_key_exists( 'ldap_attr_first_name', $auth_settings ) && strlen( $auth_settings['ldap_attr_first_name'] ) > 0 && array_key_exists( $auth_settings['ldap_attr_first_name'], $ldap_entries[$i] ) && $ldap_entries[$i][$auth_settings['ldap_attr_first_name']]['count'] > 0 && strlen( $ldap_entries[$i][$auth_settings['ldap_attr_first_name']][0] ) > 0 ) {
-					$first_name = $ldap_entries[$i][$auth_settings['ldap_attr_first_name']][0];
+				$ldap_attr_first_name = array_key_exists( 'ldap_attr_first_name', $auth_settings ) ? strtolower( $auth_settings['ldap_attr_first_name'] ) : '';
+				if ( strlen( $ldap_attr_first_name ) > 0 && array_key_exists( $ldap_attr_first_name, $ldap_entries[$i] ) && $ldap_entries[$i][$ldap_attr_first_name]['count'] > 0 && strlen( $ldap_entries[$i][$ldap_attr_first_name][0] ) > 0 ) {
+					$first_name = $ldap_entries[$i][$ldap_attr_first_name][0];
 				}
-				if ( array_key_exists( 'ldap_attr_last_name', $auth_settings ) && strlen( $auth_settings['ldap_attr_last_name'] ) > 0 && array_key_exists( $auth_settings['ldap_attr_last_name'], $ldap_entries[$i] ) && $ldap_entries[$i][$auth_settings['ldap_attr_last_name']]['count'] > 0 && strlen( $ldap_entries[$i][$auth_settings['ldap_attr_last_name']][0] ) > 0 ) {
-					$last_name = $ldap_entries[$i][$auth_settings['ldap_attr_last_name']][0];
+				$ldap_attr_last_name = array_key_exists( 'ldap_attr_last_name', $auth_settings ) ? strtolower( $auth_settings['ldap_attr_last_name'] ) : '';
+				if ( strlen( $ldap_attr_last_name ) > 0 && array_key_exists( $ldap_attr_last_name, $ldap_entries[$i] ) && $ldap_entries[$i][$ldap_attr_last_name]['count'] > 0 && strlen( $ldap_entries[$i][$ldap_attr_last_name][0] ) > 0 ) {
+					$last_name = $ldap_entries[$i][$ldap_attr_last_name][0];
 				}
 				// Get user email if it is specified in another field.
-				if ( array_key_exists( 'ldap_attr_email', $auth_settings ) && strlen( $auth_settings['ldap_attr_email'] ) > 0 ) {
+				$ldap_attr_email = array_key_exists( 'ldap_attr_email', $auth_settings ) ? strtolower( $auth_settings['ldap_attr_email'] ) : '';
+				if ( strlen( $ldap_attr_email ) > 0 ) {
 					// If the email attribute starts with an at symbol (@), assume that the
 					// email domain is manually entered there (instead of a reference to an
 					// LDAP attribute), and combine that with the username to create the email.
 					// Otherwise, look up the LDAP attribute for email.
-					if ( substr( $auth_settings['ldap_attr_email'], 0, 1 ) === '@' ) {
-						$email = strtolower( $username . $auth_settings['ldap_attr_email'] );
-					} elseif ( array_key_exists( $auth_settings['ldap_attr_email'], $ldap_entries[$i] ) && $ldap_entries[$i][$auth_settings['ldap_attr_email']]['count'] > 0 && strlen( $ldap_entries[$i][$auth_settings['ldap_attr_email']][0] ) > 0 ) {
-						$email = strtolower( $ldap_entries[$i][$auth_settings['ldap_attr_email']][0] );
+					if ( substr( $ldap_attr_email, 0, 1 ) === '@' ) {
+						$email = strtolower( $username . $ldap_attr_email );
+					} elseif ( array_key_exists( $ldap_attr_email, $ldap_entries[$i] ) && $ldap_entries[$i][$ldap_attr_email]['count'] > 0 && strlen( $ldap_entries[$i][$ldap_attr_email][0] ) > 0 ) {
+						$email = strtolower( $ldap_entries[$i][$ldap_attr_email][0] );
 					}
 				}
 			}
@@ -1447,11 +1464,6 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				$client->setClientId( $auth_settings['google_clientid'] );
 				$client->setClientSecret( $auth_settings['google_clientsecret'] );
 				$client->setRedirectUri( 'postmessage' );
-
-				// If the hosted domain parameter is set, restrict logins to that domain.
-				if ( array_key_exists( 'google_hosteddomain', $auth_settings ) && strlen( $auth_settings['google_hosteddomain'] ) > 0 ) {
-					$client->setHostedDomain( $auth_settings['google_hosteddomain'] );
-				}
 
 				// Revoke the token
 				$client->revokeToken( $token );
@@ -1904,8 +1916,12 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		/**
 		 * Redirect to CAS login when visiting login page (only if option is
 		 * enabled, CAS is the only service, and WordPress logins are hidden).
+		 * Note: hook into wp_login_errors filter so this fires after the
+		 * authenticate hook (where the redirect to CAS happens), but before html
+		 * output is started (so the redirect header doesn't complain about data
+		 * already being sent).
 		 */
-		function login_head_maybe_redirect_to_cas() {
+		function wp_login_errors__maybe_redirect_to_cas( $errors, $redirect_to ) {
 			// Grab plugin settings.
 			$auth_settings = $this->get_plugin_options( SINGLE_ADMIN, 'allow override' );
 
@@ -1921,6 +1937,8 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				wp_redirect( $this->modify_current_url_for_cas_login() );
 				exit;
 			}
+
+			return $errors;
 		}
 
 
@@ -3028,7 +3046,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			// Obfuscate LDAP directory user password
 			if ( strlen( $auth_settings['ldap_password'] ) > 0 ) {
 				// encrypt the directory user password for some minor obfuscation in the database.
-				$auth_settings['ldap_password'] = base64_encode( $this->encrypt( $auth_settings['ldap_password'] ) );
+				$auth_settings['ldap_password'] = $this->encrypt( $auth_settings['ldap_password'] );
 			}
 
 			// Sanitize LDAP attribute update (checkbox: value can only be '1' or empty string)
@@ -3739,8 +3757,8 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			$auth_settings_option = $this->get_plugin_option( $option, $this->get_admin_mode( $args ), 'allow override', 'print overlay' );
 
 			// Print option elements.
-			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="" style="width:220px;" />
-			<br /><small><?php _e( 'Restrict Google logins to a specific Google Apps hosted domain (for example, mycollege.edu). Leave blank to allow all Google sign-ins.', 'authorizer' ); ?></small>
+			?><textarea id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" placeholder="" style="width:220px;"><?php echo $auth_settings_option; ?></textarea>
+			<br /><small><?php _e( 'Restrict Google logins to a specific Google Apps hosted domain (for example, mycollege.edu). Leave blank to allow all Google sign-ins.', 'authorizer' ); ?><br /><?php _e( 'If restricting to multiple domains, add one domain per line.', 'authorizer' ); ?></small>
 			<?php
 		}
 
@@ -3983,7 +4001,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 
 			// Print option elements.
 			?><input type="password" id="garbage_to_stop_autofill" name="garbage" value="" autocomplete="off" style="display:none;" />
-			<input type="password" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $this->decrypt( base64_decode( $auth_settings_option ) ); ?>" autocomplete="off" /><?php
+			<input type="password" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $this->decrypt( $auth_settings_option ); ?>" autocomplete="off" /><?php
 		}
 
 
@@ -5604,14 +5622,28 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		/**
 		 * Basic encryption using a public (not secret!) key. Used for general
 		 * database obfuscation of passwords.
+		 * @param  $text String to encrypt.
+		 * @param  $library Encryption lib to use (openssl).
+		 * @return Encrypted string
 		 */
 		private static $key = "8QxnrvjdtweisvCBKEY!+0\0\0";
-		function encrypt( $text ) {
+		private static $iv = "R_O2D]jPn]1[fhJl!-P1.oe";
+		function encrypt( $text, $library = 'openssl' ) {
 			$result = '';
 
-			// Use mcrypt library (better) if php5-mcrypt extension is enabled.
-			if ( function_exists( 'mcrypt_encrypt' ) ) {
-				$result = mcrypt_encrypt( MCRYPT_RIJNDAEL_256, self::$key, $text, MCRYPT_MODE_ECB, 'abcdefghijklmnopqrstuvwxyz012345' );
+			// Use openssl library (better) if it is enabled.
+			if ( function_exists( 'openssl_encrypt' ) && $library === 'openssl' ) {
+				$result = base64_encode( openssl_encrypt(
+					$text,
+					'AES-256-CBC',
+					hash( 'sha256', self::$key ),
+					0,
+					substr( hash( 'sha256', self::$iv ), 0, 16 )
+				) );
+			// Use mcrypt library (deprecated in PHP 7.1) if php5-mcrypt extension is enabled.
+			} else if ( function_exists( 'mcrypt_encrypt' ) ) {
+				$result = base64_encode( mcrypt_encrypt( MCRYPT_RIJNDAEL_256, self::$key, $text, MCRYPT_MODE_ECB, 'abcdefghijklmnopqrstuvwxyz012345' ) );
+			// Fall back to basic obfuscation.
 			} else {
 				for ( $i = 0; $i < strlen( $text ); $i++ ) {
 					$char = substr( $text, $i, 1 );
@@ -5626,12 +5658,30 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		}
 
 
-		function decrypt( $secret ) {
+		/**
+		 * Basic decryption using a public (not secret!) key. Used for general
+		 * database obfuscation of passwords.
+		 * @param  $text String to encrypt.
+		 * @param  $library Encryption lib to use (openssl).
+		 * @return Decrypted string
+		 */
+		function decrypt( $secret, $library = 'openssl' ) {
 			$result = '';
 
-			// Use mcrypt library (better) if php5-mcrypt extension is enabled.
-			if ( function_exists( 'mcrypt_decrypt' ) ) {
+			// Use openssl library (better) if it is enabled.
+			if ( function_exists( 'openssl_decrypt' ) && $library === 'openssl' ) {
+				$result = openssl_decrypt(
+					base64_decode( $secret ),
+					'AES-256-CBC',
+					hash( 'sha256', self::$key ),
+					0,
+					substr( hash( 'sha256', self::$iv ), 0, 16 )
+				);
+			// Use mcrypt library (deprecated in PHP 7.1) if php5-mcrypt extension is enabled.
+			} else if ( function_exists( 'mcrypt_decrypt' ) ) {
+				$secret = base64_decode( $secret );
 				$result = rtrim( mcrypt_decrypt( MCRYPT_RIJNDAEL_256, self::$key, $secret, MCRYPT_MODE_ECB, 'abcdefghijklmnopqrstuvwxyz012345' ), "\0$result" );
+			// Fall back to basic obfuscation.
 			} else {
 				$secret = base64_decode( $secret );
 				for ( $i = 0; $i < strlen( $secret ); $i++ ) {
@@ -5977,30 +6027,12 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		 * Plugin Update Routines.
 		 */
 		function auth_update_check() {
-			// Update: Set default values for newly added options (forgot to do
-			// this, so some users are getting debug log notices about undefined
-			// indexes in $auth_settings).
-			$update_if_older_than = 20160831;
-			$auth_version = get_option( 'auth_version' );
-			if ( $auth_version === false || intval( $auth_version ) < $update_if_older_than ) {
-				// Provide default values for any $auth_settings options that don't exist.
-				if ( is_multisite() ) {
-					// Get all blog ids
-					$sites = function_exists( 'get_sites' ) ? get_sites() : wp_get_sites( array( 'limit' => PHP_INT_MAX ) );
-					foreach ( $sites as $site ) {
-						$blog_id = function_exists( 'get_sites' ) ? $site->blog_id : $site['blog_id'];
-						switch_to_blog( $blog_id );
-						// Set meaningful defaults for other sites in the network.
-						$this->set_default_options();
-						// Switch back to original blog. See: https://codex.wordpress.org/Function_Reference/restore_current_blog
-						restore_current_blog();
-					}
-				} else {
-					// Set meaningful defaults for this site.
-					$this->set_default_options();
-				}
-				// Update version to reflect this change has been made.
-				update_option( 'auth_version', $update_if_older_than );
+			// Get current version.
+			$needs_updating = false;
+			if ( is_multisite() ) {
+				$auth_version = get_blog_option( BLOG_ID_CURRENT_SITE, 'auth_version' );
+			} else {
+				$auth_version = get_option( 'auth_version' );
 			}
 
 			// Update: migrate user lists to own options (addresses concurrency
@@ -6012,7 +6044,6 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			// changes them from the multisite panel, the dashboard widget, or
 			// the plugin options page.
 			$update_if_older_than = 20140709;
-			$auth_version = get_option( 'auth_version' );
 			if ( $auth_version === false || intval( $auth_version ) < $update_if_older_than ) {
 				// Copy single site user lists to new options (if they exist).
 				$auth_settings = get_option( 'auth_settings' );
@@ -6051,16 +6082,106 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 					}
 				}
 				// Update version to reflect this change has been made.
-				update_option( 'auth_version', $update_if_older_than );
+				$auth_version = $update_if_older_than;
+				$needs_updating = true;
+			}
+
+			// Update: Set default values for newly added options (forgot to do
+			// this, so some users are getting debug log notices about undefined
+			// indexes in $auth_settings).
+			$update_if_older_than = 20160831;
+			if ( $auth_version === false || intval( $auth_version ) < $update_if_older_than ) {
+				// Provide default values for any $auth_settings options that don't exist.
+				if ( is_multisite() ) {
+					// Get all blog ids
+					$sites = function_exists( 'get_sites' ) ? get_sites() : wp_get_sites( array( 'limit' => PHP_INT_MAX ) );
+					foreach ( $sites as $site ) {
+						$blog_id = function_exists( 'get_sites' ) ? $site->blog_id : $site['blog_id'];
+						switch_to_blog( $blog_id );
+						// Set meaningful defaults for other sites in the network.
+						$this->set_default_options();
+						// Switch back to original blog. See: https://codex.wordpress.org/Function_Reference/restore_current_blog
+						restore_current_blog();
+					}
+				} else {
+					// Set meaningful defaults for this site.
+					$this->set_default_options();
+				}
+				// Update version to reflect this change has been made.
+				$auth_version = $update_if_older_than;
+				$needs_updating = true;
+			}
+
+			// Update: Migrate LDAP passwords encrypted with mcrypt since mcrypt is
+			// deprecated as of PHP 7.1. Use openssl library instead.
+			$update_if_older_than = 20170510;
+			if ( $auth_version === false || intval( $auth_version ) < $update_if_older_than ) {
+				if ( is_multisite() ) {
+					// Reencrypt LDAP passwords in each site in the network.
+					$sites = function_exists( 'get_sites' ) ? get_sites() : wp_get_sites( array( 'limit' => PHP_INT_MAX ) );
+					foreach ( $sites as $site ) {
+						$blog_id = function_exists( 'get_sites' ) ? $site->blog_id : $site['blog_id'];
+						$auth_settings = get_blog_option( $blog_id, 'auth_settings', array() );
+						if ( array_key_exists( 'ldap_password', $auth_settings ) && strlen( $auth_settings['ldap_password'] ) > 0 ) {
+							$plaintext_ldap_password = $this->decrypt( $auth_settings['ldap_password'], 'mcrypt' );
+							$auth_settings['ldap_password'] = $this->encrypt( $plaintext_ldap_password );
+							update_blog_option( $blog_id, 'auth_settings', $auth_settings );
+						}
+					}
+				} else {
+					// Reencrypt LDAP password on this single-site install.
+					$auth_settings = get_option( 'auth_settings', array() );
+					if ( array_key_exists( 'ldap_password', $auth_settings ) && strlen( $auth_settings['ldap_password'] ) > 0 ) {
+						$plaintext_ldap_password = $this->decrypt( $auth_settings['ldap_password'], 'mcrypt' );
+						$auth_settings['ldap_password'] = $this->encrypt( $plaintext_ldap_password );
+						update_option( 'auth_settings', $auth_settings );
+					}
+				}
+				// Update version to reflect this change has been made.
+				$auth_version = $update_if_older_than;
+				$needs_updating = true;
+			}
+
+			// Update: Migrate LDAP passwords encrypted with mcrypt since mcrypt is
+			// deprecated as of PHP 7.1. Use openssl library instead.
+			// Note: Forgot to update the auth_multisite_settings ldap password! Do it here.
+			$update_if_older_than = 20170511;
+			if ( $auth_version === false || intval( $auth_version ) < $update_if_older_than ) {
+				if ( is_multisite() ) {
+					// Reencrypt LDAP password in network (multisite) options.
+					$auth_multisite_settings = get_blog_option( BLOG_ID_CURRENT_SITE, 'auth_multisite_settings', array() );
+					if ( array_key_exists( 'ldap_password', $auth_multisite_settings ) && strlen( $auth_multisite_settings['ldap_password'] ) > 0 ) {
+						$plaintext_ldap_password = $this->decrypt( $auth_multisite_settings['ldap_password'], 'mcrypt' );
+						$auth_multisite_settings['ldap_password'] = $this->encrypt( $plaintext_ldap_password );
+						update_blog_option( BLOG_ID_CURRENT_SITE, 'auth_multisite_settings', $auth_multisite_settings );
+					}
+				}
+				// Update version to reflect this change has been made.
+				$auth_version = $update_if_older_than;
+				$needs_updating = true;
 			}
 
 			// // Update: TEMPLATE
 			// $update_if_older_than = YYYYMMDD;
-			// $auth_version = get_option( 'auth_version' );
 			// if ( $auth_version === false || intval( $auth_version ) < $update_if_older_than ) {
-			//  UPDATE CODE HERE
-			//  update_option( 'auth_version', $update_if_older_than );
+			// 	UPDATE CODE HERE
+			// 	// Update version to reflect this change has been made.
+			// 	$auth_version = $update_if_older_than;
+			// 	$needs_updating = true;
 			// }
+
+			// Save new version number if we performed any updates.
+			if ( $needs_updating ) {
+				if ( is_multisite() ) {
+					$sites = function_exists( 'get_sites' ) ? get_sites() : wp_get_sites( array( 'limit' => PHP_INT_MAX ) );
+					foreach ( $sites as $site ) {
+						$blog_id = function_exists( 'get_sites' ) ? $site->blog_id : $site['blog_id'];
+						update_blog_option( $blog_id, 'auth_version', $auth_version );
+					}
+				} else {
+					update_option( 'auth_version', $auth_version );
+				}
+			}
 		}
 
 	}
