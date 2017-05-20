@@ -3,7 +3,7 @@
 Plugin Name: Authorizer
 Plugin URI: https://github.com/uhm-coe/authorizer
 Description: Authorizer limits login attempts, restricts access to specified users, and authenticates against external sources (e.g., Google, LDAP, or CAS).
-Version: 2.6.10
+Version: 2.6.11
 Author: Paul Ryan
 Author URI: http://www.linkedin.com/in/paulrryan/
 Text Domain: authorizer
@@ -1142,7 +1142,14 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				file_put_contents( $cacert_path, $cacert_contents );
 			}
 			phpCAS::setCasServerCACert( $cacert_path );
-			phpCAS::setFixedServiceURL( site_url( '/wp-login.php?external=cas' ) );
+
+			// Set the CAS service URL (including the redirect URL for WordPress when it comes back from CAS).
+			$cas_service_url = site_url( '/wp-login.php?external=cas' );
+			$login_querystring = array(); parse_str( $_SERVER['QUERY_STRING'], $login_querystring );
+			if ( isset( $login_querystring['redirect_to'] ) ) {
+				$cas_service_url .= '&redirect_to=' . urlencode( $login_querystring['redirect_to'] );
+			}
+			phpCAS::setFixedServiceURL( $cas_service_url );
 
 			// Authenticate against CAS
 			try {
@@ -1150,17 +1157,13 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			} catch ( CAS_AuthenticationException $e ) {
 				// CAS server threw an error in isAuthenticated(), potentially because
 				// the cached ticket is outdated. Try renewing the authentication.
-				try {
-					phpCAS::renewAuthentication();
-				} catch ( CAS_AuthenticationException $e ) {
-					error_log( __( 'CAS server returned an Authentication Exception. Details:', 'authorizer' ) );
-					error_log( print_r( $e, true ) );
+				error_log( __( 'CAS server returned an Authentication Exception. Details:', 'authorizer' ) );
+				error_log( print_r( $e, true ) );
 
-					// CAS server is throwing errors on this login, so try logging the
-					// user out of CAS and redirecting them to the login page.
-					phpCAS::logoutWithRedirectService( wp_login_url() );
-					die();
-				}
+				// CAS server is throwing errors on this login, so try logging the
+				// user out of CAS and redirecting them to the login page.
+				phpCAS::logoutWithRedirectService( wp_login_url() );
+				die();
 			}
 
 			// Get username (as specified by the CAS server).
@@ -1446,7 +1449,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 					phpCAS::handleLogoutRequests( true, array( $auth_settings['cas_host'] ) );
 				}
 				if ( phpCAS::isAuthenticated() ) {
-					phpCAS::logoutWithRedirectService( get_option( 'siteurl' ) );
+					phpCAS::logoutWithRedirectService( site_url( '/' ) );
 				}
 			}
 
