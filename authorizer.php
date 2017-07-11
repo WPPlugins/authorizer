@@ -3,7 +3,7 @@
 Plugin Name: Authorizer
 Plugin URI: https://github.com/uhm-coe/authorizer
 Description: Authorizer limits login attempts, restricts access to specified users, and authenticates against external sources (e.g., Google, LDAP, or CAS).
-Version: 2.6.13
+Version: 2.6.14
 Author: Paul Ryan
 Author URI: http://www.linkedin.com/in/paulrryan/
 Text Domain: authorizer
@@ -174,11 +174,6 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			if ( is_multisite() ) {
 				// Add network admin options page (global settings for all sites)
 				add_action( 'network_admin_menu', array( $this, 'network_admin_menu' ) );
-			}
-
-			// Create login cookie (used by google login)
-			if ( ! isset( $_COOKIE['login_unique'] ) ) {
-				setcookie( 'login_unique', $this->get_cookie_value(), time()+1800, '/', defined( 'COOKIE_DOMAIN' ) ? COOKIE_DOMAIN : '' );
 			}
 
 			// Remove user from authorizer lists when that user is deleted in WordPress.
@@ -5630,6 +5625,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 					$this->cookie_value = $_COOKIE['login_unique'];
 				} else {
 					$this->cookie_value = md5( rand() );
+					setcookie( 'login_unique', $this->cookie_value, time()+1800, '/', defined( 'COOKIE_DOMAIN' ) ? COOKIE_DOMAIN : '' );
 				}
 			}
 			return $this->cookie_value;
