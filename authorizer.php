@@ -3,7 +3,7 @@
 Plugin Name: Authorizer
 Plugin URI: https://github.com/uhm-coe/authorizer
 Description: Authorizer limits login attempts, restricts access to specified users, and authenticates against external sources (e.g., Google, LDAP, or CAS).
-Version: 2.7.0
+Version: 2.7.1
 Author: Paul Ryan
 Author URI: http://www.linkedin.com/in/paulrryan/
 Text Domain: authorizer
@@ -2058,7 +2058,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		 * @return null
 		 */
 		function ensure_wordpress_user_in_approved_list_on_login( $user_login, $user ) {
-			$this->add_user_to_authorizer_when_created( $user->user_email, $user->user_registered, $user->user_roles );
+			$this->add_user_to_authorizer_when_created( $user->user_email, $user->user_registered, $user->roles );
 		}
 
 
@@ -3235,7 +3235,8 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			}
 
 			// Don't perform Authorizer updates if we have a WordPress error.
-			if ( ! empty( $errors->get_error_codes() ) ) {
+			$errors_on_user_update = $errors->get_error_codes();
+			if ( ! empty( $errors_on_user_update ) ) {
 				return;
 			}
 
@@ -6019,7 +6020,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		 */
 		function add_existing_user_to_authorizer_when_created( $user_id, $role = array(), $newuser_key = '' ) {
 			$user = get_user_by( 'id', $user_id );
-			$this->add_user_to_authorizer_when_created( $user->user_email, $user->user_registered, $user->user_roles, $role );
+			$this->add_user_to_authorizer_when_created( $user->user_email, $user->user_registered, $user->roles, $role );
 		}
 
 
@@ -6036,7 +6037,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		 */
 		function add_existing_user_to_authorizer_when_created_noconfirmation( $user_id, $result ) {
 			$user = get_user_by( 'id', $user_id );
-			$this->add_user_to_authorizer_when_created( $user->user_email, $user->user_registered, $user->user_roles );
+			$this->add_user_to_authorizer_when_created( $user->user_email, $user->user_registered, $user->roles );
 		}
 
 
@@ -6071,7 +6072,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		 */
 		function add_new_user_to_authorizer_when_created_single_site( $user_id, $notify ) {
 			$user = get_user_by( 'id', $user_id );
-			$this->add_user_to_authorizer_when_created( $user->user_email, $user->user_registered, $user->user_roles );
+			$this->add_user_to_authorizer_when_created( $user->user_email, $user->user_registered, $user->roles );
 		}
 
 
