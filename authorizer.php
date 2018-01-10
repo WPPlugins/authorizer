@@ -3,7 +3,7 @@
 Plugin Name: Authorizer
 Plugin URI: https://github.com/uhm-coe/authorizer
 Description: Authorizer limits login attempts, restricts access to specified users, and authenticates against external sources (e.g., Google, LDAP, or CAS).
-Version: 2.6.23
+Version: 2.7.0
 Author: Paul Ryan
 Author URI: http://www.linkedin.com/in/paulrryan/
 Text Domain: authorizer
@@ -60,11 +60,23 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 	 */
 	class WP_Plugin_Authorizer {
 
+		/**
+		 * Properties.
+		 */
+		public $current_site_blog_id = 1;
 
 		/**
 		 * Constructor.
 		 */
 		public function __construct() {
+			// Save reference to current blog id in the network (support deprecated
+			// constant BLOGID_CURRENT_SITE).
+			if ( defined( 'BLOG_ID_CURRENT_SITE' ) ) {
+				$this->current_site_blog_id = BLOG_ID_CURRENT_SITE;
+			} elseif ( defined( 'BLOGID_CURRENT_SITE' ) ) { // deprecated.
+				$this->current_site->blog_id = BLOGID_CURRENT_SITE;
+			}
+
 			// Installation and uninstallation hooks.
 			register_activation_hook( __FILE__, array( $this, 'activate' ) );
 			register_deactivation_hook( __FILE__, array( $this, 'deactivate' ) );
@@ -115,8 +127,10 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			add_action( 'admin_init', array( $this, 'page_init' ) );
 
 			// Update user role in approved list if it's changed in the WordPress edit user page.
-			add_action( 'edit_user_profile_update', array( $this, 'edit_user_profile_update_role' ) );
-			add_action( 'personal_options_update', array( $this, 'edit_user_profile_update_role' ) );
+			add_action( 'user_profile_update_errors', array( $this, 'edit_user_profile_update_role' ), 10, 3 );
+
+			// Update user email in approved list if it's changed in the WordPress edit user page.
+			add_filter( 'send_email_change_email', array( $this, 'edit_user_profile_update_email' ), 10, 3 );
 
 			// Enqueue javascript and css on the plugin's options page, the
 			// dashboard (for the widget), and the network admin.
@@ -158,6 +172,9 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			// ajax verify google login
 			add_action( 'wp_ajax_process_google_login', array( $this, 'ajax_process_google_login' ) );
 			add_action( 'wp_ajax_nopriv_process_google_login', array( $this, 'ajax_process_google_login' ) );
+
+			// ajax refresh approved user list
+			add_action( 'wp_ajax_refresh_approved_user_list', array( $this, 'ajax_refresh_approved_user_list' ) );
 
 			// Add dashboard widget so instructors can add/edit users with access.
 			// Hint: For Multisite Network Admin Dashboard use wp_network_dashboard_setup instead of wp_dashboard_setup.
@@ -220,7 +237,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			if ( is_multisite() && isset( $_GET['networkwide'] ) && $_GET['networkwide'] == 1 ) {
 
 				// Add super admins to the multisite approved list.
-				$auth_multisite_settings_access_users_approved = get_blog_option( BLOG_ID_CURRENT_SITE, 'auth_multisite_settings_access_users_approved', array() );
+				$auth_multisite_settings_access_users_approved = get_blog_option( $this->current_site_blog_id, 'auth_multisite_settings_access_users_approved', array() );
 				$should_update_auth_multisite_settings_access_users_approved = false;
 				foreach ( get_super_admins() as $super_admin ) {
 					$user = get_user_by( 'login', $super_admin );
@@ -237,7 +254,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 					}
 				}
 				if ( $should_update_auth_multisite_settings_access_users_approved ) {
-					update_blog_option( BLOG_ID_CURRENT_SITE, 'auth_multisite_settings_access_users_approved', $auth_multisite_settings_access_users_approved );
+					update_blog_option( $this->current_site_blog_id, 'auth_multisite_settings_access_users_approved', $auth_multisite_settings_access_users_approved );
 				}
 
 				// Run plugin activation on each site in the network.
@@ -272,7 +289,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		 */
 		private function add_wp_users_to_approved_list() {
 			// Add current WordPress users to the approved list.
-			$auth_multisite_settings_access_users_approved = is_multisite() ? get_blog_option( BLOG_ID_CURRENT_SITE, 'auth_multisite_settings_access_users_approved', array() ) : array();
+			$auth_multisite_settings_access_users_approved = is_multisite() ? get_blog_option( $this->current_site_blog_id, 'auth_multisite_settings_access_users_approved', array() ) : array();
 			$auth_settings_access_users_pending = $this->get_plugin_option( 'access_users_pending', SINGLE_ADMIN );
 			$auth_settings_access_users_approved = $this->get_plugin_option( 'access_users_approved', SINGLE_ADMIN );
 			$auth_settings_access_users_blocked = $this->get_plugin_option( 'access_users_blocked', SINGLE_ADMIN );
@@ -1461,7 +1478,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 					// Restrict logout request origin to the CAS server only (prevent DDOS).
 					phpCAS::handleLogoutRequests( true, array( $auth_settings['cas_host'] ) );
 				}
-				if ( phpCAS::isAuthenticated() ) {
+				if ( phpCAS::isAuthenticated() || phpCAS::isInitialized() ) {
 					// Redirect to home page, or specified page if it's been provided.
 					$redirect_to = site_url( '/' );
 					if ( array_key_exists( 'redirect_to', $_REQUEST ) && filter_var( $_REQUEST['redirect_to'], FILTER_VALIDATE_URL ) !== false ) {
@@ -2161,11 +2178,12 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			wp_enqueue_script(
 				'authorizer',
 				plugins_url( 'js/authorizer.js', __FILE__ ),
-				array( 'jquery-effects-shake' ), '2.3.2', true
+				array( 'jquery-effects-shake' ), '2.7.0', true
 			);
 			wp_localize_script( 'authorizer', 'auth_L10n', array(
 				'baseurl' => get_bloginfo( 'url' ),
 				'saved' => esc_html__( 'Saved', 'authorizer' ),
+				'duplicate' => esc_html__( 'Duplicate', 'authorizer' ),
 				'failed' => esc_html__( 'Failed', 'authorizer' ),
 				'local_wordpress_user' => esc_html__( 'Local WordPress user', 'authorizer' ),
 				'block_ban_user' => esc_html__( 'Block/Ban user', 'authorizer' ),
@@ -2174,7 +2192,18 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				'save_changes' => esc_html__( 'Save Changes', 'authorizer' ),
 				'private_pages' => esc_html__( 'Private Pages', 'authorizer' ),
 				'public_pages' => esc_html__( 'Public Pages', 'authorizer' ),
+				'first_page' => esc_html__( 'First page' ),
+				'previous_page' => esc_html__( 'Previous page' ),
+				'next_page' => esc_html__( 'Next page' ),
+				'last_page' => esc_html__( 'Last page' ),
+				'is_network_admin' => is_network_admin(),
 			));
+
+			wp_enqueue_script(
+				'jquery-autogrow-textarea',
+				plugins_url( 'vendor/jquery.autogrow-textarea/jquery.autogrow-textarea.js', __FILE__ ),
+				array( 'jquery' ), '2.7.0', true
+			);
 
 			wp_enqueue_script(
 				'jquery.multi-select',
@@ -2182,7 +2211,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				array( 'jquery' ), '1.8', true
 			);
 
-			wp_register_style( 'authorizer-css', plugins_url( 'css/authorizer.css', __FILE__ ), array(), '2.3.2' );
+			wp_register_style( 'authorizer-css', plugins_url( 'css/authorizer.css', __FILE__ ), array(), '2.7.0' );
 			wp_enqueue_style( 'authorizer-css' );
 
 			wp_register_style( 'jquery-multi-select-css', plugins_url( 'vendor/jquery.multi-select/css/multi-select.css', __FILE__ ), array(), '1.8' );
@@ -2509,7 +2538,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			);
 			add_settings_field(
 				'auth_settings_ldap_tls', // HTML element ID
-				__( 'Secure Connection (TLS)', 'authorizer' ), // HTML element Title
+				__( 'Use TLS', 'authorizer' ), // HTML element Title
 				array( $this, 'print_checkbox_ldap_tls' ), // Callback (echos form element)
 				'authorizer', // Page this setting is shown on (slug)
 				'auth_settings_external' // Section this setting is shown on
@@ -2617,6 +2646,27 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				'auth_settings_advanced_usermeta', // HTML element ID
 				__( 'Show custom usermeta in user list', 'authorizer' ), // HTML element Title
 				array( $this, 'print_select_auth_advanced_usermeta' ), // Callback (echos form element)
+				'authorizer', // Page this setting is shown on (slug)
+				'auth_settings_advanced' // Section this setting is shown on
+			);
+			add_settings_field(
+				'auth_settings_advanced_users_per_page', // HTML element ID
+				__( 'Number of users per page', 'authorizer' ), // HTML element Title
+				array( $this, 'print_text_auth_advanced_users_per_page' ), // Callback (echos form element)
+				'authorizer', // Page this setting is shown on (slug)
+				'auth_settings_advanced' // Section this setting is shown on
+			);
+			add_settings_field(
+				'auth_settings_advanced_users_sort_by', // HTML element ID
+				__( 'Approved users sort method', 'authorizer' ), // HTML element Title
+				array( $this, 'print_select_auth_advanced_users_sort_by' ), // Callback (echos form element)
+				'authorizer', // Page this setting is shown on (slug)
+				'auth_settings_advanced' // Section this setting is shown on
+			);
+			add_settings_field(
+				'auth_settings_advanced_users_sort_order', // HTML element ID
+				__( 'Approved users sort order', 'authorizer' ), // HTML element Title
+				array( $this, 'print_select_auth_advanced_users_sort_order' ), // Callback (echos form element)
 				'authorizer', // Page this setting is shown on (slug)
 				'auth_settings_advanced' // Section this setting is shown on
 			);
@@ -2839,6 +2889,15 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			if ( ! array_key_exists( 'advanced_usermeta', $auth_settings ) ) {
 				$auth_settings['advanced_usermeta'] = '';
 			}
+			if ( ! array_key_exists( 'advanced_users_per_page', $auth_settings ) ) {
+				$auth_settings['advanced_users_per_page'] = 20;
+			}
+			if ( ! array_key_exists( 'advanced_users_sort_by', $auth_settings ) ) {
+				$auth_settings['advanced_users_sort_by'] = 'created';
+			}
+			if ( ! array_key_exists( 'advanced_users_sort_order', $auth_settings ) ) {
+				$auth_settings['advanced_users_sort_order'] = 'asc';
+			}
 			if ( ! array_key_exists( 'advanced_widget_enabled', $auth_settings ) ) {
 				$auth_settings['advanced_widget_enabled'] = '1';
 			}
@@ -2854,7 +2913,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 
 			// Multisite defaults.
 			if ( is_multisite() ) {
-				$auth_multisite_settings = get_blog_option( BLOG_ID_CURRENT_SITE, 'auth_multisite_settings', array() );
+				$auth_multisite_settings = get_blog_option( $this->current_site_blog_id, 'auth_multisite_settings', array() );
 
 				if ( $auth_multisite_settings === FALSE ) {
 					$auth_multisite_settings = array();
@@ -2864,7 +2923,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 					$auth_multisite_settings['multisite_override'] = '';
 				}
 				// Access Lists Defaults.
-				$auth_multisite_settings_access_users_approved = get_blog_option( BLOG_ID_CURRENT_SITE, 'auth_multisite_settings_access_users_approved' );
+				$auth_multisite_settings_access_users_approved = get_blog_option( $this->current_site_blog_id, 'auth_multisite_settings_access_users_approved' );
 				if ( $auth_multisite_settings_access_users_approved === FALSE ) {
 					$auth_multisite_settings_access_users_approved = array();
 				}
@@ -2984,12 +3043,21 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				if ( ! array_key_exists( 'advanced_hide_wp_login', $auth_multisite_settings ) ) {
 					$auth_multisite_settings['advanced_hide_wp_login'] = '';
 				}
+				if ( ! array_key_exists( 'advanced_users_per_page', $auth_multisite_settings ) ) {
+					$auth_multisite_settings['advanced_users_per_page'] = 20;
+				}
+				if ( ! array_key_exists( 'advanced_users_sort_by', $auth_multisite_settings ) ) {
+					$auth_multisite_settings['advanced_users_sort_by'] = 'created';
+				}
+				if ( ! array_key_exists( 'advanced_users_sort_order', $auth_multisite_settings ) ) {
+					$auth_multisite_settings['advanced_users_sort_order'] = 'asc';
+				}
 				if ( ! array_key_exists( 'advanced_widget_enabled', $auth_multisite_settings ) ) {
 					$auth_multisite_settings['advanced_widget_enabled'] = '1';
 				}
 				// Save default network options to database.
-				update_blog_option( BLOG_ID_CURRENT_SITE, 'auth_multisite_settings', $auth_multisite_settings );
-				update_blog_option( BLOG_ID_CURRENT_SITE, 'auth_multisite_settings_access_users_approved', $auth_multisite_settings_access_users_approved );
+				update_blog_option( $this->current_site_blog_id, 'auth_multisite_settings', $auth_multisite_settings );
+				update_blog_option( $this->current_site_blog_id, 'auth_multisite_settings_access_users_approved', $auth_multisite_settings_access_users_approved );
 			}
 
 			return $auth_settings;
@@ -3121,6 +3189,19 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			// Sanitize Hide WordPress logins (checkbox: value can only be '1' or empty string)
 			$auth_settings['advanced_hide_wp_login'] = array_key_exists( 'advanced_hide_wp_login', $auth_settings ) && strlen( $auth_settings['advanced_hide_wp_login'] ) > 0 ? '1' : '';
 
+			// Sanitize Users per page (text: value can only int from 1 to MAX_INT)
+			$auth_settings['advanced_users_per_page'] = array_key_exists( 'advanced_users_per_page', $auth_settings ) && intval( $auth_settings['advanced_users_per_page'] ) > 0 ? intval( $auth_settings['advanced_users_per_page'] ) : 1;
+
+			// Sanitize Sort users by (select: value can be 'email', 'role', 'date_added', 'created')
+			if ( ! isset( $auth_settings['advanced_users_sort_by'] ) || ! in_array( $auth_settings['advanced_users_sort_by'], array( 'email', 'role', 'date_added', 'created' ) ) ) {
+				$auth_settings['advanced_users_sort_by'] = 'created';
+			}
+
+			// Sanitize Sort users order (select: value can be 'asc', 'desc')
+			if ( ! isset( $auth_settings['advanced_users_sort_order'] ) || ! in_array( $auth_settings['advanced_users_sort_order'], array( 'asc', 'desc' ) ) ) {
+				$auth_settings['advanced_users_sort_order'] = 'asc';
+			}
+
 			// Sanitize Show Dashboard Widget (checkbox: value can only be '1' or empty string)
 			$auth_settings['advanced_widget_enabled'] = array_key_exists( 'advanced_widget_enabled', $auth_settings ) && strlen( $auth_settings['advanced_widget_enabled'] ) > 0 ? '1' : '';
 
@@ -3133,41 +3214,136 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 
 		/**
 		 * Keep authorizer approved users' roles in sync with WordPress roles
-		 * if someone changes the role via the WordPress Edit User options page.
+		 * if someone changes the role via the WordPress Edit User page
+		 * (wp-admin/user-edit.php or wp-admin/profile.php).
 		 *
-		 * @action edit_user_profile_update
-		 * @ref https://codex.wordpress.org/Plugin_API/Action_Reference/edit_user_profile_update
-		 * @param int     $user_id The user ID of the user being edited
-
-		 * @action personal_options_update
-		 * @ref https://codex.wordpress.org/Plugin_API/Action_Reference/personal_options_update
-		 * @param int     $user_id The user ID of the user being edited
+		 * @action user_profile_update_errors
+		 * @ref https://developer.wordpress.org/reference/hooks/user_profile_update_errors/
+		 * @param WP_Error  &$errors  Errors object to add any custom errors to
+		 * @param bool      $update   True if updating existing user, false if saving a new one
+		 * @param stdClass  &$user    Object with changes to WP_User object for user being edited
 		 */
-		function edit_user_profile_update_role( $user_id ) {
-			if ( ! current_user_can( 'edit_user', $user_id ) ) {
+		function edit_user_profile_update_role( &$errors, $update, &$user ) {
+			// Do nothing if we're not updating role.
+			if ( ! property_exists( $user, 'role' ) ) {
+				return;
+			}
+
+			// Safety check; will likely not fire if we reach this function.
+			if ( ! current_user_can( 'edit_user', $user->ID ) ) {
+				return;
+			}
+
+			// Don't perform Authorizer updates if we have a WordPress error.
+			if ( ! empty( $errors->get_error_codes() ) ) {
+				return;
+			}
+
+			// Get original user object (fail if not a real WordPress user).
+			$userdata = get_userdata( $user->ID );
+			if ( ! $userdata ) {
 				return;
 			}
 
 			// If user is in approved list, update his/her associated role.
-			$wp_user = get_user_by( 'id', $user_id );
-			if ( $this->is_email_in_list( $wp_user->get( 'user_email' ), 'approved' ) ) {
+			if ( $this->is_email_in_list( $userdata->user_email, 'approved' ) ) {
 				$auth_settings_access_users_approved = $this->sanitize_user_list( $this->get_plugin_option( 'access_users_approved', SINGLE_ADMIN ) );
-				// Find approved user and sync with the corresponding WP_User.
-				foreach ( $auth_settings_access_users_approved as $key => $user ) {
-					if ( 0 === strcasecmp( $user['email'], $wp_user->user_email ) ) {
-						// Sync user role.
-						if ( array_key_exists( 'role', $_REQUEST ) ) {
-							$auth_settings_access_users_approved[$key]['role'] = $_REQUEST['role'];
-						}
-						// Sync email address.
-						if ( array_key_exists( 'email', $_REQUEST ) ) {
-							$auth_settings_access_users_approved[$key]['email'] = $this->lowercase( $_REQUEST['email'] );
-						}
+				foreach ( $auth_settings_access_users_approved as $key => $check_user ) {
+					if ( 0 === strcasecmp( $check_user['email'], $userdata->user_email ) ) {
+						$auth_settings_access_users_approved[$key]['role'] = $user->role;
 					}
 				}
-
 				update_option( 'auth_settings_access_users_approved', $auth_settings_access_users_approved );
 			}
+		}
+
+
+		/**
+		 * Sync any email address changes to WordPress accounts to the corresponding
+		 * entry in the Authorizer approved list.
+		 *
+		 * Note: This filter fires in wp_update_user() if the update includes an
+		 * email address change, and fires after all security and integrity checks
+		 * have been performed, so we can simply update the Authorizer approved
+		 * list, changing the email address on the approved entry, and removing any
+		 * existing entries that also have the new email address (duplicates).
+		 *
+		 * @param bool  $send     Whether to send the email.
+		 * @param array $user     The original user array.
+		 * @param array $userdata The updated user array.
+		 */
+		function edit_user_profile_update_email( $send, $user, $userdata ) {
+			// If we're in multisite, update the email on all sites in the network
+			// (and remove from any subsites if it's a network-approved user).
+			if ( is_multisite() ) {
+				// If it's a multisite approved user, sync the email there.
+				$changed_user_is_multisite_user = false;
+				if ( $this->is_email_in_list( $user['user_email'], 'approved', 'multisite' ) ) {
+					$changed_user_is_multisite_user = true;
+					$auth_multisite_settings_access_users_approved = $this->sanitize_user_list(
+						$this->get_plugin_option( 'access_users_approved', MULTISITE_ADMIN )
+					);
+					foreach ( $auth_multisite_settings_access_users_approved as $key => $check_user ) {
+						// Update old user email in approved list to the new email.
+						if ( 0 === strcasecmp( $check_user['email'], $user['user_email'] ) ) {
+							$auth_multisite_settings_access_users_approved[$key]['email'] = $this->lowercase( $userdata['user_email'] );
+						}
+						// If new user email is already in approved list, remove that entry.
+						if ( 0 === strcasecmp( $check_user['email'], $userdata['user_email'] ) ) {
+							unset( $auth_multisite_settings_access_users_approved[$key] );
+						}
+					}
+					update_blog_option( $this->current_site_blog_id, 'auth_multisite_settings_access_users_approved', $auth_multisite_settings_access_users_approved );
+				}
+
+				// Go through all approved lists on individual sites and sync this user there.
+				$sites = function_exists( 'get_sites' ) ? get_sites() : wp_get_sites( array( 'limit' => PHP_INT_MAX ) );
+				foreach ( $sites as $site ) {
+					$updated = false;
+					$blog_id = function_exists( 'get_sites' ) ? $site->blog_id : $site['blog_id'];
+					$auth_settings_access_users_approved = get_blog_option( $blog_id, 'auth_settings_access_users_approved', array() );
+					foreach ( $auth_settings_access_users_approved as $key => $check_user ) {
+						// Update old user email in approved list to the new email.
+						if ( 0 === strcasecmp( $check_user['email'], $user['user_email'] ) ) {
+							// But if the user is already a multisite user, just remove the entry in the subsite.
+							if ( $changed_user_is_multisite_user ) {
+								unset( $auth_settings_access_users_approved[$key] );
+							} else {
+								$auth_settings_access_users_approved[$key]['email'] = $this->lowercase( $userdata['user_email'] );
+							}
+							$updated = true;
+						}
+						// If new user email is already in approved list, remove that entry.
+						if ( 0 === strcasecmp( $check_user['email'], $userdata['user_email'] ) ) {
+							unset( $auth_settings_access_users_approved[$key] );
+							$updated = true;
+						}
+					}
+					if ( $updated ) {
+						update_blog_option( $blog_id, 'auth_settings_access_users_approved', $auth_settings_access_users_approved );
+					}
+				}
+			} else {
+				// In a single site environment, just find the old user in the approved list and update the email.
+				if ( $this->is_email_in_list( $user['user_email'], 'approved' ) ) {
+					$auth_settings_access_users_approved = $this->sanitize_user_list( $this->get_plugin_option( 'access_users_approved', SINGLE_ADMIN ) );
+					foreach ( $auth_settings_access_users_approved as $key => $check_user ) {
+						// Update old user email in approved list to the new email.
+						if ( 0 === strcasecmp( $check_user['email'], $user['user_email'] ) ) {
+							$auth_settings_access_users_approved[$key]['email'] = $this->lowercase( $userdata['user_email'] );
+						}
+						// If new user email is already in approved list, remove that entry.
+						if ( 0 === strcasecmp( $check_user['email'], $userdata['user_email'] ) ) {
+							unset( $auth_settings_access_users_approved[$key] );
+						}
+					}
+					update_option( 'auth_settings_access_users_approved', $auth_settings_access_users_approved );
+				}
+			}
+
+			// We're hooking into this filter merely for its location in the codebase,
+			// so make sure to return the filter value unmodified.
+			return $send;
 		}
 
 
@@ -3229,6 +3405,9 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			$auth_settings_option = $this->get_plugin_option( $option );
 			$auth_settings_option = is_array( $auth_settings_option ) ? $auth_settings_option : array();
 
+			// Render wrapper div (for aligning pager to width of content).
+			?><div class="wrapper_<?php echo $option; ?>"><?php
+
 			// Print option elements.
 			?><ul id="list_auth_settings_access_users_pending" style="margin:0;">
 				<?php if ( count( $auth_settings_option ) > 0 ) : ?>
@@ -3249,6 +3428,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 						<li class="auth-empty"><em><?php _e( 'No pending users', 'authorizer' ); ?></em></li>
 				<?php endif; ?>
 			</ul>
+			</div>
 			<?php
 		}
 
@@ -3260,18 +3440,24 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			$auth_settings_option = $this->get_plugin_option( $option, $admin_mode, 'no override' );
 			$auth_settings_option = is_array( $auth_settings_option ) ? $auth_settings_option : array();
 
-			// Get multisite approved users (add them to top of list, greyed out).
+			// Get multisite approved users (will be added to top of list, greyed out).
 			$auth_override_multisite = $this->get_plugin_option( 'advanced_override_multisite' );
 			$auth_multisite_settings = $this->get_plugin_options( MULTISITE_ADMIN );
 			$auth_settings_option_multisite = array();
 			if (
 				is_multisite() &&
+				! is_network_admin() &&
 				$auth_override_multisite != '1' &&
 				array_key_exists( 'multisite_override', $auth_multisite_settings ) &&
 				$auth_multisite_settings['multisite_override'] === '1'
 			) {
 				$auth_settings_option_multisite = $this->get_plugin_option( $option, MULTISITE_ADMIN, 'allow override' );
 				$auth_settings_option_multisite = is_array( $auth_settings_option_multisite ) ? $auth_settings_option_multisite : array();
+				// Add multisite users to the beginning of the main user array.
+				foreach ( array_reverse( $auth_settings_option_multisite ) as $approved_user ) {
+					$approved_user['multisite_user'] = true;
+					array_unshift( $auth_settings_option, $approved_user );
+				}
 			}
 
 			// Get default role for new user dropdown.
@@ -3282,137 +3468,75 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 
 			// Adjust javascript function prefixes if multisite.
 			$js_function_prefix = $admin_mode === MULTISITE_ADMIN ? 'auth_multisite_' : 'auth_';
-			$multisite_admin_page = $admin_mode === MULTISITE_ADMIN;
+			$is_multisite_admin_page = $admin_mode === MULTISITE_ADMIN;
 
-			?><ul id="list_auth_settings_access_users_approved" style="margin:0;">
-				<?php if ( ! $multisite_admin_page ) :
-					foreach ( $auth_settings_option_multisite as $key => $approved_user ) :
-						if ( empty( $approved_user ) || count( $approved_user ) < 1 ) :
-							continue;
-						endif;
-						$approved_wp_user = get_user_by( 'email', $approved_user['email'] );
-						if ( $approved_wp_user ) :
-							$approved_user['email'] = $approved_wp_user->user_email;
-							$approved_user['role'] = $multisite_admin_page || count( $approved_wp_user->roles ) === 0 ? $approved_user['role'] : array_shift( $approved_wp_user->roles );
-							$approved_user['date_added'] = $approved_wp_user->user_registered;
-							// Get usermeta field from the WordPress user's real usermeta.
-							if ( strlen( $advanced_usermeta ) > 0 ) :
-								if ( strpos( $advanced_usermeta, 'acf___' ) === 0 && class_exists( 'acf' ) ) :
-									// Get ACF Field value for the user
-									$approved_user['usermeta'] = get_field( str_replace('acf___', '', $advanced_usermeta ), 'user_' . $approved_wp_user->ID );
-								else :
-									// Get regular usermeta value for the user.
-									$approved_user['usermeta'] = get_user_meta( $approved_wp_user->ID, $advanced_usermeta, true );
-								endif;
+			// Filter user list to search terms.
+			if ( isset( $_REQUEST['search'] ) && strlen( $_REQUEST['search'] ) > 0 ) {
+				$search_term = $_REQUEST['search'];
+				$auth_settings_option = array_filter( $auth_settings_option, function ( $user ) use ( $search_term ) {
+					return stripos( $user['email'], $search_term ) !== FALSE ||
+						stripos( $user['role'], $search_term ) !== FALSE ||
+						stripos( $user['date_added'], $search_term ) !== FALSE;
+				} );
+			}
 
-								if ( is_array( $approved_user['usermeta'] ) || is_object( $approved_user['usermeta'] ) ) :
-									$approved_user['usermeta'] = serialize( $approved_user['usermeta'] );
-								endif;
-							endif;
-						endif;
-						if ( ! array_key_exists( 'usermeta', $approved_user ) ) :
-							$approved_user['usermeta'] = '';
-						endif; ?>
-						<li>
-							<input type="text" id="auth_multisite_settings_<?php echo $option; ?>_<?php echo $key; ?>" value="<?php echo $approved_user['email']; ?>" readonly="true" class="auth-email auth-multisite-email" />
-							<select id="auth_multisite_settings_<?php echo $option; ?>_<?php echo $key; ?>_role" class="auth-role auth-multisite-role" disabled="disabled">
-								<?php $this->wp_dropdown_permitted_roles( $approved_user['role'] ); ?>
-							</select>
-							<input type="text" id="auth_multisite_settings_<?php echo $option; ?>_<?php echo $key; ?>_date_added" value="<?php echo date( 'M Y', strtotime( $approved_user['date_added'] ) ); ?>" readonly="true" class="auth-date-added auth-multisite-date-added" disabled="disabled" />
-							<?php if ( strlen( $advanced_usermeta ) > 0 ) :
-								$should_show_usermeta_in_text_field = true; // Fallback renderer for usermeta; try to use a select first.
-								if ( strpos( $advanced_usermeta, 'acf___' ) === 0 && class_exists( 'acf' ) ) :
-									$field_object = get_field_object( str_replace('acf___', '', $advanced_usermeta ) );
-									if ( is_array( $field_object ) && array_key_exists( 'type', $field_object ) && $field_object['type'] === 'select' ) :
-										$should_show_usermeta_in_text_field = false; ?>
-										<select id="auth_settings_<?php echo $option; ?>_<?php echo $key; ?>_usermeta" class="auth-usermeta auth-multisite-usermeta" onchange="<?php echo $js_function_prefix; ?>update_usermeta( this );">
-											<option value=""<?php if ( empty( $approved_user['usermeta'] ) ) echo ' selected="selected"'; ?>><?php _e( '-- None --', 'authorizer' ); ?></option>
-											<?php foreach ( $field_object['choices'] as $key => $label ) : ?>
-												<option value="<?php echo $key; ?>"<?php if ( $key === $approved_user['usermeta'] || ( is_array( $approved_user['usermeta'] ) && array_key_exists( get_current_blog_id(), $approved_user['usermeta'] ) && $key === $approved_user['usermeta'][get_current_blog_id()]['meta_value'] ) ) echo ' selected="selected"'; ?>><?php echo $label; ?></option>
-											<?php endforeach; ?>
-										</select>
-									<?php endif; ?>
-								<?php endif; ?>
-								<?php if ( $should_show_usermeta_in_text_field ) : ?>
-									<input type="text" id="auth_multisite_settings_<?php echo $option; ?>_<?php echo $key; ?>_usermeta" value="<?php echo htmlspecialchars( $approved_user['usermeta'], ENT_COMPAT ); ?>" class="auth-usermeta auth-multisite-usermeta" />
-									<a class="button button-small button-primary update-usermeta" id="update_usermeta_<?php echo $key; ?>" onclick="<?php echo $js_function_prefix; ?>update_usermeta( this );" title="Update usermeta"><span class="glyphicon glyphicon-floppy-saved"></span></a>
-								<?php endif; ?>
-							<?php endif; ?>
-							&nbsp;&nbsp;<a title="WordPress Multisite user" class="auth-multisite-user"><span class="glyphicon glyphicon-globe"></span></a>
-						</li>
-					<?php endforeach;
-				endif;
-				foreach ( $auth_settings_option as $key => $approved_user ):
-					$is_current_user = false;
-					$local_user_icon = array_key_exists( 'local_user', $approved_user ) && $approved_user['local_user'] === 'true' ? '&nbsp;<a title="Local WordPress user" class="auth-local-user"><span class="glyphicon glyphicon-user"></span></a>' : '';
+			// Sort user list.
+			$sort_by = $this->get_plugin_option( 'advanced_users_sort_by', SINGLE_ADMIN, 'allow override' ); // email, role, date_added (registered), created (date approved)
+			$sort_order = $this->get_plugin_option( 'advanced_users_sort_order', SINGLE_ADMIN, 'allow override' ); // asc or desc
+			$sort_dimension = array();
+			if ( in_array( $sort_by, array( 'email', 'role', 'date_added' ) ) ) {
+				foreach ( $auth_settings_option as $key => $user ) {
+					if ( $sort_by === 'date_added' ) {
+						$sort_dimension[$key] = date( 'Ymd', strtotime( $user[$sort_by] ) );
+					} else {
+						$sort_dimension[$key] = strtolower( $user[$sort_by] );
+					}
+				}
+				$sort_order = $sort_order == 'asc' ? SORT_ASC : SORT_DESC;
+				array_multisort( $sort_dimension, $sort_order, $auth_settings_option );
+			}
+
+			// Ensure array keys run from 0..max (keys in database will be the original,
+			// index, and removing users will not reorder the array keys of other users).
+			$auth_settings_option = array_values( $auth_settings_option );
+
+			// Get pager params.
+			$total_users = count( $auth_settings_option );
+			$users_per_page = intval( $this->get_plugin_option( 'advanced_users_per_page', SINGLE_ADMIN, 'allow override' ) );
+			$current_page = isset( $_REQUEST['paged'] ) ? intval( $_REQUEST['paged'] ) : 1;
+			$total_pages = ceil( $total_users / $users_per_page );
+			if ( $total_pages < 1 ) {
+				$total_pages = 1;
+			}
+
+			// Make sure current_page is between 1 and max pages.
+			if ( $current_page < 1 ) {
+				$current_page = 1;
+			} else if ( $current_page > $total_pages ) {
+				$current_page = $total_pages;
+			}
+
+			// Render wrapper div (for aligning pager to width of content).
+			?><div class="wrapper_<?php echo $option; ?>"><?php
+
+			// Render pager.
+			$this->render_user_pager( $current_page, $users_per_page, $total_users, 'top' );
+
+			// Render user list.
+			?><ul id="list_auth_settings_access_users_approved" class="<?php echo strlen( $advanced_usermeta ) > 0 ? 'has-usermeta' : ''; ?>"><?php
+				$offset = ( $current_page - 1 ) * $users_per_page;
+				$max = min( $offset + $users_per_page, count( $auth_settings_option ) );
+				for ( $key = $offset; $key < $max; $key++ ) :
+					$approved_user = $auth_settings_option[$key];
 					if ( empty( $approved_user ) || count( $approved_user ) < 1 ) :
 						continue;
 					endif;
-					$approved_wp_user = get_user_by( 'email', $approved_user['email'] );
-					if ( $approved_wp_user ) :
-						$approved_user['email'] = $approved_wp_user->user_email;
-						$approved_user['role'] = $multisite_admin_page || count( $approved_wp_user->roles ) === 0 ? $approved_user['role'] : array_shift( $approved_wp_user->roles );
-						$approved_user['date_added'] = $approved_wp_user->user_registered;
-						$approved_user['is_wp_user'] = true;
-						$is_current_user = $approved_wp_user->ID === get_current_user_id();
-						// Get usermeta field from the WordPress user's real usermeta.
-						if ( strlen( $advanced_usermeta ) > 0 ) :
-							if ( strpos( $advanced_usermeta, 'acf___' ) === 0 && class_exists( 'acf' ) ) :
-								// Get ACF Field value for the user
-								$approved_user['usermeta'] = get_field( str_replace('acf___', '', $advanced_usermeta ), 'user_' . $approved_wp_user->ID );
-							else :
-								// Get regular usermeta value for the user.
-								$approved_user['usermeta'] = get_user_meta( $approved_wp_user->ID, $advanced_usermeta, true );
-							endif;
+					$this->render_user_element( $approved_user, $key, $option, $admin_mode, $advanced_usermeta );
+				endfor; ?>
+			</ul><?php
 
-							if ( is_array( $approved_user['usermeta'] ) || is_object( $approved_user['usermeta'] ) ) :
-								$approved_user['usermeta'] = serialize( $approved_user['usermeta'] );
-							endif;
-						endif;
-					else :
-						$approved_user['is_wp_user'] = false;
-					endif;
-					if ( ! array_key_exists( 'usermeta', $approved_user ) ) :
-						$approved_user['usermeta'] = '';
-					endif; ?>
-					<li>
-						<input type="text" id="auth_settings_<?php echo $option; ?>_<?php echo $key; ?>" value="<?php echo $approved_user['email']; ?>" readonly="true" class="auth-email" />
-						<select id="auth_settings_<?php echo $option; ?>_<?php echo $key; ?>_role" class="auth-role" onchange="<?php echo $js_function_prefix; ?>change_role( this );">
-							<?php $disable_input = $is_current_user ? 'disabled' : null; ?>
-							<?php $this->wp_dropdown_permitted_roles( $approved_user['role'], $disable_input, $admin_mode ); ?>
-						</select>
-						<input type="text" id="auth_settings_<?php echo $option; ?>_<?php echo $key; ?>_date_added" value="<?php echo date( 'M Y', strtotime( $approved_user['date_added'] ) ); ?>" readonly="true" class="auth-date-added" />
-						<?php if ( strlen( $advanced_usermeta ) > 0 ) :
-							$should_show_usermeta_in_text_field = true; // Fallback renderer for usermeta; try to use a select first.
-							if ( strpos( $advanced_usermeta, 'acf___' ) === 0 && class_exists( 'acf' ) ) :
-								$field_object = get_field_object( str_replace('acf___', '', $advanced_usermeta ) );
-								if ( is_array( $field_object ) && array_key_exists( 'type', $field_object ) && $field_object['type'] === 'select' ) :
-									$should_show_usermeta_in_text_field = false; ?>
-									<select id="auth_settings_<?php echo $option; ?>_<?php echo $key; ?>_usermeta" class="auth-usermeta" onchange="<?php echo $js_function_prefix; ?>update_usermeta( this );" >
-										<option value=""<?php if ( empty( $approved_user['usermeta'] ) ) echo ' selected="selected"'; ?>><?php _e( '-- None --', 'authorizer' ); ?></option>
-										<?php foreach ( $field_object['choices'] as $key => $label ) : ?>
-											<option value="<?php echo $key; ?>"<?php if ( $key === $approved_user['usermeta'] || ( is_array( $approved_user['usermeta'] ) && $key === $approved_user['usermeta']['meta_value'] ) ) echo ' selected="selected"'; ?>><?php echo $label; ?></option>
-										<?php endforeach; ?>
-									</select>
-								<?php endif; ?>
-							<?php endif; ?>
-							<?php if ( $should_show_usermeta_in_text_field ) : ?>
-								<input type="text" id="auth_settings_<?php echo $option; ?>_<?php echo $key; ?>_usermeta" value="<?php echo htmlspecialchars( $approved_user['usermeta'], ENT_COMPAT ); ?>" class="auth-usermeta" />
-								<a class="button button-small button-primary update-usermeta" id="update_usermeta_<?php echo $key; ?>" onclick="<?php echo $js_function_prefix; ?>update_usermeta( this );" title="Update usermeta"><span class="glyphicon glyphicon-floppy-saved"></span></a>
-							<?php endif; ?>
-						<?php endif; ?>
-						<?php if ( ! $is_current_user ): ?>
-							<?php if ( ! $multisite_admin_page ) : ?>
-								<a class="button" id="block_user_<?php echo $key; ?>" onclick="<?php echo $js_function_prefix; ?>add_user( this, 'blocked', false ); <?php echo $js_function_prefix; ?>ignore_user( this, 'approved' );" title="<?php _e( 'Block/Ban user', 'authorizer' ); ?>"><span class="glyphicon glyphicon-ban-circle"></span></a>
-							<?php endif; ?>
-							<a class="button" id="ignore_user_<?php echo $key; ?>" onclick="<?php echo $js_function_prefix; ?>ignore_user(this, 'approved' );" title="<?php _e( 'Remove user', 'authorizer' ); ?>"><span class="glyphicon glyphicon-remove"></span></a>
-						<?php endif; ?>
-						<?php echo $local_user_icon; ?>
-					</li>
-				<?php endforeach; ?>
-			</ul>
-			<div id="new_auth_settings_<?php echo $option; ?>">
-				<input type="text" id="new_approved_user_email" placeholder="<?php _e( 'email address', 'authorizer' ); ?>" class="auth-email new" />
+			?><div id="new_auth_settings_<?php echo $option; ?>">
+				<textarea id="new_approved_user_email" placeholder="<?php _e( 'email address', 'authorizer' ); ?>" class="auth-email new autogrow-short" rows="1"></textarea>
 				<select id="new_approved_user_role" class="auth-role">
 					<?php $this->wp_dropdown_permitted_roles( $access_default_role, 'not disabled', $admin_mode ); ?>
 				</select>
@@ -3428,6 +3552,230 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				</div>
 			</div>
 			<?php
+
+			// Render pager.
+			$this->render_user_pager( $current_page, $users_per_page, $total_users, 'bottom' );
+
+			?></div><?php
+		}
+
+
+		/**
+		 * Renders the html elements for the pager above and below the Approved User list.
+		 * @param  integer $current_page Which page we are currently viewing.
+		 * @param  integer $users_per_page How many users to show per page.
+		 * @param  integer $total_users Total count of users in list.
+		 * @param  string $which Where to render the pager ('top' or 'bottom').
+		 * @return null
+		 */
+		function render_user_pager( $current_page = 1, $users_per_page = 20, $total_users = 0, $which = 'top' ) {
+			$total_pages = ceil( $total_users / $users_per_page );
+			if ( $total_pages < 1 ) {
+				$total_pages = 1;
+			}
+
+			$output = ' <span class="displaying-num">' . sprintf( _n( '%s user', '%s users', $total_users, 'authorizer' ), number_format_i18n( $total_users ) ) . '</span>';
+
+			$disable_first = $current_page <= 1;
+			$disable_prev = $current_page <= 1;
+			$disable_next = $current_page >= $total_pages;
+			$disable_last = $current_page >= $total_pages;
+
+			$current_url = set_url_scheme( 'http://' . $_SERVER['HTTP_HOST'] . $_SERVER['REQUEST_URI'] );
+			$current_url = remove_query_arg( wp_removable_query_args(), $current_url );
+
+			$page_links = array();
+
+			$total_pages_before = '<span class="paging-input">';
+			$total_pages_after  = '</span></span>';
+
+			if ( $disable_first ) {
+				$page_links[] = '<span class="first-page tablenav-pages-navspan" aria-hidden="true">&laquo;</span>';
+			} else {
+				$page_links[] = sprintf( "<a class='first-page' href='%s'><span class='screen-reader-text'>%s</span><span aria-hidden='true'>%s</span></a>",
+					esc_url( remove_query_arg( 'paged', $current_url ) ),
+					__( 'First page' ),
+					'&laquo;'
+				);
+			}
+
+			if ( $disable_prev ) {
+				$page_links[] = '<span class="prev-page tablenav-pages-navspan" aria-hidden="true">&lsaquo;</span>';
+			} else {
+				$page_links[] = sprintf( "<a class='prev-page' href='%s'><span class='screen-reader-text'>%s</span><span aria-hidden='true'>%s</span></a>",
+					esc_url( add_query_arg( 'paged', max( 1, $current_page - 1 ), $current_url ) ),
+					__( 'Previous page' ),
+					'&lsaquo;'
+				);
+			}
+
+			if ( 'bottom' === $which ) {
+				$html_current_page  = '<span class="current-page-text">' . $current_page . '</span>';
+				$total_pages_before = '<span class="screen-reader-text">' . __( 'Current Page' ) . '</span><span id="table-paging" class="paging-input"><span class="tablenav-paging-text">';
+			} else {
+				$html_current_page = sprintf( "%s<input class='current-page' id='current-page-selector' type='text' name='paged' value='%s' size='%d' aria-describedby='table-paging' /><span class='tablenav-paging-text'>",
+					'<label for="current-page-selector" class="screen-reader-text">' . __( 'Current Page' ) . '</label>',
+					$current_page,
+					strlen( $total_pages )
+				);
+			}
+			$html_total_pages = sprintf( "<span class='total-pages'>%s</span>", number_format_i18n( $total_pages ) );
+			$page_links[] = $total_pages_before . sprintf( _x( '%1$s of %2$s', 'paging' ), $html_current_page, $html_total_pages ) . $total_pages_after;
+
+			if ( $disable_next ) {
+				$page_links[] = '<span class="next-page tablenav-pages-navspan" aria-hidden="true">&rsaquo;</span>';
+			} else {
+				$page_links[] = sprintf( "<a class='next-page' href='%s'><span class='screen-reader-text'>%s</span><span aria-hidden='true'>%s</span></a>",
+					esc_url( add_query_arg( 'paged', min( $total_pages, $current_page + 1 ), $current_url ) ),
+					__( 'Next page' ),
+					'&rsaquo;'
+				);
+			}
+
+			if ( $disable_last ) {
+				$page_links[] = '<span class="last-page tablenav-pages-navspan" aria-hidden="true">&raquo;</span>';
+			} else {
+				$page_links[] = sprintf( "<a class='last-page' href='%s'><span class='screen-reader-text'>%s</span><span aria-hidden='true'>%s</span></a>",
+					esc_url( add_query_arg( 'paged', $total_pages, $current_url ) ),
+					__( 'Last page' ),
+					'&raquo;'
+				);
+			}
+
+			$pagination_links_class = 'pagination-links';
+			$output .= "\n<span class='$pagination_links_class'>" . join( "\n", $page_links ) . '</span>';
+
+			$search_form = array();
+			if ( 'top' === $which ) {
+				$search_term = isset( $_REQUEST['search'] ) ? $_REQUEST['search'] : '';
+				$search_form[] = '<div class="search-box">';
+				$search_form[] = '<label class="screen-reader-text" for="user-search-input">' . __( 'Search Users', 'authorizer' ) . '</label>';
+				$search_form[] = '<input type="search" size="14" id="user-search-input" name="search" value="' . $search_term . '">';
+				$search_form[] = '<input type="button" id="search-submit" class="button" value="' .  __( 'Search', 'authorizer' ) . '">';
+				$search_form[] = '</div>';
+			}
+			$search_form = join( "\n", $search_form );
+
+			$output = "<div class='tablenav-pages'>$output</div>";
+
+			?><div class="tablenav top">
+				<?php echo $output; ?>
+				<?php echo $search_form; ?>
+			</div><?php
+		}
+
+
+		/**
+		 * Renders the html <li> element for a given user in a list.
+		 * @param  array $approved_user User array to render.
+		 * @param  int $key Index of user in list of users.
+		 * @param  string $option List user is in (e.g., 'access_users_approved').
+		 * @return null
+		 */
+		function render_user_element( $approved_user, $key, $option, $admin_mode, $advanced_usermeta ) {
+			$is_local_user = array_key_exists( 'local_user', $approved_user ) && $approved_user['local_user'] === 'true';
+			$is_multisite_user = array_key_exists( 'multisite_user', $approved_user ) && $approved_user['multisite_user'] === true;
+			$option_prefix = $is_multisite_user ? 'auth_multisite_settings_' : 'auth_settings_';
+			$option_id = $option_prefix . $option . '_' . $key;
+			$approved_wp_user = get_user_by( 'email', $approved_user['email'] );
+			$is_current_user = $approved_wp_user && $approved_wp_user->ID === get_current_user_id();
+
+			// Adjust javascript function prefixes if multisite.
+			$js_function_prefix = $admin_mode === MULTISITE_ADMIN ? 'auth_multisite_' : 'auth_';
+			$is_multisite_admin_page = $admin_mode === MULTISITE_ADMIN;
+
+			if ( ! $approved_wp_user ) :
+				$approved_user['is_wp_user'] = false;
+			else :
+				$approved_user['is_wp_user'] = true;
+				$approved_user['email'] = $approved_wp_user->user_email;
+				$approved_user['role'] = $is_multisite_admin_page || count( $approved_wp_user->roles ) === 0 ? $approved_user['role'] : array_shift( $approved_wp_user->roles );
+				$approved_user['date_added'] = $approved_wp_user->user_registered;
+
+				// Get usermeta field from the WordPress user's real usermeta.
+				if ( strlen( $advanced_usermeta ) > 0 ) :
+					if ( strpos( $advanced_usermeta, 'acf___' ) === 0 && class_exists( 'acf' ) ) :
+						// Get ACF Field value for the user
+						$approved_user['usermeta'] = get_field( str_replace('acf___', '', $advanced_usermeta ), 'user_' . $approved_wp_user->ID );
+					else :
+						// Get regular usermeta value for the user.
+						$approved_user['usermeta'] = get_user_meta( $approved_wp_user->ID, $advanced_usermeta, true );
+					endif;
+					if ( is_array( $approved_user['usermeta'] ) || is_object( $approved_user['usermeta'] ) ) :
+						$approved_user['usermeta'] = serialize( $approved_user['usermeta'] );
+					endif;
+				endif;
+			endif;
+			if ( ! array_key_exists( 'usermeta', $approved_user ) ) :
+				$approved_user['usermeta'] = '';
+			endif; ?>
+			<li>
+				<input
+					type="text"
+					id="<?php echo $option_id; ?>"
+					value="<?php echo $approved_user['email']; ?>"
+					readonly="true"
+					class="<?php echo $this->create_class_name( 'email', $is_multisite_user ); ?>"
+				/>
+				<select
+					id="<?php echo $option_id; ?>_role"
+					class="<?php echo $this->create_class_name( 'role', $is_multisite_user ); ?>"
+					onchange="<?php echo $js_function_prefix; ?>change_role( this );"
+					<?php if ( $is_multisite_user ) : ?>
+						disabled="disabled"
+					<?php endif; ?>
+				>
+					<?php $disable_input = $is_current_user ? 'disabled' : null; ?>
+					<?php $this->wp_dropdown_permitted_roles( $approved_user['role'], $disable_input, $admin_mode ); ?>
+				</select>
+				<input
+					type="text"
+					id="<?php echo $option_id; ?>_date_added"
+					value="<?php echo date( 'M Y', strtotime( $approved_user['date_added'] ) ); ?>"
+					readonly="true"
+					class="<?php echo $this->create_class_name( 'date-added', $is_multisite_user ); ?>"
+				/>
+				<?php if ( strlen( $advanced_usermeta ) > 0 ) :
+					$should_show_usermeta_in_text_field = true; // Fallback renderer for usermeta; try to use a select first.
+					if ( strpos( $advanced_usermeta, 'acf___' ) === 0 && class_exists( 'acf' ) ) :
+						$field_object = get_field_object( str_replace('acf___', '', $advanced_usermeta ) );
+						if ( is_array( $field_object ) && array_key_exists( 'type', $field_object ) && $field_object['type'] === 'select' ) :
+							$should_show_usermeta_in_text_field = false; ?>
+							<select
+								id="<?php echo $option_id; ?>_usermeta"
+								class="<?php echo $this->create_class_name( 'usermeta', $is_multisite_user ); ?>"
+								onchange="<?php echo $js_function_prefix; ?>update_usermeta( this );"
+							>
+								<option value=""<?php if ( empty( $approved_user['usermeta'] ) ) echo ' selected="selected"'; ?>><?php _e( '-- None --', 'authorizer' ); ?></option>
+								<?php foreach ( $field_object['choices'] as $key => $label ) : ?>
+									<option value="<?php echo $key; ?>"<?php if ( $key === $approved_user['usermeta'] || ( isset( $approved_user['usermeta']['meta_value'] ) && $key === $approved_user['usermeta']['meta_value'] ) ) echo ' selected="selected"'; ?>><?php echo $label; ?></option>
+								<?php endforeach; ?>
+							</select>
+						<?php endif; ?>
+					<?php endif; ?>
+					<?php if ( $should_show_usermeta_in_text_field ) : ?>
+						<input
+							type="text"
+							id="<?php echo $option_id; ?>_usermeta"
+							value="<?php echo htmlspecialchars( $approved_user['usermeta'], ENT_COMPAT ); ?>"
+							class="<?php echo $this->create_class_name( 'usermeta', $is_multisite_user ); ?>"
+						/>
+						<a class="button button-small button-primary update-usermeta" id="update_usermeta_<?php echo $key; ?>" onclick="<?php echo $js_function_prefix; ?>update_usermeta( this );" title="Update usermeta"><span class="glyphicon glyphicon-floppy-saved"></span></a>
+					<?php endif; ?>
+				<?php endif; ?>
+				<?php if ( ! $is_current_user && ! $is_multisite_user ): ?>
+					<?php if ( ! $is_multisite_admin_page ) : ?>
+						<a class="button" id="block_user_<?php echo $key; ?>" onclick="<?php echo $js_function_prefix; ?>add_user( this, 'blocked', false ); <?php echo $js_function_prefix; ?>ignore_user( this, 'approved' );" title="<?php _e( 'Block/Ban user', 'authorizer' ); ?>"><span class="glyphicon glyphicon-ban-circle"></span></a>
+					<?php endif; ?>
+					<a class="button" id="ignore_user_<?php echo $key; ?>" onclick="<?php echo $js_function_prefix; ?>ignore_user(this, 'approved' );" title="<?php _e( 'Remove user', 'authorizer' ); ?>"><span class="glyphicon glyphicon-remove"></span></a>
+				<?php endif; ?>
+				<?php if ( $is_local_user ) : ?>
+					&nbsp;<a title="Local WordPress user" class="auth-local-user"><span class="glyphicon glyphicon-user"></span></a>
+				<?php endif; ?>
+				<?php if ( $is_multisite_user ) : ?>
+					&nbsp;<a title="WordPress Multisite user" class="auth-multisite-user"><span class="glyphicon glyphicon-globe"></span></a>
+				<?php endif; ?>
+			</li><?php
 		}
 
 
@@ -3439,6 +3787,9 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 
 			// Get default role for new blocked user dropdown.
 			$access_default_role = $this->get_plugin_option( 'access_default_role', SINGLE_ADMIN, 'allow override' );
+
+			// Render wrapper div (for aligning pager to width of content).
+			?><div class="wrapper_<?php echo $option; ?>"><?php
 
 			// Print option elements.
 			?><ul id="list_auth_settings_<?php echo $option; ?>" style="margin:0;">
@@ -3468,6 +3819,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 					<option value="<?php echo $access_default_role; ?>"><?php echo ucfirst( $access_default_role ); ?></option>
 				</select>
 				<a href="javascript:void(0);" class="button-primary" id="block_user_new" onclick="auth_add_user(this, 'blocked' );"><span class="glyphicon glyphicon-ban-circle"></span> <?php _e( 'Block', 'authorizer' ); ?></a>
+			</div>
 			</div>
 			<?php
 		}
@@ -4001,7 +4353,8 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			$auth_settings_option = $this->get_plugin_option( $option, $this->get_admin_mode( $args ), 'allow override', 'print overlay' );
 
 			// Print option elements.
-			?><input type="checkbox" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="1"<?php checked( 1 == $auth_settings_option ); ?> /><label for="auth_settings_<?php echo $option; ?>"><?php _e( 'Use TLS', 'authorizer' ); ?></label><?php
+			?><input type="checkbox" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="1"<?php checked( 1 == $auth_settings_option ); ?> /><label for="auth_settings_<?php echo $option; ?>"><?php _e( 'Use TLS', 'authorizer' ); ?></label>
+			<br /><small><?php _e( "If ldaps is used, this should be unchecked", 'authorizer' ); ?></small><?php
 		}
 
 
@@ -4266,6 +4619,44 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		}
 
 
+		function print_text_auth_advanced_users_per_page( $args = '' ) {
+			// Get plugin option.
+			$option = 'advanced_users_per_page';
+			$auth_settings_option = $this->get_plugin_option( $option, $this->get_admin_mode( $args ), 'allow override', 'print overlay' );
+
+			// Print option elements.
+			?><input type="text" id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]" value="<?php echo $auth_settings_option; ?>" placeholder="" size="4" /><?php
+		}
+
+
+		function print_select_auth_advanced_users_sort_by( $args = '' ) {
+			// Get plugin option.
+			$option = 'advanced_users_sort_by';
+			$auth_settings_option = $this->get_plugin_option( $option, $this->get_admin_mode( $args ), 'allow override', 'print overlay' );
+
+			// Print option elements.
+			?><select id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]">
+				<option value="created" <?php selected( $auth_settings_option, 'created' ); ?>><?php _e( 'Date approved', 'authorizer' ); ?></option>
+				<option value="email" <?php selected( $auth_settings_option, 'email' ); ?>><?php _e( 'Email', 'authorizer' ); ?></option>
+				<option value="role" <?php selected( $auth_settings_option, 'role' ); ?>><?php _e( 'Role', 'authorizer' ); ?></option>
+				<option value="date_added" <?php selected( $auth_settings_option, 'date_added' ); ?>><?php _e( 'Date registered', 'authorizer' ); ?></option>
+			</select><?php
+		}
+
+
+		function print_select_auth_advanced_users_sort_order( $args = '' ) {
+			// Get plugin option.
+			$option = 'advanced_users_sort_order';
+			$auth_settings_option = $this->get_plugin_option( $option, $this->get_admin_mode( $args ), 'allow override', 'print overlay' );
+
+			// Print option elements.
+			?><select id="auth_settings_<?php echo $option; ?>" name="auth_settings[<?php echo $option; ?>]">
+				<option value="asc" <?php selected( $auth_settings_option, 'asc' ); ?>><?php _e( 'Ascending', 'authorizer' ); ?></option>
+				<option value="desc" <?php selected( $auth_settings_option, 'desc' ); ?>><?php _e( 'Descending', 'authorizer' ); ?></option>
+			</select><?php
+		}
+
+
 		function print_checkbox_auth_advanced_widget_enabled( $args = '' ) {
 			// Get plugin option.
 			$option = 'advanced_widget_enabled';
@@ -4369,7 +4760,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 					<li>' . __( "<strong>LDAP attribute containing username</strong>: Enter the name of the LDAP attribute that contains the usernames used by those attempting to log in. The plugin will search on this attribute to find the cn to bind against for login attempts.", 'authorizer' ) . '</li>
 					<li>' . __( "<strong>LDAP Directory User</strong>: Enter the name of the LDAP user that has permissions to browse the directory.", 'authorizer' ) . '</li>
 					<li>' . __( "<strong>LDAP Directory User Password</strong>: Enter the password for the LDAP user that has permission to browse the directory.", 'authorizer' ) . '</li>
-					<li>' . __( "<strong>Secure Connection (TLS)</strong>: Select whether all communication with the LDAP server should be performed over a TLS-secured connection.", 'authorizer' ) . '</li>
+					<li>' . __( "<strong>Use TLS</strong>: Select whether all communication with the LDAP server should be performed over a TLS-secured connection.", 'authorizer' ) . '</li>
 					<li>' . __( "<strong>Custom lost password URL</strong>: The WordPress login page contains a link to recover a lost password. If you have external users who shouldn't change the password on their WordPress account, point them to the appropriate location to change the password on their external authentication service here.", 'authorizer' ) . '</li>
 					<li>' . __( "<strong>LDAP attribute containing first name</strong>: Enter the LDAP attribute that has the user's first name. When this user first logs in, their WordPress account will have their first name retrieved from LDAP and added to their WordPress profile.", 'authorizer' ) . '</li>
 					<li>' . __( "<strong>LDAP attribute containing last name</strong>: Enter the LDAP attribute that has the user's last name. When this user first logs in, their WordPress account will have their last name retrieved from LDAP and added to their WordPress profile.", 'authorizer' ) . '</li>
@@ -4436,7 +4827,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			if ( ! current_user_can( 'manage_network_options' ) ) {
 				wp_die( __( 'You do not have sufficient permissions to access this page.', 'authorizer' ) );
 			}
-			$auth_settings = get_blog_option( BLOG_ID_CURRENT_SITE, 'auth_multisite_settings', array() ); ?>
+			$auth_settings = get_blog_option( $this->current_site_blog_id, 'auth_multisite_settings', array() ); ?>
 			<div class="wrap">
 				<form method="post" action="" autocomplete="off">
 					<h2><?php _e( 'Authorizer Settings', 'authorizer' ); ?></h2>
@@ -4549,7 +4940,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 								<td><?php $this->print_text_ldap_port( array( MULTISITE_ADMIN => true ) ); ?></td>
 							</tr>
 							<tr>
-								<th scope="row"><?php _e( 'Secure Connection (TLS)', 'authorizer' ); ?></th>
+								<th scope="row"><?php _e( 'Use TLS', 'authorizer' ); ?></th>
 								<td><?php $this->print_checkbox_ldap_tls( array( MULTISITE_ADMIN => true ) ); ?></td>
 							</tr>
 							<tr>
@@ -4601,6 +4992,18 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 								<td><?php $this->print_checkbox_auth_advanced_hide_wp_login( array( MULTISITE_ADMIN => true ) ); ?></td>
 							</tr>
 							<tr>
+								<th scope="row"><?php _e( 'Number of users per page', 'authorizer' ); ?></th>
+								<td><?php $this->print_text_auth_advanced_users_per_page( array( MULTISITE_ADMIN => true ) ); ?></td>
+							</tr>
+							<tr>
+								<th scope="row"><?php _e( 'Approved users sort method', 'authorizer' ); ?></th>
+								<td><?php $this->print_select_auth_advanced_users_sort_by( array( MULTISITE_ADMIN => true ) ); ?></td>
+							</tr>
+							<tr>
+								<th scope="row"><?php _e( 'Approved users sort order', 'authorizer' ); ?></th>
+								<td><?php $this->print_select_auth_advanced_users_sort_order( array( MULTISITE_ADMIN => true ) ); ?></td>
+							</tr>
+							<tr>
 								<th scope="row"><?php _e( 'Show Dashboard Widget', 'authorizer' ); ?></th>
 								<td><?php $this->print_checkbox_auth_advanced_widget_enabled( array( MULTISITE_ADMIN => true ) ); ?></td>
 							</tr>
@@ -4640,7 +5043,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			}
 
 			// Get multisite settings.
-			$auth_multisite_settings = get_blog_option( BLOG_ID_CURRENT_SITE, 'auth_multisite_settings', array() );
+			$auth_multisite_settings = get_blog_option( $this->current_site_blog_id, 'auth_multisite_settings', array() );
 
 			// Sanitize settings
 			$auth_multisite_settings = $this->sanitize_options( $_POST );
@@ -4681,12 +5084,15 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				'ldap_attr_update_on_login',
 				'advanced_lockouts',
 				'advanced_hide_wp_login',
+				'advanced_users_per_page',
+				'advanced_users_sort_by',
+				'advanced_users_sort_order',
 				'advanced_widget_enabled',
 			);
 			$auth_multisite_settings = array_intersect_key( $auth_multisite_settings, array_flip( $allowed ) );
 
 			// Update multisite settings in database.
-			update_blog_option( BLOG_ID_CURRENT_SITE, 'auth_multisite_settings', $auth_multisite_settings );
+			update_blog_option( $this->current_site_blog_id, 'auth_multisite_settings', $auth_multisite_settings );
 
 			// Return 'success' value to AJAX call.
 			die( 'success' );
@@ -4733,6 +5139,140 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		}
 
 
+
+		/**
+		 * ***************************
+		 * AJAX Actions
+		 * ***************************
+		 */
+
+
+
+		// Re-render the Approved User list (usually triggered if pager params have
+		// changed, e.g., current page, search term, sort order).
+		function ajax_refresh_approved_user_list() {
+			// Fail silently if current user doesn't have permissions.
+			if ( ! current_user_can( 'create_users' ) ) {
+				die( '' );
+			}
+
+			// Nonce check.
+			if ( empty( $_POST['nonce_save_auth_settings'] ) || ! wp_verify_nonce( $_POST['nonce_save_auth_settings'], 'save_auth_settings' ) ) {
+				die( '' );
+			}
+
+			// Fail if required post data doesn't exist.
+			if ( ! array_key_exists( 'paged', $_REQUEST ) ) {
+				die( '' );
+			}
+
+			// Get defaults.
+			$success = true;
+			$message = '';
+			$is_network_admin = isset( $_REQUEST['is_network_admin'] ) && $_REQUEST['is_network_admin'];
+
+			// Get user list.
+			$option = 'access_users_approved';
+			$admin_mode = SINGLE_ADMIN;
+			$auth_settings_option = $this->get_plugin_option( $option, $admin_mode, 'no override' );
+			$auth_settings_option = is_array( $auth_settings_option ) ? $auth_settings_option : array();
+
+			// Get multisite approved users (will be added to top of list, greyed out).
+			$auth_override_multisite = $this->get_plugin_option( 'advanced_override_multisite' );
+			$auth_multisite_settings = $this->get_plugin_options( MULTISITE_ADMIN );
+			$auth_settings_option_multisite = array();
+			if (
+				is_multisite() &&
+				! $is_network_admin &&
+				$auth_override_multisite != '1' &&
+				array_key_exists( 'multisite_override', $auth_multisite_settings ) &&
+				$auth_multisite_settings['multisite_override'] === '1'
+			) {
+				$auth_settings_option_multisite = $this->get_plugin_option( $option, MULTISITE_ADMIN, 'allow override' );
+				$auth_settings_option_multisite = is_array( $auth_settings_option_multisite ) ? $auth_settings_option_multisite : array();
+				// Add multisite users to the beginning of the main user array.
+				foreach ( array_reverse( $auth_settings_option_multisite ) as $approved_user ) {
+					$approved_user['multisite_user'] = true;
+					array_unshift( $auth_settings_option, $approved_user );
+				}
+			}
+
+			// Get custom usermeta field to show.
+			$advanced_usermeta = $this->get_plugin_option( 'advanced_usermeta' );
+
+			// Filter user list to search terms.
+			if ( isset( $_REQUEST['search'] ) && strlen( $_REQUEST['search'] ) > 0 ) {
+				$search_term = $_REQUEST['search'];
+				$auth_settings_option = array_filter( $auth_settings_option, function ( $user ) use ( $search_term ) {
+					return stripos( $user['email'], $search_term ) !== FALSE ||
+						stripos( $user['role'], $search_term ) !== FALSE ||
+						stripos( $user['date_added'], $search_term ) !== FALSE;
+				} );
+			}
+
+			// Sort user list.
+			$sort_by = $this->get_plugin_option( 'advanced_users_sort_by', SINGLE_ADMIN, 'allow override' ); // email, role, date_added (registered), created (date approved)
+			$sort_order = $this->get_plugin_option( 'advanced_users_sort_order', SINGLE_ADMIN, 'allow override' ); // asc or desc
+			$sort_dimension = array();
+			if ( in_array( $sort_by, array( 'email', 'role', 'date_added' ) ) ) {
+				foreach ( $auth_settings_option as $key => $user ) {
+					if ( $sort_by === 'date_added' ) {
+						$sort_dimension[$key] = date( 'Ymd', strtotime( $user[$sort_by] ) );
+					} else {
+						$sort_dimension[$key] = strtolower( $user[$sort_by] );
+					}
+				}
+				$sort_order = $sort_order == 'asc' ? SORT_ASC : SORT_DESC;
+				array_multisort( $sort_dimension, $sort_order, $auth_settings_option );
+			}
+
+			// Ensure array keys run from 0..max (keys in database will be the original,
+			// index, and removing users will not reorder the array keys of other users).
+			$auth_settings_option = array_values( $auth_settings_option );
+
+			// Get pager params.
+			$total_users = count( $auth_settings_option );
+			$users_per_page = intval( $this->get_plugin_option( 'advanced_users_per_page', SINGLE_ADMIN, 'allow override' ) );
+			$current_page = isset( $_REQUEST['paged'] ) ? intval( $_REQUEST['paged'] ) : 1;
+			$total_pages = ceil( $total_users / $users_per_page );
+			if ( $total_pages < 1 ) {
+				$total_pages = 1;
+			}
+
+			// Make sure current_page is between 1 and max pages.
+			if ( $current_page < 1 ) {
+				$current_page = 1;
+			} else if ( $current_page > $total_pages ) {
+				$current_page = $total_pages;
+			}
+
+			// Render user list.
+			ob_start();
+			$offset = ( $current_page - 1 ) * $users_per_page;
+			$max = min( $offset + $users_per_page, count( $auth_settings_option ) );
+			for ( $key = $offset; $key < $max; $key++ ) :
+				$approved_user = $auth_settings_option[$key];
+				if ( empty( $approved_user ) || count( $approved_user ) < 1 ) :
+					continue;
+				endif;
+				$this->render_user_element( $approved_user, $key, $option, $admin_mode, $advanced_usermeta );
+			endfor;
+
+			// Send response to client.
+			$response = array(
+				'success' => $success,
+				'message' => $message,
+				'html' => ob_get_clean(),
+				'total_users_html' => sprintf( _n( '%s user', '%s users', $total_users, 'authorizer' ), number_format_i18n( $total_users ) ),
+				'total_pages_html' => number_format_i18n( $total_pages ),
+				'total_pages' => $total_pages,
+			);
+			header( 'content-type: application/json' );
+			echo json_encode( $response );
+			exit;
+		}
+
+
 		// Fired on a change event from the optional usermeta field in the
 		// approved user list. Updates the selected usermeta value, or saves it
 		// in the user's approved list entry if the user hasn't logged in yet
@@ -4764,7 +5304,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			if ( ! ( $wp_user = get_user_by( 'email', $email ) ) ) {
 				// Look through multisite approved users and add a usermeta
 				// reference for the current blog if the user is found.
-				$auth_multisite_settings_access_users_approved = is_multisite() ? get_blog_option( BLOG_ID_CURRENT_SITE, 'auth_multisite_settings_access_users_approved', array() ) : array();
+				$auth_multisite_settings_access_users_approved = is_multisite() ? get_blog_option( $this->current_site_blog_id, 'auth_multisite_settings_access_users_approved', array() ) : array();
 				$should_update_auth_multisite_settings_access_users_approved = false;
 				foreach ( $auth_multisite_settings_access_users_approved as $index => $approved_user ) {
 					if ( 0 === strcasecmp( $email, $approved_user['email'] ) ) {
@@ -4794,7 +5334,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 					}
 				}
 				if ( $should_update_auth_multisite_settings_access_users_approved ) {
-					update_blog_option( BLOG_ID_CURRENT_SITE, 'auth_multisite_settings_access_users_approved', $auth_multisite_settings_access_users_approved );
+					update_blog_option( $this->current_site_blog_id, 'auth_multisite_settings_access_users_approved', $auth_multisite_settings_access_users_approved );
 				}
 
 				// Look through the approved users (of the current blog in a
@@ -4848,6 +5388,9 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				die( '' );
 			}
 
+			// Track any emails that couldn't be added (used when adding users).
+			$invalid_emails = array();
+
 			// Editing a pending list entry.
 			if ( $_POST['setting'] === 'access_users_pending' ) {
 				// Initialize posted data if empty.
@@ -4899,6 +5442,10 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 
 				// Deal with each modified user (add, remove, or change_role).
 				foreach ( $_POST['access_users_approved'] as $approved_user ) {
+					// Skip blank entries.
+					if ( strlen( $approved_user['email'] ) < 1 ) {
+						continue;
+					}
 
 					// New user (create user, or add existing user to current site in multisite).
 					if ( $approved_user['edit_action'] === 'add' ) {
@@ -4915,7 +5462,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 							if ( is_multisite() ) {
 								add_user_to_blog( get_current_blog_id(), $new_user->ID, $approved_user['role'] );
 							}
-						} elseif ( $approved_user['local_user'] === 'true' ) {
+						} elseif ( $approved_user['local_user'] && $approved_user['local_user'] !== 'false' ) {
 							// Create a WP account for this new *local* user and email the password.
 							$plaintext_password = wp_generate_password(); // random password
 							// If there's already a user with this username (e.g.,
@@ -4965,7 +5512,9 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 								);
 								$approved_user['date_added'] = date( 'M Y' );
 								array_push( $auth_multisite_settings_access_users_approved, $approved_user );
-								update_blog_option( BLOG_ID_CURRENT_SITE, 'auth_multisite_settings_access_users_approved', $auth_multisite_settings_access_users_approved );
+								update_blog_option( $this->current_site_blog_id, 'auth_multisite_settings_access_users_approved', $auth_multisite_settings_access_users_approved );
+							} else {
+								$invalid_emails[] = $approved_user['email'];
 							}
 						} else {
 							if ( ! $this->is_email_in_list( $approved_user['email'], 'approved' ) ) {
@@ -4975,6 +5524,8 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 								$approved_user['date_added'] = date( 'M Y' );
 								array_push( $auth_settings_access_users_approved, $approved_user );
 								update_option( 'auth_settings_access_users_approved', $auth_settings_access_users_approved );
+							} else {
+								$invalid_emails[] = $approved_user['email'];
 							}
 						}
 
@@ -5023,7 +5574,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 										break;
 									}
 								}
-								update_blog_option( BLOG_ID_CURRENT_SITE, 'auth_multisite_settings_access_users_approved', $auth_multisite_settings_access_users_approved );
+								update_blog_option( $this->current_site_blog_id, 'auth_multisite_settings_access_users_approved', $auth_multisite_settings_access_users_approved );
 							}
 						} else {
 							if ( $this->is_email_in_list( $approved_user['email'], 'approved' ) ) {
@@ -5070,7 +5621,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 										break;
 									}
 								}
-								update_blog_option( BLOG_ID_CURRENT_SITE, 'auth_multisite_settings_access_users_approved', $auth_multisite_settings_access_users_approved );
+								update_blog_option( $this->current_site_blog_id, 'auth_multisite_settings_access_users_approved', $auth_multisite_settings_access_users_approved );
 							}
 						} else {
 							// Update user's role in approved list and save.
@@ -5119,6 +5670,8 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 							$blocked_user['date_added'] = date( 'M Y' );
 							array_push( $auth_settings_access_users_blocked, $blocked_user );
 							update_option( 'auth_settings_access_users_blocked', $auth_settings_access_users_blocked );
+						} else {
+							$invalid_emails[] = $blocked_user['email'];
 						}
 
 					} elseif ( $blocked_user['edit_action'] === 'remove' ) {
@@ -5147,8 +5700,14 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				}
 			}
 
-			// Return 'success' value to AJAX call.
-			die( 'success' );
+			// Send response to client.
+			$response = array(
+				'success' => true,
+				'invalid_emails' => $invalid_emails,
+			);
+			header( 'content-type: application/json' );
+			echo json_encode( $response );
+			exit;
 		}
 
 
@@ -5174,7 +5733,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			if ( in_array( $option, array( 'access_users_pending', 'access_users_approved', 'access_users_blocked' ) ) ) {
 				$list = $admin_mode === MULTISITE_ADMIN ? array() : get_option( 'auth_settings_' . $option );
 				if ( is_multisite() && $admin_mode === MULTISITE_ADMIN ) {
-					$list = get_blog_option( BLOG_ID_CURRENT_SITE, 'auth_multisite_settings_' . $option, array() );
+					$list = get_blog_option( $this->current_site_blog_id, 'auth_multisite_settings_' . $option, array() );
 				}
 				return $list;
 			}
@@ -5199,7 +5758,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			) {
 				// Get original plugin options (not overridden value). We'll
 				// show this old value behind the disabled overlay.
-				$auth_settings = $this->get_plugin_options( $admin_mode, 'no override' );
+				//$auth_settings = $this->get_plugin_options( $admin_mode, 'no override' );
 
 				$name = "auth_settings[$option]";
 				$id = "auth_settings_$option"; ?>
@@ -5244,7 +5803,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			// Merge multisite options if we're in a network and the current site hasn't overridden multisite settings.
 			if ( is_multisite() && ( ! array_key_exists( 'advanced_override_multisite', $auth_settings ) || $auth_settings['advanced_override_multisite'] != '1' ) ) {
 				// Get multisite options.
-				$auth_multisite_settings = get_blog_option( BLOG_ID_CURRENT_SITE, 'auth_multisite_settings', array() );
+				$auth_multisite_settings = get_blog_option( $this->current_site_blog_id, 'auth_multisite_settings', array() );
 
 				// Return the multisite options if we're viewing the network admin options page.
 				// Otherwise override options with their multisite equivalents.
@@ -5313,6 +5872,15 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 					// Override Hide WordPress login
 					$auth_settings['advanced_hide_wp_login'] = $auth_multisite_settings['advanced_hide_wp_login'];
 
+					// Override Users per page
+					$auth_settings['advanced_users_per_page'] = $auth_multisite_settings['advanced_users_per_page'];
+
+					// Override Sort users by
+					$auth_settings['advanced_users_sort_by'] = $auth_multisite_settings['advanced_users_sort_by'];
+
+					// Override Sort users order
+					$auth_settings['advanced_users_sort_order'] = $auth_multisite_settings['advanced_users_sort_order'];
+
 					// Override Show Dashboard Widget
 					$auth_settings['advanced_widget_enabled'] = $auth_multisite_settings['advanced_widget_enabled'];
 				}
@@ -5367,7 +5935,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				}
 			}
 			if ( $list_changed ) {
-				update_blog_option( BLOG_ID_CURRENT_SITE, 'auth_multisite_settings_access_users_approved', $auth_multisite_settings_access_users_approved );
+				update_blog_option( $this->current_site_blog_id, 'auth_multisite_settings_access_users_approved', $auth_multisite_settings_access_users_approved );
 			}
 
 			// Go through all pending/approved lists on individual sites and remove this user from them.
@@ -5482,10 +6050,11 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		 * @param string $user User's requested login name.
 		 * @param string $user_email User's email address.
 		 * @param string $key User's activation key.
-		 * @param array $meta Additional signup meta.
+		 * @param array $meta Additional signup meta, including initially set roles.
 		 */
 		function add_new_user_to_authorizer_when_created( $user, $user_email, $key, $meta ) {
-			$this->add_user_to_authorizer_when_created( $user_email, time() );
+			$user_roles = isset( $meta['new_role'] ) ? array( $meta['new_role'] ) : array();
+			$this->add_user_to_authorizer_when_created( $user_email, time(), $user_roles );
 		}
 
 
@@ -5511,7 +6080,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 		 * user is created), add them to the authorizer approved list.
 		 */
 		private function add_user_to_authorizer_when_created( $user_email, $date_registered, $user_roles = array(), $default_role = array() ) {
-			$auth_multisite_settings_access_users_approved = is_multisite() ? get_blog_option( BLOG_ID_CURRENT_SITE, 'auth_multisite_settings_access_users_approved', array() ) : array();
+			$auth_multisite_settings_access_users_approved = is_multisite() ? get_blog_option( $this->current_site_blog_id, 'auth_multisite_settings_access_users_approved', array() ) : array();
 			$auth_settings_access_users_pending = $this->get_plugin_option( 'access_users_pending', SINGLE_ADMIN );
 			$auth_settings_access_users_approved = $this->get_plugin_option( 'access_users_approved', SINGLE_ADMIN );
 			$auth_settings_access_users_blocked = $this->get_plugin_option( 'access_users_blocked', SINGLE_ADMIN );
@@ -5585,7 +6154,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 					'local_user' => true,
 				);
 				array_push( $auth_multisite_settings_access_users_approved, $multisite_approved_user );
-				update_blog_option( BLOG_ID_CURRENT_SITE, 'auth_multisite_settings_access_users_approved', $auth_multisite_settings_access_users_approved );
+				update_blog_option( $this->current_site_blog_id, 'auth_multisite_settings_access_users_approved', $auth_multisite_settings_access_users_approved );
 			}
 
 			// Go through all pending/approved lists on individual sites and remove this user from them.
@@ -5623,7 +6192,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				}
 			}
 			if ( $list_changed ) {
-				update_blog_option( BLOG_ID_CURRENT_SITE, 'auth_multisite_settings_access_users_approved', $auth_multisite_settings_access_users_approved );
+				update_blog_option( $this->current_site_blog_id, 'auth_multisite_settings_access_users_approved', $auth_multisite_settings_access_users_approved );
 			}
 
 			// Go through this user's current sites and add them to the approved list
@@ -6110,13 +6679,24 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 
 
 		/**
+		 * Helper function to generate an HTML class name for an option (used in
+		 * Authorizer Settings in the Approved User list).
+		 * @param  string  $suffix Unique part of class name
+		 * @param  boolean $is_multisite_user Whether the class name should indicate it's a multisite user
+		 * @return string Class name, e.g., "auth-email auth-multisite-email"
+		 */
+		function create_class_name( $suffix = '', $is_multisite_user = false ) {
+			return $is_multisite_user ? "auth-$suffix auth-multisite-$suffix" : "auth-$suffix";
+		}
+
+		/**
 		 * Plugin Update Routines.
 		 */
 		function auth_update_check() {
 			// Get current version.
 			$needs_updating = false;
 			if ( is_multisite() ) {
-				$auth_version = get_blog_option( BLOG_ID_CURRENT_SITE, 'auth_version' );
+				$auth_version = get_blog_option( $this->current_site_blog_id, 'auth_version' );
 			} else {
 				$auth_version = get_option( 'auth_version' );
 			}
@@ -6150,21 +6730,21 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 				}
 				// Copy multisite user lists to new options (if they exist).
 				if ( is_multisite() ) {
-					$auth_multisite_settings = get_blog_option( BLOG_ID_CURRENT_SITE, 'auth_multisite_settings', array() );
+					$auth_multisite_settings = get_blog_option( $this->current_site_blog_id, 'auth_multisite_settings', array() );
 					if ( is_array( $auth_multisite_settings ) && array_key_exists( 'access_users_pending', $auth_multisite_settings ) ) {
-						update_blog_option( BLOG_ID_CURRENT_SITE, 'auth_multisite_settings_access_users_pending', $auth_multisite_settings['access_users_pending'] );
+						update_blog_option( $this->current_site_blog_id, 'auth_multisite_settings_access_users_pending', $auth_multisite_settings['access_users_pending'] );
 						unset( $auth_multisite_settings['access_users_pending'] );
-						update_blog_option( BLOG_ID_CURRENT_SITE, 'auth_multisite_settings', $auth_multisite_settings );
+						update_blog_option( $this->current_site_blog_id, 'auth_multisite_settings', $auth_multisite_settings );
 					}
 					if ( is_array( $auth_multisite_settings ) && array_key_exists( 'access_users_approved', $auth_multisite_settings ) ) {
-						update_blog_option( BLOG_ID_CURRENT_SITE, 'auth_multisite_settings_access_users_approved', $auth_multisite_settings['access_users_approved'] );
+						update_blog_option( $this->current_site_blog_id, 'auth_multisite_settings_access_users_approved', $auth_multisite_settings['access_users_approved'] );
 						unset( $auth_multisite_settings['access_users_approved'] );
-						update_blog_option( BLOG_ID_CURRENT_SITE, 'auth_multisite_settings', $auth_multisite_settings );
+						update_blog_option( $this->current_site_blog_id, 'auth_multisite_settings', $auth_multisite_settings );
 					}
 					if ( is_array( $auth_multisite_settings ) && array_key_exists( 'access_users_blocked', $auth_multisite_settings ) ) {
-						update_blog_option( BLOG_ID_CURRENT_SITE, 'auth_multisite_settings_access_users_blocked', $auth_multisite_settings['access_users_blocked'] );
+						update_blog_option( $this->current_site_blog_id, 'auth_multisite_settings_access_users_blocked', $auth_multisite_settings['access_users_blocked'] );
 						unset( $auth_multisite_settings['access_users_blocked'] );
-						update_blog_option( BLOG_ID_CURRENT_SITE, 'auth_multisite_settings', $auth_multisite_settings );
+						update_blog_option( $this->current_site_blog_id, 'auth_multisite_settings', $auth_multisite_settings );
 					}
 				}
 				// Update version to reflect this change has been made.
@@ -6235,11 +6815,11 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 			if ( $auth_version === false || intval( $auth_version ) < $update_if_older_than ) {
 				if ( is_multisite() ) {
 					// Reencrypt LDAP password in network (multisite) options.
-					$auth_multisite_settings = get_blog_option( BLOG_ID_CURRENT_SITE, 'auth_multisite_settings', array() );
+					$auth_multisite_settings = get_blog_option( $this->current_site_blog_id, 'auth_multisite_settings', array() );
 					if ( array_key_exists( 'ldap_password', $auth_multisite_settings ) && strlen( $auth_multisite_settings['ldap_password'] ) > 0 ) {
 						$plaintext_ldap_password = $this->decrypt( $auth_multisite_settings['ldap_password'], 'mcrypt' );
 						$auth_multisite_settings['ldap_password'] = $this->encrypt( $plaintext_ldap_password );
-						update_blog_option( BLOG_ID_CURRENT_SITE, 'auth_multisite_settings', $auth_multisite_settings );
+						update_blog_option( $this->current_site_blog_id, 'auth_multisite_settings', $auth_multisite_settings );
 					}
 				}
 				// Update version to reflect this change has been made.
@@ -6276,7 +6856,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 						}
 					}
 					// Remove duplicates from multisite approved user list.
-					$auth_multisite_settings_access_users_approved = get_blog_option( BLOG_ID_CURRENT_SITE, 'auth_multisite_settings_access_users_approved', array() );
+					$auth_multisite_settings_access_users_approved = get_blog_option( $this->current_site_blog_id, 'auth_multisite_settings_access_users_approved', array() );
 					if ( is_array( $auth_multisite_settings_access_users_approved ) ) {
 						$should_update = false;
 						$distinct_emails = array();
@@ -6289,7 +6869,7 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 							}
 						}
 						if ( $should_update ) {
-							update_blog_option( BLOG_ID_CURRENT_SITE, 'auth_multisite_settings_access_users_approved', $auth_multisite_settings_access_users_approved );
+							update_blog_option( $this->current_site_blog_id, 'auth_multisite_settings_access_users_approved', $auth_multisite_settings_access_users_approved );
 						}
 					}
 				} else {
@@ -6318,6 +6898,46 @@ if ( ! class_exists( 'WP_Plugin_Authorizer' ) ) {
 
 			// Update: Set default value for newly added option advanced_widget_enabled.
 			$update_if_older_than = 20171023;
+			if ( $auth_version === false || intval( $auth_version ) < $update_if_older_than ) {
+				// Provide default values for any $auth_settings options that don't exist.
+				if ( is_multisite() ) {
+					$sites = function_exists( 'get_sites' ) ? get_sites() : wp_get_sites( array( 'limit' => PHP_INT_MAX ) );
+					foreach ( $sites as $site ) {
+						$blog_id = function_exists( 'get_sites' ) ? $site->blog_id : $site['blog_id'];
+						switch_to_blog( $blog_id );
+						$this->set_default_options();
+						restore_current_blog();
+					}
+				} else {
+					$this->set_default_options();
+				}
+				// Update version to reflect this change has been made.
+				$auth_version = $update_if_older_than;
+				$needs_updating = true;
+			}
+
+			// Update: Set default value for newly added option advanced_users_per_page.
+			$update_if_older_than = 20171215;
+			if ( $auth_version === false || intval( $auth_version ) < $update_if_older_than ) {
+				// Provide default values for any $auth_settings options that don't exist.
+				if ( is_multisite() ) {
+					$sites = function_exists( 'get_sites' ) ? get_sites() : wp_get_sites( array( 'limit' => PHP_INT_MAX ) );
+					foreach ( $sites as $site ) {
+						$blog_id = function_exists( 'get_sites' ) ? $site->blog_id : $site['blog_id'];
+						switch_to_blog( $blog_id );
+						$this->set_default_options();
+						restore_current_blog();
+					}
+				} else {
+					$this->set_default_options();
+				}
+				// Update version to reflect this change has been made.
+				$auth_version = $update_if_older_than;
+				$needs_updating = true;
+			}
+
+			// Update: Set default value for newly added options advanced_users_sort_by and advanced_users_sort_order.
+			$update_if_older_than = 20171219;
 			if ( $auth_version === false || intval( $auth_version ) < $update_if_older_than ) {
 				// Provide default values for any $auth_settings options that don't exist.
 				if ( is_multisite() ) {

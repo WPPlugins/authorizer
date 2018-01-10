@@ -104,13 +104,6 @@ body.settings_page_authorizer .ms-container ul.ms-list {
 }
 
 body.toplevel_page_authorizer .spinner,
-body.settings_page_authorizer .spinner,
-#auth_dashboard_widget .spinner {
-	display: inline-block;
-	float: none;
-	vertical-align: text-bottom;
-}
-body.toplevel_page_authorizer .spinner,
 body.settings_page_authorizer .spinner {
 	margin: 4px 5px 0 5px;
 }
@@ -119,6 +112,28 @@ body.settings_page_authorizer .spinner .spinner-text,
 #auth_dashboard_widget .spinner .spinner-text {
 	color: green;
 	margin-left: 22px;
+	vertical-align: middle;
+}
+
+body.toplevel_page_authorizer .wrapper_access_users_pending,
+body.settings_page_authorizer .wrapper_access_users_pending,
+body.toplevel_page_authorizer .wrapper_access_users_approved,
+body.settings_page_authorizer .wrapper_access_users_approved,
+body.toplevel_page_authorizer .wrapper_access_users_blocked,
+body.settings_page_authorizer .wrapper_access_users_blocked {
+	width: fit-content;
+}
+
+body.toplevel_page_authorizer .tablenav .tablenav-pages,
+body.settings_page_authorizer .tablenav .tablenav-pages {
+	float: right;
+}
+
+body.toplevel_page_authorizer .tablenav .search-box,
+body.settings_page_authorizer .tablenav .search-box {
+	float: right;
+	overflow: hidden;
+	padding: 2px 8px 0 0;
 }
 
 div.section_info, div.section_info ~ table {
@@ -131,28 +146,55 @@ div.section_info, div.section_info ~ table {
 }
 
 .auth-email {
-	width: 160px;
+	width: 190px;
+}
+
+.auth-role {
+	width: 120px;
+}
+
+.auth-usermeta {
+	width: 140px;
+}
+
+textarea#new_approved_user_email {
+	vertical-align: top;
+	width: 191px;
 }
 
 .auth-date-added {
 	width: 80px;
 }
 
+/* Grow email and role fields on large sizes */
+@media only screen and (min-width: 1200px) {
+	.auth-email {
+		width: 240px;
+	}
+	.auth-role {
+		width: 170px;
+	}
+	textarea#new_approved_user_email {
+		width: 241px;
+	}
+}
+
+
 .auth-multisite-username,
 .auth-multisite-email,
 .auth-multisite-role,
+.auth-multisite-usermeta,
 .auth-multisite-date-added {
 	opacity: 0.5;
-}
-.auth-multisite-usermeta[disabled="disabled"] {
-	opacity: 0;
 }
 
 #auth_dashboard_widget > .inside {
 	margin-top: 0;
 }
 
-#auth_dashboard_widget input[type="text"], #auth_dashboard_widget select {
+#auth_dashboard_widget input[type="text"],
+#auth_dashboard_widget select,
+#auth_dashboard_widget textarea {
 	font-size: 90%;
 	width: 14%;
 }
@@ -173,6 +215,17 @@ div.section_info, div.section_info ~ table {
 	width: 70px;
 }
 
+/* Make sure pager fits in dashboard widget */
+#auth_dashboard_widget .tablenav {
+	height: auto;
+}
+#auth_dashboard_widget .tablenav-pages {
+	float: none;
+	width: 100%;
+	margin-bottom: 4px;
+}
+
+
 /* Shrink dashboard widget elements on small sizes */
 @media only screen and (max-width: 1090px) {
 	#auth_dashboard_widget #list_auth_settings_access_users_pending .auth-email,
@@ -191,6 +244,10 @@ div.section_info, div.section_info ~ table {
 #list_auth_settings_access_users_pending .auth-role {
 	border-color: #ECF195;
 	background-color: #F5F8C4;
+}
+
+#list_auth_settings_access_users_approved {
+	margin: 0;
 }
 
 #list_auth_settings_access_users_approved .auth-email,

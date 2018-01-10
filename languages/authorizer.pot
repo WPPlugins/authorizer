@@ -3,8 +3,8 @@ msgid ""
 msgstr ""
 "Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
 "Project-Id-Version: Authorizer\n"
-"POT-Creation-Date: 2017-03-15 10:50-1000\n"
-"PO-Revision-Date: 2017-03-15 10:50-1000\n"
+"POT-Creation-Date: 2018-01-03 10:14-1000\n"
+"PO-Revision-Date: 2017-11-14 14:41-1000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -20,11 +20,11 @@ msgstr ""
 "X-Poedit-SearchPath-0: .\n"
 "X-Poedit-SearchPathExcluded-0: *.js\n"
 
-#: authorizer.php:372
+#: authorizer.php:388
 msgid "<strong>ERROR</strong>: Incorrect username or password."
 msgstr ""
 
-#: authorizer.php:407 authorizer.php:423
+#: authorizer.php:423 authorizer.php:439
 #, php-format
 msgid ""
 "<strong>ERROR</strong>: There have been too many invalid login attempts for "
@@ -35,23 +35,23 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: %s: Name of blog
-#: authorizer.php:604 authorizer.php:1597
+#: authorizer.php:623 authorizer.php:1673
 #, php-format
 msgid "%s - Access Restricted"
 msgstr ""
 
-#: authorizer.php:612 authorizer.php:891
+#: authorizer.php:631 authorizer.php:931
 msgid "Back"
 msgstr ""
 
 #. TRANSLATORS: 1: User email 2: Name of site
-#: authorizer.php:867
+#: authorizer.php:907
 #, php-format
 msgid "Action required: Pending user %1$s at %2$s"
 msgstr ""
 
 #. TRANSLATORS: 1: Name of site 2: URL of site 3: URL of authorizer
-#: authorizer.php:873
+#: authorizer.php:913
 #, php-format
 msgid ""
 "A new user has tried to access the %1$s site you manage at:\n"
@@ -61,320 +61,356 @@ msgid ""
 "%3$s\n"
 msgstr ""
 
-#: authorizer.php:899
+#: authorizer.php:939
 msgid "Invalid login attempted."
 msgstr ""
 
-#: authorizer.php:1018 authorizer.php:1023
+#: authorizer.php:1068 authorizer.php:1073
 msgid "Invalid Google credentials provided."
 msgstr ""
 
-#: authorizer.php:1045
+#: authorizer.php:1094
 msgid "Google credentials do not match the allowed hosted domain"
 msgstr ""
 
-#: authorizer.php:1107
+#: authorizer.php:1156
 msgid ""
 "Unable to update outdated server certificates from https://curl.haxx.se/ca/"
 "cacert.pem."
 msgstr ""
 
-#: authorizer.php:1125
+#: authorizer.php:1179
 msgid "CAS server returned an Authentication Exception. Details:"
 msgstr ""
 
-#: authorizer.php:1235
+#: authorizer.php:1296
 msgid "You must provide a username or email."
 msgstr ""
 
-#: authorizer.php:1238
+#: authorizer.php:1299
 msgid "You must provide a password."
 msgstr ""
 
-#: authorizer.php:1605 authorizer.php:1693
+#: authorizer.php:1681 authorizer.php:1769
 msgid "Log In"
 msgstr ""
 
-#: authorizer.php:1838
+#: authorizer.php:1914
 msgid "Sign in with Google"
 msgstr ""
 
 #. TRANSLATORS: %s: Custom CAS label from authorizer options
-#: authorizer.php:1848
+#: authorizer.php:1924
 #, php-format
 msgid "Sign in with %s"
 msgstr ""
 
-#: authorizer.php:1865
+#: authorizer.php:1941
 msgid "or"
 msgstr ""
 
-#: authorizer.php:1998
+#: authorizer.php:2101
 msgid "Settings"
 msgstr ""
 
-#: authorizer.php:2012
+#: authorizer.php:2115
 msgid "Network Settings"
 msgstr ""
 
-#: authorizer.php:2053 authorizer.php:4316 authorizer.php:4578
+#: authorizer.php:2156 authorizer.php:4733 authorizer.php:5017
 msgid "Authorizer Settings"
 msgstr ""
 
-#: authorizer.php:2079
+#: authorizer.php:2182
 msgid "Saved"
 msgstr ""
 
-#: authorizer.php:2080
+#: authorizer.php:2183
+msgid "Duplicate"
+msgstr ""
+
+#: authorizer.php:2184
 msgid "Failed"
 msgstr ""
 
-#: authorizer.php:2081
+#: authorizer.php:2185
 msgid "Local WordPress user"
 msgstr ""
 
-#: authorizer.php:2082 authorizer.php:3301
+#: authorizer.php:2186 authorizer.php:3672
 msgid "Block/Ban user"
 msgstr ""
 
-#: authorizer.php:2083 authorizer.php:3140 authorizer.php:3303
-#: authorizer.php:3356
+#: authorizer.php:2187 authorizer.php:3329 authorizer.php:3674
+#: authorizer.php:3713
 msgid "Remove user"
 msgstr ""
 
-#: authorizer.php:2084
+#: authorizer.php:2188
 msgid "No users in"
 msgstr ""
 
-#: authorizer.php:2085 authorizer.php:4481
+#: authorizer.php:2189 authorizer.php:4914
 msgid "Save Changes"
 msgstr ""
 
-#: authorizer.php:2086
+#: authorizer.php:2190
 msgid "Private Pages"
 msgstr ""
 
-#: authorizer.php:2087
+#: authorizer.php:2191
 msgid "Public Pages"
 msgstr ""
 
-#: authorizer.php:2143
+#: authorizer.php:2192 authorizer.php:3501
+msgid "First page"
+msgstr ""
+
+#: authorizer.php:2193 authorizer.php:3511
+msgid "Previous page"
+msgstr ""
+
+#: authorizer.php:2194 authorizer.php:3534
+msgid "Next page"
+msgstr ""
+
+#: authorizer.php:2195 authorizer.php:3544
+msgid "Last page"
+msgstr ""
+
+#: authorizer.php:2258
 msgid "Can't reach CAS server. Please provide"
 msgstr ""
 
-#: authorizer.php:2143
+#: authorizer.php:2258
 msgid "accurate CAS settings"
 msgstr ""
 
-#: authorizer.php:2143
+#: authorizer.php:2258
 msgid "if you intend to use it."
 msgstr ""
 
-#: authorizer.php:2189
+#: authorizer.php:2304
 msgid "Who can log into the site?"
 msgstr ""
 
-#: authorizer.php:2196
+#: authorizer.php:2311
 msgid "Which role should receive email notifications about pending users?"
 msgstr ""
 
-#: authorizer.php:2203
+#: authorizer.php:2318
 msgid "What message should pending users see after attempting to log in?"
 msgstr ""
 
-#: authorizer.php:2210
+#: authorizer.php:2325
 msgid "What message should blocked users see after attempting to log in?"
 msgstr ""
 
-#: authorizer.php:2217
+#: authorizer.php:2332
 msgid "Send welcome email to new approved users?"
 msgstr ""
 
-#: authorizer.php:2224
+#: authorizer.php:2339
 msgid "Welcome email subject"
 msgstr ""
 
-#: authorizer.php:2231
+#: authorizer.php:2346
 msgid "Welcome email body"
 msgstr ""
 
-#: authorizer.php:2247
+#: authorizer.php:2362
 msgid "Who can view the site?"
 msgstr ""
 
-#: authorizer.php:2254
+#: authorizer.php:2369
 msgid "What pages (if any) should be available to everyone?"
 msgstr ""
 
-#: authorizer.php:2261
+#: authorizer.php:2376
 msgid "What happens to people without access when they visit a private page?"
 msgstr ""
 
-#: authorizer.php:2268
+#: authorizer.php:2383
 msgid "What happens to people without access when they visit a public page?"
 msgstr ""
 
-#: authorizer.php:2275
+#: authorizer.php:2390
 msgid "What message should people without access see?"
 msgstr ""
 
-#: authorizer.php:2290 authorizer.php:4350
+#: authorizer.php:2405 authorizer.php:4767
 msgid "Default role for new users"
 msgstr ""
 
-#: authorizer.php:2297 authorizer.php:4354
+#: authorizer.php:2412 authorizer.php:4771
 msgid "Google Logins"
 msgstr ""
 
-#: authorizer.php:2304 authorizer.php:4358
+#: authorizer.php:2419 authorizer.php:4775
 msgid "Google Client ID"
 msgstr ""
 
-#: authorizer.php:2311 authorizer.php:4362
+#: authorizer.php:2426 authorizer.php:4779
 msgid "Google Client Secret"
 msgstr ""
 
-#: authorizer.php:2318 authorizer.php:4366
+#: authorizer.php:2433 authorizer.php:4783
 msgid "Google Hosted Domain"
 msgstr ""
 
-#: authorizer.php:2325 authorizer.php:4370
+#: authorizer.php:2440 authorizer.php:4787
 msgid "CAS Logins"
 msgstr ""
 
-#: authorizer.php:2332
+#: authorizer.php:2447
 msgid "CAS custom label"
 msgstr ""
 
-#: authorizer.php:2339 authorizer.php:4378
+#: authorizer.php:2454 authorizer.php:4795
 msgid "CAS server hostname"
 msgstr ""
 
-#: authorizer.php:2346 authorizer.php:4382
+#: authorizer.php:2461 authorizer.php:4799
 msgid "CAS server port"
 msgstr ""
 
-#: authorizer.php:2353 authorizer.php:4386
+#: authorizer.php:2468 authorizer.php:4803
 msgid "CAS server path/context"
 msgstr ""
 
-#: authorizer.php:2367
+#: authorizer.php:2482
 msgid "CAS attribute containing email address"
 msgstr ""
 
-#: authorizer.php:2374 authorizer.php:4398
+#: authorizer.php:2489 authorizer.php:4815
 msgid "CAS attribute containing first name"
 msgstr ""
 
-#: authorizer.php:2381 authorizer.php:4402
+#: authorizer.php:2496 authorizer.php:4819
 msgid "CAS attribute containing last name"
 msgstr ""
 
-#: authorizer.php:2388 authorizer.php:4406
+#: authorizer.php:2503 authorizer.php:4823
 msgid "CAS attribute update"
 msgstr ""
 
-#: authorizer.php:2395 authorizer.php:4410
+#: authorizer.php:2510 authorizer.php:4827
 msgid "CAS automatic login"
 msgstr ""
 
-#: authorizer.php:2402 authorizer.php:4414
+#: authorizer.php:2517 authorizer.php:4831
 msgid "LDAP Logins"
 msgstr ""
 
-#: authorizer.php:2409 authorizer.php:4418
+#: authorizer.php:2524 authorizer.php:4835
 msgid "LDAP Host"
 msgstr ""
 
-#: authorizer.php:2416 authorizer.php:4422
+#: authorizer.php:2531 authorizer.php:4839
 msgid "LDAP Port"
 msgstr ""
 
-#: authorizer.php:2423 authorizer.php:4426
-msgid "Secure Connection (TLS)"
+#: authorizer.php:2538 authorizer.php:4256 authorizer.php:4843
+msgid "Use TLS"
 msgstr ""
 
-#: authorizer.php:2430 authorizer.php:4430
+#: authorizer.php:2545 authorizer.php:4847
 msgid "LDAP Search Base"
 msgstr ""
 
-#: authorizer.php:2437 authorizer.php:4434
+#: authorizer.php:2552 authorizer.php:4851
 msgid "LDAP attribute containing username"
 msgstr ""
 
-#: authorizer.php:2444
+#: authorizer.php:2559
 msgid "LDAP attribute containing email address"
 msgstr ""
 
-#: authorizer.php:2451 authorizer.php:4442
+#: authorizer.php:2566 authorizer.php:4859
 msgid "LDAP Directory User"
 msgstr ""
 
-#: authorizer.php:2458 authorizer.php:4446
+#: authorizer.php:2573 authorizer.php:4863
 msgid "LDAP Directory User Password"
 msgstr ""
 
-#: authorizer.php:2465 authorizer.php:4450
+#: authorizer.php:2580 authorizer.php:4867
 msgid "Custom lost password URL"
 msgstr ""
 
-#: authorizer.php:2472 authorizer.php:4454
+#: authorizer.php:2587 authorizer.php:4871
 msgid "LDAP attribute containing first name"
 msgstr ""
 
-#: authorizer.php:2479 authorizer.php:4458
+#: authorizer.php:2594 authorizer.php:4875
 msgid "LDAP attribute containing last name"
 msgstr ""
 
-#: authorizer.php:2486 authorizer.php:4462
+#: authorizer.php:2601 authorizer.php:4879
 msgid "LDAP attribute update"
 msgstr ""
 
-#: authorizer.php:2501 authorizer.php:4470
+#: authorizer.php:2616 authorizer.php:4887
 msgid "Limit invalid login attempts"
 msgstr ""
 
-#: authorizer.php:2508
+#: authorizer.php:2623
 msgid "Hide WordPress Login"
 msgstr ""
 
-#: authorizer.php:2515
+#: authorizer.php:2630
 msgid "Custom WordPress login branding"
 msgstr ""
 
-#: authorizer.php:2522
+#: authorizer.php:2637
 msgid "Authorizer admin menu item location"
 msgstr ""
 
-#: authorizer.php:2529
+#: authorizer.php:2644
 msgid "Show custom usermeta in user list"
 msgstr ""
 
-#: authorizer.php:2538
+#: authorizer.php:2651 authorizer.php:4895
+msgid "Number of users per page"
+msgstr ""
+
+#: authorizer.php:2658 authorizer.php:4899
+msgid "Approved users sort method"
+msgstr ""
+
+#: authorizer.php:2665 authorizer.php:4903
+msgid "Approved users sort order"
+msgstr ""
+
+#: authorizer.php:2672
+msgid "Show dashboard widget to admin users"
+msgstr ""
+
+#: authorizer.php:2681
 msgid "Override multisite options"
 msgstr ""
 
-#: authorizer.php:2581
+#: authorizer.php:2724
 msgid ""
 "You're not currently allowed to view this site. Your administrator has been "
 "notified, and once he/she has approved your request, you will be able to log "
 "in. If you need any other help, please contact your administrator."
 msgstr ""
 
-#: authorizer.php:2584
+#: authorizer.php:2727
 msgid ""
 "You're not currently allowed to log into this site. If you think this is a "
 "mistake, please contact your administrator."
 msgstr ""
 
 #. TRANSLATORS: %s: Shortcode for name of site
-#: authorizer.php:2592
+#: authorizer.php:2735
 #, php-format
 msgid "Welcome to %s!"
 msgstr ""
 
 #. TRANSLATORS: 1: Shortcode for user email 2: Shortcode for site name 3: Shortcode for site URL
-#: authorizer.php:2599
+#: authorizer.php:2742
 #, php-format
 msgid ""
 "Hello %1$s,\n"
@@ -383,232 +419,257 @@ msgid ""
 "%3$s\n"
 msgstr ""
 
-#: authorizer.php:2620
+#: authorizer.php:2763
 msgid ""
 "Notice: You are browsing this site anonymously, and only have access to a "
 "portion of its content."
 msgstr ""
 
-#: authorizer.php:3075 authorizer.php:3081 authorizer.php:4182
+#: authorizer.php:3264 authorizer.php:3270 authorizer.php:4599
 msgid "Access Lists"
 msgstr ""
 
-#: authorizer.php:3076 authorizer.php:3084 authorizer.php:4256
+#: authorizer.php:3265 authorizer.php:3273 authorizer.php:4673
 msgid "External Service"
 msgstr ""
 
-#: authorizer.php:3077 authorizer.php:3085 authorizer.php:4270
+#: authorizer.php:3266 authorizer.php:3274 authorizer.php:4687
 msgid "Advanced"
 msgstr ""
 
-#: authorizer.php:3082 authorizer.php:4196
+#: authorizer.php:3271 authorizer.php:4613
 msgid "Login Access"
 msgstr ""
 
-#: authorizer.php:3083 authorizer.php:4212
+#: authorizer.php:3272 authorizer.php:4629
 msgid "Public Access"
 msgstr ""
 
-#: authorizer.php:3094
+#: authorizer.php:3283
 msgid "Manage who has access to this site using these lists."
 msgstr ""
 
-#: authorizer.php:3096
+#: authorizer.php:3285
 msgid ""
 "<strong>Pending</strong> users are users who have successfully logged in to "
 "the site, but who haven't yet been approved (or blocked) by you."
 msgstr ""
 
-#: authorizer.php:3097
+#: authorizer.php:3286
 msgid ""
 "<strong>Approved</strong> users have access to the site once they "
 "successfully log in."
 msgstr ""
 
-#: authorizer.php:3098
+#: authorizer.php:3287
 msgid ""
 "<strong>Blocked</strong> users will receive an error message when they try "
 "to visit the site after authenticating."
 msgstr ""
 
-#: authorizer.php:3104 authorizer.php:4587
+#: authorizer.php:3293 authorizer.php:5026
 msgid "Pending Users"
 msgstr ""
 
-#: authorizer.php:3108 authorizer.php:4591
+#: authorizer.php:3297 authorizer.php:5030
 msgid "Approved Users"
 msgstr ""
 
-#: authorizer.php:3112 authorizer.php:4595
+#: authorizer.php:3301 authorizer.php:5034
 msgid "Blocked Users"
 msgstr ""
 
-#: authorizer.php:3138 authorizer.php:3315
+#: authorizer.php:3327 authorizer.php:3448
 msgid "Approve"
 msgstr ""
 
-#: authorizer.php:3139 authorizer.php:3365
+#: authorizer.php:3328 authorizer.php:3722
 msgid "Block"
 msgstr ""
 
-#: authorizer.php:3140
+#: authorizer.php:3329
 msgid "Ignore"
 msgstr ""
 
-#: authorizer.php:3144
+#: authorizer.php:3333
 msgid "No pending users"
 msgstr ""
 
-#: authorizer.php:3224 authorizer.php:3287 authorizer.php:4096
-msgid "-- None --"
-msgstr ""
-
-#: authorizer.php:3310 authorizer.php:3361
+#: authorizer.php:3443 authorizer.php:3718
 msgid "email address"
 msgstr ""
 
-#: authorizer.php:3318
+#: authorizer.php:3451
 msgid "Toggle Dropdown"
 msgstr ""
 
-#: authorizer.php:3321
+#: authorizer.php:3454
 msgid ""
 "Create a local WordPress <br />account instead, and email <br />the user "
 "their password."
 msgstr ""
 
-#: authorizer.php:3374
+#: authorizer.php:3481 authorizer.php:5166
+#, php-format
+msgid "%s user"
+msgid_plural "%s users"
+msgstr[0] ""
+msgstr[1] ""
+
+#: authorizer.php:3518 authorizer.php:3521
+msgid "Current Page"
+msgstr ""
+
+#: authorizer.php:3527
+#, php-format
+msgctxt "paging"
+msgid "%1$s of %2$s"
+msgstr ""
+
+#: authorizer.php:3556
+msgid "Search Users"
+msgstr ""
+
+#: authorizer.php:3558
+msgid "Search"
+msgstr ""
+
+#: authorizer.php:3653 authorizer.php:4464
+msgid "-- None --"
+msgstr ""
+
+#: authorizer.php:3731
 msgid "Choose who is able to log into this site below."
 msgstr ""
 
-#: authorizer.php:3400
+#: authorizer.php:3757
 msgid ""
 "All authenticated users (All external service users and all WordPress users)"
 msgstr ""
 
-#: authorizer.php:3401
+#: authorizer.php:3758
 msgid "Only"
 msgstr ""
 
-#: authorizer.php:3401
+#: authorizer.php:3758
 msgid "approved users"
 msgstr ""
 
-#: authorizer.php:3401
+#: authorizer.php:3758
 msgid "(Approved external users and all WordPress users)"
 msgstr ""
 
-#: authorizer.php:3412
+#: authorizer.php:3769
 msgid "None (Don't send notification emails)"
 msgstr ""
 
-#: authorizer.php:3466
+#: authorizer.php:3823
 msgid "Send a welcome email when approving a new user"
 msgstr ""
 
-#: authorizer.php:3476
+#: authorizer.php:3833
 msgid "You can use the <b>[site_name]</b> shortcode."
 msgstr ""
 
 #. TRANSLATORS: 1: Shortcode for site name 2: Shortcode for site URL 3: Shortcode for user email
-#: authorizer.php:3501
+#: authorizer.php:3858
 #, php-format
 msgid "You can use %1$s, %2$s, and %3$s shortcodes."
 msgstr ""
 
-#: authorizer.php:3512
+#: authorizer.php:3869
 msgid "Choose your public access options here."
 msgstr ""
 
-#: authorizer.php:3538
+#: authorizer.php:3895
 msgid "Everyone can see the site"
 msgstr ""
 
-#: authorizer.php:3539
+#: authorizer.php:3896
 msgid "Only logged in users can see the site"
 msgstr ""
 
-#: authorizer.php:3549
+#: authorizer.php:3906
 msgid "Send them to the login screen"
 msgstr ""
 
-#: authorizer.php:3550
+#: authorizer.php:3907
 msgid "Show them the anonymous access message (below)"
 msgstr ""
 
-#: authorizer.php:3560
+#: authorizer.php:3917
 msgid ""
 "Show them the page <strong>without</strong> the anonymous access message"
 msgstr ""
 
-#: authorizer.php:3561
+#: authorizer.php:3918
 msgid ""
 "Show them the page <strong>with</strong> the anonymous access message "
 "(marked up as a <a href=\"http://getbootstrap.com/components/#alerts-"
 "dismissible\" target=\"_blank\">Bootstrap Dismissible Alert</a>)"
 msgstr ""
 
-#: authorizer.php:3597
+#: authorizer.php:3954
 msgid "Home"
 msgstr ""
 
-#: authorizer.php:3598
+#: authorizer.php:3955
 msgid "Home Page"
 msgstr ""
 
-#: authorizer.php:3599
+#: authorizer.php:3956
 msgid "Nonexistent (404) Pages"
 msgstr ""
 
-#: authorizer.php:3610
+#: authorizer.php:3967
 msgid "Categories"
 msgstr ""
 
-#: authorizer.php:3621
+#: authorizer.php:3988
 msgid "Enter your external server settings below."
 msgstr ""
 
-#: authorizer.php:3653
+#: authorizer.php:4020
 msgid "Enable Google Logins"
 msgstr ""
 
-#: authorizer.php:3665
+#: authorizer.php:4032
 msgid ""
 "If you don't have a Google Client ID and Secret, generate them by following "
 "these instructions:"
 msgstr ""
 
-#: authorizer.php:3667
+#: authorizer.php:4034
 msgid ""
 "Click <strong>Create a Project</strong> on the <a href=\"https://cloud."
 "google.com/console\" target=\"_blank\">Google Developers Console</a>. You "
 "can name it whatever you want."
 msgstr ""
 
-#: authorizer.php:3668
+#: authorizer.php:4035
 msgid ""
 "Within the project, navigate to <em>APIs and Auth</em> &gt; <em>Credentials</"
 "em>, then click <strong>Create New Client ID</strong> under OAuth. Use these "
 "settings:"
 msgstr ""
 
-#: authorizer.php:3670
+#: authorizer.php:4037
 msgid "Application Type: <strong>Web application</strong>"
 msgstr ""
 
-#: authorizer.php:3671
+#: authorizer.php:4038
 msgid "Authorized Javascript Origins:"
 msgstr ""
 
-#: authorizer.php:3672
+#: authorizer.php:4039
 msgid "Authorized Redirect URI: <em>none</em>"
 msgstr ""
 
-#: authorizer.php:3675
+#: authorizer.php:4042
 msgid "Copy/paste your new Client ID/Secret pair into the fields below."
 msgstr ""
 
-#: authorizer.php:3676
+#: authorizer.php:4043
 msgid ""
 "<strong>Note</strong>: Navigate to <em>APIs and Auth</em> &gt; <em>Consent "
 "screen</em> to change the way the Google consent screen appears after a user "
@@ -616,75 +677,79 @@ msgid ""
 "to WordPress."
 msgstr ""
 
-#: authorizer.php:3677
+#: authorizer.php:4044
 msgid ""
 "Note: Google may have a more recent version of these instructions in their "
 "<a href=\"https://developers.google.com/identity/sign-in/web/devconsole-"
 "project\" target=\"_blank\">developer documentation</a>."
 msgstr ""
 
-#: authorizer.php:3680
+#: authorizer.php:4047
 msgid ""
 "Example:  1234567890123-kdjr85yt6vjr6d8g7dhr8g7d6durjf7g.apps."
 "googleusercontent.com"
 msgstr ""
 
-#: authorizer.php:3691
+#: authorizer.php:4058
 msgid "Example:  sDNgX5_pr_5bly-frKmvp8jT"
 msgstr ""
 
-#: authorizer.php:3702
+#: authorizer.php:4069
 msgid ""
 "Restrict Google logins to a specific Google Apps hosted domain (for example, "
 "mycollege.edu). Leave blank to allow all Google sign-ins."
 msgstr ""
 
-#: authorizer.php:3713
+#: authorizer.php:4069
+msgid "If restricting to multiple domains, add one domain per line."
+msgstr ""
+
+#: authorizer.php:4080
 msgid ""
 "<a href=\"http://www.php.net//manual/en/curl.installation.php\" target="
 "\"_blank\" style=\"color: red;\">PHP CURL extension</a> is not installed"
 msgstr ""
 
-#: authorizer.php:3716
+#: authorizer.php:4083
 msgid ""
 "<a href=\"http://stackoverflow.com/questions/23424459/enable-php-openssl-not-"
 "working\" target=\"_blank\" style=\"color: red;\">PHP openssl extension</a> "
 "is not installed"
 msgstr ""
 
-#: authorizer.php:3722
+#: authorizer.php:4089
 msgid "Warning"
 msgstr ""
 
-#: authorizer.php:3730
+#: authorizer.php:4097
 msgid "Enable CAS Logins"
 msgstr ""
 
-#: authorizer.php:3740
+#: authorizer.php:4107
 msgid "The button on the login page will read:"
 msgstr ""
 
-#: authorizer.php:3740
+#: authorizer.php:4107
 msgid "Sign in with"
 msgstr ""
 
-#: authorizer.php:3751
+#: authorizer.php:4118
 msgid "Example:  authn.example.edu"
 msgstr ""
 
-#: authorizer.php:3762
+#: authorizer.php:4129
 msgid "Example:  443"
 msgstr ""
 
-#: authorizer.php:3773
+#: authorizer.php:4140
 msgid "Example:  /cas"
 msgstr ""
 
-#: authorizer.php:3799 authorizer.php:3922
+#: authorizer.php:4166 authorizer.php:4290
 msgid "Example:  mail"
 msgstr ""
 
-#: authorizer.php:3800
+#: authorizer.php:4167
 msgid ""
 "Note: If your CAS server doesn't return an attribute containing an email, "
 "you can specify the @domain portion of the email address here, and the email "
@@ -693,27 +758,27 @@ msgid ""
 "<strong>@example.edu</strong> in this field."
 msgstr ""
 
-#: authorizer.php:3811
+#: authorizer.php:4178
 msgid "Example:  givenName"
 msgstr ""
 
-#: authorizer.php:3822 authorizer.php:3978
+#: authorizer.php:4189 authorizer.php:4346
 msgid "Example:  sn"
 msgstr ""
 
-#: authorizer.php:3832 authorizer.php:3988
+#: authorizer.php:4199 authorizer.php:4356
 msgid ""
 "Update first and last name fields on login (will overwrite any name the user "
 "has supplied in their profile)"
 msgstr ""
 
-#: authorizer.php:3842
+#: authorizer.php:4209
 msgid ""
 "Immediately redirect to CAS login form if it's the only enabled external "
 "service and WordPress logins are hidden"
 msgstr ""
 
-#: authorizer.php:3843
+#: authorizer.php:4210
 msgid ""
 "Note: This feature will only work if you have checked \"Hide WordPress Logins"
 "\" in Advanced settings, and if CAS is the only enabled service (i.e., no "
@@ -722,46 +787,46 @@ msgid ""
 "automatic logins without any user interaction."
 msgstr ""
 
-#: authorizer.php:3853
+#: authorizer.php:4220
 msgid ""
 "Warning: <a href=\"http://www.php.net/manual/en/ldap.installation.php\" "
 "target=\"_blank\" style=\"color: red;\">PHP LDAP extension</a> is "
 "<strong>not</strong> installed"
 msgstr ""
 
-#: authorizer.php:3856
+#: authorizer.php:4223
 msgid "Enable LDAP Logins"
 msgstr ""
 
-#: authorizer.php:3867
+#: authorizer.php:4234
 msgid ""
 "Specify either a hostname (for example, ldap.example.edu) or a full LDAP URI "
 "(for example, ldaps://ldap.example.edu:636)."
 msgstr ""
 
-#: authorizer.php:3878
+#: authorizer.php:4245
 msgid "Example:  389"
 msgstr ""
 
-#: authorizer.php:3879
+#: authorizer.php:4246
 msgid ""
 "If a full LDAP URI (ldaps://hostname:port) is specified above, this field is "
 "ignored."
 msgstr ""
 
-#: authorizer.php:3889
-msgid "Use TLS"
+#: authorizer.php:4257
+msgid "If ldaps is used, this should be unchecked"
 msgstr ""
 
-#: authorizer.php:3900
+#: authorizer.php:4268
 msgid "Example:  ou=people,dc=example,dc=edu"
 msgstr ""
 
-#: authorizer.php:3911
+#: authorizer.php:4279
 msgid "Example:  uid"
 msgstr ""
 
-#: authorizer.php:3923
+#: authorizer.php:4291
 msgid ""
 "Note: If your LDAP server doesn't return an attribute containing an email, "
 "you can specify the @domain portion of the email address here, and the email "
@@ -770,65 +835,65 @@ msgid ""
 "<strong>@example.edu</strong> in this field."
 msgstr ""
 
-#: authorizer.php:3934
+#: authorizer.php:4302
 msgid "Example:  cn=directory-user,ou=specials,dc=example,dc=edu"
 msgstr ""
 
-#: authorizer.php:3956
+#: authorizer.php:4324
 msgid "Example:  https://myschool.example.edu:8888/am-forgot-password"
 msgstr ""
 
-#: authorizer.php:3967
+#: authorizer.php:4335
 msgid "Example:  givenname"
 msgstr ""
 
-#: authorizer.php:3994
+#: authorizer.php:4362
 msgid "You may optionally specify some advanced settings below."
 msgstr ""
 
-#: authorizer.php:4005 authorizer.php:4011
+#: authorizer.php:4373 authorizer.php:4379
 msgid "After"
 msgstr ""
 
-#: authorizer.php:4007
+#: authorizer.php:4375
 msgid "invalid password attempts, delay further attempts on that user for"
 msgstr ""
 
-#: authorizer.php:4009
+#: authorizer.php:4377
 msgid "minute(s)."
 msgstr ""
 
-#: authorizer.php:4013
+#: authorizer.php:4381
 msgid "more invalid attempts, increase the delay to"
 msgstr ""
 
-#: authorizer.php:4015
+#: authorizer.php:4383
 msgid "minutes."
 msgstr ""
 
-#: authorizer.php:4017
+#: authorizer.php:4385
 msgid "Reset the delays after"
 msgstr ""
 
-#: authorizer.php:4019
+#: authorizer.php:4387
 msgid "minutes with no invalid attempts."
 msgstr ""
 
-#: authorizer.php:4029 authorizer.php:4474
+#: authorizer.php:4397 authorizer.php:4891
 msgid "Hide WordPress Logins"
 msgstr ""
 
-#: authorizer.php:4030
+#: authorizer.php:4398
 msgid ""
 "Note: You can always access the WordPress logins by adding "
 "external=wordpress to the wp-login URL, like so:"
 msgstr ""
 
-#: authorizer.php:4040
+#: authorizer.php:4408
 msgid "Default WordPress login screen"
 msgstr ""
 
-#: authorizer.php:4072
+#: authorizer.php:4440
 msgid ""
 "<strong>Note for theme developers</strong>: Add more options here by using "
 "the `authorizer_add_branding_option` filter in your theme. You can see an "
@@ -836,43 +901,77 @@ msgid ""
 "sample-theme-add-branding."
 msgstr ""
 
-#: authorizer.php:4083
+#: authorizer.php:4451
 msgid "Show in Settings menu"
 msgstr ""
 
-#: authorizer.php:4084
+#: authorizer.php:4452
 msgid "Show in sidebar (top level)"
 msgstr ""
 
-#: authorizer.php:4145
+#: authorizer.php:4513
 msgid "All Usermeta:"
 msgstr ""
 
-#: authorizer.php:4160
+#: authorizer.php:4539
+msgid "Date approved"
+msgstr ""
+
+#: authorizer.php:4540
+msgid "Email"
+msgstr ""
+
+#: authorizer.php:4541
+msgid "Role"
+msgstr ""
+
+#: authorizer.php:4542
+msgid "Date registered"
+msgstr ""
+
+#: authorizer.php:4554
+msgid "Ascending"
+msgstr ""
+
+#: authorizer.php:4555
+msgid "Descending"
+msgstr ""
+
+#: authorizer.php:4566 authorizer.php:4907
+msgid "Show Dashboard Widget"
+msgstr ""
+
+#: authorizer.php:4567
+msgid ""
+"Note: Only users with the create_users capability will be able to see the "
+"dashboard widget."
+msgstr ""
+
+#: authorizer.php:4577
 msgid ""
 "Configure this site independently (don't inherit any multisite settings)"
 msgstr ""
 
-#: authorizer.php:4174
+#: authorizer.php:4591
 msgid ""
 "<strong>Pending Users</strong>: Pending users are users who have "
 "successfully logged in to the site, but who haven't yet been approved (or "
 "blocked) by you."
 msgstr ""
 
-#: authorizer.php:4175
+#: authorizer.php:4592
 msgid ""
 "<strong>Approved Users</strong>: Approved users have access to the site once "
 "they successfully log in."
 msgstr ""
 
-#: authorizer.php:4176
+#: authorizer.php:4593
 msgid ""
 "<strong>Blocked Users</strong>: Blocked users will receive an error message "
 "when they try to visit the site after authenticating."
 msgstr ""
 
-#: authorizer.php:4177
+#: authorizer.php:4594
 msgid ""
 "Users in the <strong>Pending</strong> list appear automatically after a new "
 "user tries to log in from the configured external authentication service. "
@@ -882,7 +981,7 @@ msgid ""
 "list."
 msgstr ""
 
-#: authorizer.php:4189
+#: authorizer.php:4606
 msgid ""
 "<strong>Who can log in to the site?</strong>: Choose the level of access "
 "restriction you'd like to use on your site here. You can leave the site open "
@@ -891,7 +990,7 @@ msgid ""
 "external users that you specify via the <em>Access Lists</em>."
 msgstr ""
 
-#: authorizer.php:4190
+#: authorizer.php:4607
 msgid ""
 "<strong>Which role should receive email notifications about pending users?</"
 "strong>: If you've restricted access to <strong>approved users</strong>, you "
@@ -902,14 +1001,14 @@ msgid ""
 "is pending approval."
 msgstr ""
 
-#: authorizer.php:4191
+#: authorizer.php:4608
 msgid ""
 "<strong>What message should pending users see after attempting to log in?</"
 "strong>: Here you can specify the exact message a new external user will see "
 "once they try to log in to the site for the first time."
 msgstr ""
 
-#: authorizer.php:4203
+#: authorizer.php:4620
 msgid ""
 "<strong>Who can view the site?</strong>: You can restrict the site's "
 "visibility by only allowing logged in users to see pages. If you do so, you "
@@ -917,7 +1016,7 @@ msgid ""
 "below."
 msgstr ""
 
-#: authorizer.php:4204
+#: authorizer.php:4621
 msgid ""
 "<strong>What pages (if any) should be available to everyone?</strong>: If "
 "you'd like to declare certain pages on your site as always public (such as "
@@ -926,7 +1025,7 @@ msgid ""
 "exist."
 msgstr ""
 
-#: authorizer.php:4205
+#: authorizer.php:4622
 msgid ""
 "<strong>What happens to people without access when they visit a <em>private</"
 "em> page?</strong>: Choose the response anonymous users receive when "
@@ -935,7 +1034,7 @@ msgid ""
 "strong>."
 msgstr ""
 
-#: authorizer.php:4206
+#: authorizer.php:4623
 msgid ""
 "<strong>What happens to people without access when they visit a <em>public</"
 "em> page?</strong>: Choose the response anonymous users receive when "
@@ -944,35 +1043,35 @@ msgid ""
 "above the content."
 msgstr ""
 
-#: authorizer.php:4207
+#: authorizer.php:4624
 msgid ""
 "<strong>What message should people without access see?</strong>: If you "
 "chose to show new users a <strong>message</strong> above, type that message "
 "here."
 msgstr ""
 
-#: authorizer.php:4219
+#: authorizer.php:4636
 msgid ""
 "<strong>Type of external service to authenticate against</strong>: Choose "
 "which authentication service type you will be using. You'll have to fill out "
 "different fields below depending on which service you choose."
 msgstr ""
 
-#: authorizer.php:4220
+#: authorizer.php:4637
 msgid ""
 "<strong>Enable Google Logins</strong>: Choose if you want to allow users to "
 "log in with their Google Account credentials. You will need to enter your "
 "API Client ID and Secret to enable Google Logins."
 msgstr ""
 
-#: authorizer.php:4221
+#: authorizer.php:4638
 msgid ""
 "<strong>Enable CAS Logins</strong>: Choose if you want to allow users to log "
 "in with via CAS (Central Authentication Service). You will need to enter "
 "details about your CAS server (host, port, and path) to enable CAS Logins."
 msgstr ""
 
-#: authorizer.php:4222
+#: authorizer.php:4639
 msgid ""
 "<strong>Enable LDAP Logins</strong>: Choose if you want to allow users to "
 "log in with their LDAP (Lightweight Directory Access Protocol) credentials. "
@@ -981,18 +1080,18 @@ msgid ""
 "use TLS) to enable Google Logins."
 msgstr ""
 
-#: authorizer.php:4223
+#: authorizer.php:4640
 msgid ""
 "<strong>Default role for new CAS users</strong>: Specify which role new "
 "external users will get by default. Be sure to choose a role with limited "
 "permissions!"
 msgstr ""
 
-#: authorizer.php:4224
+#: authorizer.php:4641
 msgid "If you enable Google logins:"
 msgstr ""
 
-#: authorizer.php:4226
+#: authorizer.php:4643
 msgid ""
 "<strong>Google Client ID</strong>: You can generate this ID by creating a "
 "new Project in the <a href='https://cloud.google.com/console'>Google "
@@ -1000,7 +1099,7 @@ msgid ""
 "1234567890123-kdjr85yt6vjr6d8g7dhr8g7d6durjf7g.apps.googleusercontent.com"
 msgstr ""
 
-#: authorizer.php:4227
+#: authorizer.php:4644
 msgid ""
 "<strong>Google Client Secret</strong>: You can generate this secret by "
 "creating a new Project in the <a href='https://cloud.google.com/"
@@ -1008,29 +1107,29 @@ msgid ""
 "something like this: sDNgX5_pr_5bly-frKmvp8jT"
 msgstr ""
 
-#: authorizer.php:4229
+#: authorizer.php:4646
 msgid "If you enable CAS logins:"
 msgstr ""
 
-#: authorizer.php:4231
+#: authorizer.php:4648
 msgid ""
 "<strong>CAS server hostname</strong>: Enter the hostname of the CAS server "
-"you authenticate against (E.g., authn.example.edu)."
+"you authenticate against (e.g., authn.example.edu)."
 msgstr ""
 
-#: authorizer.php:4232
+#: authorizer.php:4649
 msgid ""
 "<strong>CAS server port</strong>: Enter the port on the CAS server to "
 "connect to (e.g., 443)."
 msgstr ""
 
-#: authorizer.php:4233
+#: authorizer.php:4650
 msgid ""
 "<strong>CAS server path/context</strong>: Enter the path to the login "
 "endpoint on the CAS server (e.g., /cas)."
 msgstr ""
 
-#: authorizer.php:4234
+#: authorizer.php:4651
 msgid ""
 "<strong>CAS attribute containing first name</strong>: Enter the CAS "
 "attribute that has the user's first name. When this user first logs in, "
@@ -1038,7 +1137,7 @@ msgid ""
 "added to their WordPress profile."
 msgstr ""
 
-#: authorizer.php:4235
+#: authorizer.php:4652
 msgid ""
 "<strong>CAS attribute containing last name</strong>: Enter the CAS attribute "
 "that has the user's last name. When this user first logs in, their WordPress "
@@ -1046,7 +1145,7 @@ msgid ""
 "WordPress profile."
 msgstr ""
 
-#: authorizer.php:4236
+#: authorizer.php:4653
 msgid ""
 "<strong>CAS attribute update</strong>: Select whether the first and last "
 "names retrieved from CAS should overwrite any value the user has entered in "
@@ -1054,29 +1153,29 @@ msgid ""
 "set, this only happens the first time they log in."
 msgstr ""
 
-#: authorizer.php:4238
+#: authorizer.php:4655
 msgid "If you enable LDAP logins:"
 msgstr ""
 
-#: authorizer.php:4240
+#: authorizer.php:4657
 msgid ""
 "<strong>LDAP Host</strong>: Enter the URL of the LDAP server you "
 "authenticate against."
 msgstr ""
 
-#: authorizer.php:4241
+#: authorizer.php:4658
 msgid ""
 "<strong>LDAP Port</strong>: Enter the port number that the LDAP server "
 "listens on."
 msgstr ""
 
-#: authorizer.php:4242
+#: authorizer.php:4659
 msgid ""
 "<strong>LDAP Search Base</strong>: Enter the LDAP string that represents the "
 "search base, e.g., ou=people,dc=example,dc=edu"
 msgstr ""
 
-#: authorizer.php:4243
+#: authorizer.php:4660
 msgid ""
 "<strong>LDAP attribute containing username</strong>: Enter the name of the "
 "LDAP attribute that contains the usernames used by those attempting to log "
@@ -1084,25 +1183,25 @@ msgid ""
 "for login attempts."
 msgstr ""
 
-#: authorizer.php:4244
+#: authorizer.php:4661
 msgid ""
 "<strong>LDAP Directory User</strong>: Enter the name of the LDAP user that "
 "has permissions to browse the directory."
 msgstr ""
 
-#: authorizer.php:4245
+#: authorizer.php:4662
 msgid ""
 "<strong>LDAP Directory User Password</strong>: Enter the password for the "
 "LDAP user that has permission to browse the directory."
 msgstr ""
 
-#: authorizer.php:4246
+#: authorizer.php:4663
 msgid ""
-"<strong>Secure Connection (TLS)</strong>: Select whether all communication "
-"with the LDAP server should be performed over a TLS-secured connection."
+"<strong>Use TLS</strong>: Select whether all communication with the LDAP "
+"server should be performed over a TLS-secured connection."
 msgstr ""
 
-#: authorizer.php:4247
+#: authorizer.php:4664
 msgid ""
 "<strong>Custom lost password URL</strong>: The WordPress login page contains "
 "a link to recover a lost password. If you have external users who shouldn't "
@@ -1111,7 +1210,7 @@ msgid ""
 "service here."
 msgstr ""
 
-#: authorizer.php:4248
+#: authorizer.php:4665
 msgid ""
 "<strong>LDAP attribute containing first name</strong>: Enter the LDAP "
 "attribute that has the user's first name. When this user first logs in, "
@@ -1119,7 +1218,7 @@ msgid ""
 "added to their WordPress profile."
 msgstr ""
 
-#: authorizer.php:4249
+#: authorizer.php:4666
 msgid ""
 "<strong>LDAP attribute containing last name</strong>: Enter the LDAP "
 "attribute that has the user's last name. When this user first logs in, their "
@@ -1127,7 +1226,7 @@ msgid ""
 "their WordPress profile."
 msgstr ""
 
-#: authorizer.php:4250
+#: authorizer.php:4667
 msgid ""
 "<strong>LDAP attribute update</strong>: Select whether the first and last "
 "names retrieved from LDAP should overwrite any value the user has entered in "
@@ -1135,7 +1234,7 @@ msgid ""
 "set, this only happens the first time they log in."
 msgstr ""
 
-#: authorizer.php:4263
+#: authorizer.php:4680
 msgid ""
 "<strong>Limit invalid login attempts</strong>: Choose how soon (and for how "
 "long) to restrict access to individuals (or bots) making repeated invalid "
@@ -1144,7 +1243,7 @@ msgid ""
 "before the delays will be reset to normal."
 msgstr ""
 
-#: authorizer.php:4264
+#: authorizer.php:4681
 msgid ""
 "<strong>Hide WordPress Logins</strong>: If you want to hide the WordPress "
 "username and password fields and the Log In button on the wp-login screen, "
@@ -1152,7 +1251,7 @@ msgid ""
 "adding external=wordpress to the wp-login URL, like so:"
 msgstr ""
 
-#: authorizer.php:4265
+#: authorizer.php:4682
 msgid ""
 "<strong>Custom WordPress login branding</strong>: If you'd like to use "
 "custom branding on the WordPress login page, select that here. You will need "
@@ -1161,11 +1260,11 @@ msgid ""
 "directory under sample-theme-add-branding."
 msgstr ""
 
-#: authorizer.php:4311
+#: authorizer.php:4728
 msgid "You do not have sufficient permissions to access this page."
 msgstr ""
 
-#: authorizer.php:4317
+#: authorizer.php:4734
 msgid ""
 "Most <strong>Authorizer</strong> settings are set in the individual sites, "
 "but you can specify a few options here that apply to <strong>all sites in "
@@ -1173,58 +1272,58 @@ msgid ""
 "individual sites."
 msgstr ""
 
-#: authorizer.php:4319
+#: authorizer.php:4736
 msgid "Override individual site settings with the settings below"
 msgstr ""
 
-#: authorizer.php:4330
+#: authorizer.php:4747
 msgid "Manage who has access to all sites in the network."
 msgstr ""
 
-#: authorizer.php:4334
+#: authorizer.php:4751
 msgid "Who can log in to sites in this network?"
 msgstr ""
 
-#: authorizer.php:4338
+#: authorizer.php:4755
 msgid "Who can view sites in this network?"
 msgstr ""
 
-#: authorizer.php:4342
+#: authorizer.php:4759
 msgid "Approved Users (All Sites)"
 msgstr ""
 
-#: authorizer.php:4342
+#: authorizer.php:4759
 msgid ""
 "Note: these users will <strong>not</strong> receive welcome emails when "
 "approved. Only users approved from individual sites can receive these "
 "messages."
 msgstr ""
 
-#: authorizer.php:4374
+#: authorizer.php:4791
 msgid "CAS Custom Label"
 msgstr ""
 
-#: authorizer.php:4390
+#: authorizer.php:4807
 msgid "CAS server version"
 msgstr ""
 
-#: authorizer.php:4394
+#: authorizer.php:4811
 msgid "CAS attribute containing email"
 msgstr ""
 
-#: authorizer.php:4438
+#: authorizer.php:4855
 msgid "LDAP attribute containing email"
 msgstr ""
 
-#: authorizer.php:5060
+#: authorizer.php:5665
 msgid "This setting is overridden by a"
 msgstr ""
 
-#: authorizer.php:5060
+#: authorizer.php:5665
 msgid "multisite option"
 msgstr ""
 
-#: authorizer.php:5825
+#: authorizer.php:6461
 msgid "&mdash; No role for this site &mdash;"
 msgstr ""
 

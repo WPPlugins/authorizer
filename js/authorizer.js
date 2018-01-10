@@ -33,6 +33,126 @@ function choose_tab( list_name, delay ) {
 	sessionStorage.setItem( 'tab', list_name );
 }
 
+// Switch between pages in the Approved User list.
+function refresh_approved_user_list( currentPage, searchTerm ) {
+	var $ = jQuery;
+	var $list = $( '#list_auth_settings_access_users_approved' );
+	var $spinner = $( '<span class="spinner is-active"></span>' ).css({
+		'position': 'relative',
+		'top': '45%',
+		'left': '-240px',
+	});
+	var $overlay = $( '<div id="list_auth_settings_access_users_approved_overlay"></div>' ).css({
+		'background-color': '#f1f1f1',
+		'z-index': 1,
+		'opacity': 0.8,
+		'position': 'absolute',
+		'top': $list.position().top,
+		'left': $list.position().left,
+		'width': $list.width(),
+		'height': $list.height(),
+	});
+	$overlay.append( $spinner );
+
+	// Show overlay and wait cursor.
+	$list.after( $overlay );
+	$( 'html' ).addClass( 'busy' );
+
+	$.post( ajaxurl, {
+		'action': 'refresh_approved_user_list',
+		'nonce_save_auth_settings': $( '#nonce_save_auth_settings' ).val(),
+		'is_network_admin': auth_L10n.is_network_admin,
+		'paged': currentPage,
+		'search': searchTerm,
+	}, function( response ) {
+		if ( response.success ) {
+			// Update user list and total user and page count.
+			$( '#list_auth_settings_access_users_approved' ).html( response.html );
+			$( '.displaying-num' ).html( response.total_users_html );
+			$( '.total-pages' ).html( response.total_pages_html );
+
+			// Adjust our current page if the query changed the total page count.
+			if ( currentPage > response.total_pages ) {
+				currentPage = response.total_pages;
+			}
+
+			// Update pager elements.
+			refresh_approved_user_pager( currentPage );
+
+			// Update querystring with new paged param value (but don't reload the page).
+			if ( history.pushState ) {
+				var url = window.location.href;
+				url = updateQueryStringParameter( url, 'paged', currentPage );
+				url = updateQueryStringParameter( url, 'search', searchTerm );
+				window.history.pushState( { path: url }, '', url );
+			}
+		}
+		// Remove overlay and wait cursor.
+		$overlay.remove();
+		$( 'html' ).removeClass( 'busy' );
+	}).fail( function() {
+		// Remove overlay and wait cursor.
+		$overlay.remove();
+		$( 'html' ).removeClass( 'busy' );
+	});
+}
+
+// Update the pager elements when changing pages.
+function refresh_approved_user_pager( currentPage ) {
+	var $ = jQuery;
+	var totalPages = parseInt( $( '.total-pages' ).first().text().replace( /[^0-9]/g, '' ) ) || 1;
+
+	// If total number of pages changed (because a search filter reduced it), make
+	// sure current page is not larger than it.
+	if ( currentPage > totalPages ) {
+		currentPage = totalPages;
+	}
+	if ( currentPage < 1 ) {
+		currentPage = 1;
+	}
+	if ( totalPages < 1 ) {
+		totalPages = 1;
+	}
+
+	// Update current page text input.
+	$( '#current-page-selector' ).val( currentPage );
+
+	// Update current page span.
+	$( '#table-paging .current-page-text' ).text( currentPage );
+
+	// Update first page button.
+	var $first = $( '.first-page' );
+	if ( $first.is( 'a' ) && currentPage <= 1 ) {
+		$first.replaceWith( '<span class="first-page tablenav-pages-navspan" aria-hidden="true">&laquo;</span>' );
+	} else if ( $first.is( 'span' ) && currentPage > 1 ) {
+		$first.replaceWith( '<a class="first-page" href="' + updateQueryStringParameter( window.location.href, 'paged', '1' ) + '"><span class="screen-reader-text">' + auth_L10n.first_page + '</span><span aria-hidden="true">&laquo;</span></a>' );
+	}
+
+	// Update prev page button.
+	var $prev = $( '.prev-page' );
+	if ( $prev.is( 'a' ) && currentPage <= 1 ) {
+		$prev.replaceWith( '<span class="prev-page tablenav-pages-navspan" aria-hidden="true">&lsaquo;</span>' );
+	} else if ( currentPage > 1 ) {
+		$prev.replaceWith( '<a class="prev-page" href="' + updateQueryStringParameter( window.location.href, 'paged', currentPage - 1 ) + '"><span class="screen-reader-text">' + auth_L10n.prev_page + '</span><span aria-hidden="true">&lsaquo;</span></a>' );
+	}
+
+	// Update next button.
+	var $next = $( '.next-page' );
+	if ( $next.is( 'a' ) && currentPage >= totalPages ) {
+		$next.replaceWith( '<span class="next-page tablenav-pages-navspan" aria-hidden="true">&rsaquo;</span>' );
+	} else if ( currentPage < totalPages ) {
+		$next.replaceWith( '<a class="next-page" href="' + updateQueryStringParameter( window.location.href, 'paged', currentPage + 1 ) + '"><span class="screen-reader-text">' + auth_L10n.next_page + '</span><span aria-hidden="true">&rsaquo;</span></a>' );
+	}
+
+	// Update last button.
+	var $last = $( '.last-page' );
+	if ( $last.is( 'a' ) && currentPage >= totalPages ) {
+		$last.replaceWith( '<span class="last-page tablenav-pages-navspan" aria-hidden="true">&raquo;</span>' );
+	} else if ( $last.is( 'span' ) && currentPage < totalPages ) {
+		$last.replaceWith( '<a class="last-page" href="' + updateQueryStringParameter( window.location.href, 'paged', totalPages ) + '"><span class="screen-reader-text">' + auth_L10n.next_page + '</span><span aria-hidden="true">&raquo;</span></a>' );
+	}
+}
+
 // Update user's usermeta field.
 function auth_update_usermeta( caller ) {
 	var $ = jQuery,
@@ -50,7 +170,13 @@ function auth_update_usermeta( caller ) {
 	// Disable inputs, show spinner.
 	$caller.attr( 'disabled', 'disabled' );
 	$usermeta.attr( 'disabled', 'disabled' );
-	$usermeta.after( '<span class="spinner is-active"></span>' );
+	var $row = $usermeta.closest( 'li' );
+	var $spinner = $( '<span class="spinner is-active"></span>' ).css({
+		'position': 'absolute',
+		'top': $row.position().top,
+		'left': $row.position().left + $row.width(),
+	});
+	$usermeta.after( $spinner );
 	$( 'html' ).addClass( 'busy' );
 
 	// Call ajax save function.
@@ -174,60 +300,53 @@ function auth_add_user( caller, list, create_local_account, is_multisite ) {
 		buttons = $( caller ).parent().children();
 	}
 
-	var user = {
-		'email': $.trim( email.val() ).replace( 'mailto:', '' ),
-		'role': role.val(),
-		'date_added': date_added.val(),
-		'edit_action': 'add',
-		'local_user': create_local_account,
-		'multisite_user': is_multisite,
-	};
+	// Support a single email address, or multiple (separated by newlines, commas, semicolons, or spaces).
+	var emails = $.trim( email.val() ).replace( /mailto:/g, '' ).split( /[\s,;]+/ );
 
-	// Get next highest user ID.
-	var next_id = 1 + Math.max.apply(
-		null,
-		$( '#list_auth_settings_access_users_' + list + ' li .auth-email' ).map( function ( el, index ) {
-			return parseInt( this.id.replace( 'auth_multisite_settings_access_users_' + list + '_', '' ).replace( 'auth_settings_access_users_' + list + '_', '' ) );
-		})
-	);
+	// Remove any invalid email addresses.
+	if ( ! skip_validation ) {
+		// Check if the email(s) being added is well-formed.
+		emails = emails.filter( function ( email ) {
+			return valid_email( email );
+		});
+		// Remove any duplicates in the list of emails to add.
+		emails = remove_duplicates_from_array_of_strings( emails );
+	}
 
-	var validated = true;
-
-	if ( user.email === '' ) {
+	// Shake and quit if no valid email addresses exist.
+	if ( emails.length < 1 ) {
+		$( '#new_' + list + '_user_email' ).parent().effect( 'shake', shake_speed );
 		return false;
 	}
 
 	$( buttons ).attr( 'disabled', 'disabled' );
 
-	// Check if the name being added already exists in any list.
-	if ( ! skip_validation && validated ) {
-		$( 'li > input.auth-email' ).each( function() {
-			if ( this.value == user.email ) {
-				validated = false;
-				email.parent().effect( 'shake', shake_speed );
-				$( this ).parent().effect( 'shake', shake_speed );
-				$( buttons ).removeAttr( 'disabled' );
-				return false;
-			}
-		});
-	}
+	var users = [];
+	for ( var i = 0; i < emails.length; i++ ) {
+		var user = {
+			'email': emails[i],
+			'role': role.val(),
+			'date_added': date_added.val(),
+			'edit_action': 'add',
+			'local_user': create_local_account,
+			'multisite_user': is_multisite,
+		};
+		users.push( user );
 
-	// Check if the user being added has a valid email address.
-	if ( ! skip_validation && validated ) {
-		if ( ! valid_email( user.email ) ) {
-			validated = false;
-			$( '#new_' + list + '_user_email' ).parent().effect( 'shake', shake_speed );
-			$( buttons ).removeAttr( 'disabled' );
-		}
-	}
+		// Get next highest user ID.
+		var next_id = 1 + Math.max.apply(
+			null,
+			$( '#list_auth_settings_access_users_' + list + ' li .auth-email' ).map( function ( el, index ) {
+				return parseInt( this.id.replace( 'auth_multisite_settings_access_users_' + list + '_', '' ).replace( 'auth_settings_access_users_' + list + '_', '' ) );
+			})
+		);
 
-	if ( validated ) {
 		// Add the new item.
 		var auth_js_prefix = is_multisite ? 'auth_multisite_' : 'auth_';
 		var local_icon = create_local_account ? '&nbsp;<a title="' + auth_L10n.local_wordpress_user + '" class="auth-local-user"><span class="glyphicon glyphicon-user"></span></a>' : '';
 		var ban_button = list === 'approved' && ! is_multisite ? '<a class="button" id="block_user_' + next_id + '" onclick="' + auth_js_prefix + 'add_user( this, \'blocked\', false ); ' + auth_js_prefix + 'ignore_user( this, \'approved\' );" title="' + auth_L10n.block_ban_user + '"><span class="glyphicon glyphicon-ban-circle"></span></a>' : '';
 		$( ' \
-			<li id="new_user_' + next_id + '" style="display: none;"> \
+			<li id="new_user_' + next_id + '" class="new-user" style="display: none;"> \
 				<input type="text" id="auth_settings_access_users_' + list + '_' + next_id + '" name="auth_settings[access_users_' + list + '][' + next_id + '][email]" value="' + user.email + '" readonly="true" class="auth-email" /> \
 				<select name="auth_settings[access_users_' + list + '][' + next_id + '][role]" class="auth-role" onchange="' + auth_js_prefix + 'change_role( this );"> \
 				</select> \
@@ -243,23 +362,22 @@ function auth_add_user( caller, list, create_local_account, is_multisite ) {
 		// save selected state on select elements, set that too.
 		$( 'option', role ).clone().appendTo( '#new_user_' + next_id + ' .auth-role' );
 		$( '#new_user_' + next_id + ' .auth-role' ).val( role.val() );
-
-		// Remove the 'empty list' item if it exists.
-		$( '#list_auth_settings_access_users_' + list + ' li.auth-empty' ).remove();
-
-		// Update the options in the database with this change.
-		update_auth_user( buttons, 'access_users_' + list, user );
-
-		// Reset the new user textboxes
-		if ( email.hasClass( 'new' ) ) {
-			email.val( '' );
-		}
-
-		// Re-enable the action buttons now that we're done saving.
-		$( buttons ).removeAttr( 'disabled' );
-
-		return true;
 	}
+
+	// Remove the 'empty list' item if it exists.
+	$( '#list_auth_settings_access_users_' + list + ' li.auth-empty' ).remove();
+
+	// Update the options in the database with this change.
+	update_auth_user( buttons, 'access_users_' + list, users );
+
+	// Reset the new user textboxes
+	if ( email.hasClass( 'new' ) ) {
+		email.val( '' ).keydown();
+	}
+
+	// Re-enable the action buttons now that we're done saving.
+	$( buttons ).removeAttr( 'disabled' );
+	return true;
 }
 
 // Remove user from list (multisite options page).
@@ -308,7 +426,7 @@ function auth_ignore_user( caller, list_name, is_multisite ) {
 
 
 // Make changes to one of the user lists (pending, approved, blocked) via ajax.
-function update_auth_user( caller, setting, user_to_edit ) {
+function update_auth_user( caller, setting, users_to_edit ) {
 	var $ = jQuery,
 		access_users_pending = [],
 		access_users_approved = [],
@@ -317,38 +435,50 @@ function update_auth_user( caller, setting, user_to_edit ) {
 
 	// Defaults:
 	// setting = 'access_users_pending' or 'access_users_approved' or 'access_users_blocked',
-	// user_to_edit = {
-	//   email: 'johndoe@example.com',
-	//   role: 'subscriber',
-	//   date_added: 'Jun 2014',
-	//   edit_action: 'add' or 'remove' or 'change_role',
-	//   local_user: true or false,
-	//   multisite_user: true or false,
-	// }
+	// users_to_edit = [
+	// 	{
+	//    email: 'johndoe@example.com',
+	//    role: 'subscriber',
+	//    date_added: 'Jun 2014',
+	//    edit_action: 'add' or 'remove' or 'change_role',
+	//    local_user: true or false,
+	//    multisite_user: true or false,
+	//  }, {
+	//   ...
+	//  }
+	// ]
 	setting = typeof setting !== 'undefined' ? setting : 'none';
-	user_to_edit = typeof user_to_edit !== 'undefined' ? user_to_edit : {};
+
+	// If we are only editing a single user, make that user the only item in the array.
+	users_to_edit = typeof users_to_edit !== 'undefined' ? users_to_edit : [];
+	if ( ! Array.isArray( users_to_edit ) ) {
+		users_to_edit = [ users_to_edit ];
+	}
 
 	// Enable wait cursor.
 	$( 'html' ).addClass( 'busy' );
 
-	// Enable spinner by element that triggered this event (caller).
+	// Disable button (prevent duplicate clicks).
 	$( caller ).attr( 'disabled', 'disabled' );
-	if ( $( caller ).val() === auth_L10n.save_changes ) {
-		$( caller ).last().after( '<span class="spinner is-active"></span>' );
-	} else if ( $( caller ).hasClass( 'auth-role' ) ) {
-		$( caller ).last().next().next().after( '<span class="spinner is-active"></span>' );
-	} else {
-		$( caller ).last().next().after( '<span class="spinner is-active"></span>' );
+
+	// Enable spinner by element that triggered this event (caller).
+	var $row = $( caller ).closest( 'li' );
+	if ( $row.length > 0 ) {
+		var $spinner = $( '<span class="spinner is-active"></span>' ).css({
+			'position': 'absolute',
+			'top': $row.position().top,
+			'left': $row.position().left + $row.width(),
+		});
+		$row.append( $spinner );
 	}
-	$( 'form .spinner' ).show();
 
 	// Grab the value of the setting we are saving.
 	if ( setting === 'access_users_pending' ) {
-		access_users_pending.push( user_to_edit );
+		access_users_pending = users_to_edit;
 	} else if ( setting === 'access_users_approved' ) {
-		access_users_approved.push( user_to_edit );
+		access_users_approved = users_to_edit;
 	} else if ( setting === 'access_users_blocked' ) {
-		access_users_blocked.push( user_to_edit );
+		access_users_blocked = users_to_edit;
 	}
 
 	$.post( ajaxurl, {
@@ -359,11 +489,23 @@ function update_auth_user( caller, setting, user_to_edit ) {
 		'access_users_blocked': access_users_blocked,
 		'nonce_save_auth_settings': nonce_save_auth_settings,
 	}, function( response ) {
-		// Server responded, but if response isn't 'success' it failed to save.
-		var succeeded = response === 'success';
+		// Server responded, but if success isn't true it failed to save.
+		var succeeded = response.success;
 		var spinner_text = succeeded ? auth_L10n.saved + '.' : '<span style="color: red;">' + auth_L10n.failed + '.</span>';
 		var spinner_wait = succeeded ? 500 : 2000;
-		$( 'form .spinner:not(:has(.spinner-text))' ).append( '<span class="spinner-text">' +  spinner_text + '</span>' ).delay( spinner_wait ).hide( animation_speed, function() {
+
+		// Remove any new user entries that were rejected by the server.
+		if ( response.invalid_emails.length > 0 ) {
+			for ( var i = 0; i < response.invalid_emails.length; i++ ) {
+				var duplicate_email = response.invalid_emails[i];
+				$( 'li.new-user .auth-email[value="' + duplicate_email + '"]' )
+					.siblings( '.spinner' ).addClass( 'duplicate' ).append( '<span class="spinner-text" style="color: red;">' +  auth_L10n.duplicate + '.</span>' )
+					.parent().fadeOut( spinner_wait, function () { $( this ).remove(); });
+			}
+		}
+
+		// Show message ('Saved', 'Failed', or 'Saved, removing duplicates').
+		$( 'form .spinner:not(:has(.spinner-text)):not(.duplicate)' ).append( '<span class="spinner-text">' +  spinner_text + '</span>' ).delay( spinner_wait ).hide( animation_speed, function() {
 			$( this ).remove();
 		});
 		$( caller ).removeAttr( 'disabled' );
@@ -393,15 +535,16 @@ function save_auth_multisite_settings( caller ) {
 	// Enable wait cursor.
 	$( 'html' ).addClass( 'busy' );
 
+	// Disable button (prevent duplicate clicks).
 	$( caller ).attr( 'disabled', 'disabled' );
-	if ( $( caller ).val() === auth_L10n.save_changes ) {
-		$( caller ).last().after( '<span class="spinner is-active"></span>' );
-	} else if ( $( caller ).hasClass( 'auth-role' ) ) {
-		$( caller ).last().next().next().after( '<span class="spinner is-active"></span>' );
-	} else {
-		$( caller ).last().next().after( '<span class="spinner is-active"></span>' );
-	}
-	$( 'form .spinner' ).show();
+
+	// Enable spinner by element that triggered this event (caller).
+	var $spinner = $( '<span class="spinner is-active"></span>' ).css({
+		'position': 'absolute',
+		'top': $( caller ).position().top,
+		'left': $( caller ).position().left + $( caller ).width() + 20,
+	});
+	$( caller ).after( $spinner );
 
 	// Get form elements to save
 
@@ -465,6 +608,9 @@ function save_auth_multisite_settings( caller ) {
 	};
 	var advanced_hide_wp_login = $( '#auth_settings_advanced_hide_wp_login' ).is( ':checked' ) ? '1' : '';
 	var advanced_widget_enabled = $( '#auth_settings_advanced_widget_enabled' ).is( ':checked' ) ? '1' : '';
+	var advanced_users_per_page = $( '#auth_settings_advanced_users_per_page' ).val();
+	var advanced_users_sort_by = $( '#auth_settings_advanced_users_sort_by' ).val();
+	var advanced_users_sort_order = $( '#auth_settings_advanced_users_sort_order' ).val();
 
 	$.post( ajaxurl, {
 		action: 'save_auth_multisite_settings',
@@ -504,6 +650,9 @@ function save_auth_multisite_settings( caller ) {
 		'ldap_attr_update_on_login': ldap_attr_update_on_login,
 		'advanced_lockouts': advanced_lockouts,
 		'advanced_hide_wp_login': advanced_hide_wp_login,
+		'advanced_users_per_page': advanced_users_per_page,
+		'advanced_users_sort_by': advanced_users_sort_by,
+		'advanced_users_sort_order': advanced_users_sort_order,
 		'advanced_widget_enabled': advanced_widget_enabled,
 	}, function( response ) {
 		var succeeded = response === 'success';
@@ -584,6 +733,14 @@ function hide_multisite_overridden_options() {
 
 
 
+// Helper function to remove duplicate entries from an array of strings.
+function remove_duplicates_from_array_of_strings( a ) {
+	var seen = {};
+	return a.filter( function ( item ) {
+		return seen.hasOwnProperty( item ) ? false : ( seen[item] = true );
+	});
+}
+
 // Helper function to hide/show wordpress option
 function animate_option( action, option ) {
 	var $ = jQuery;
@@ -652,16 +809,41 @@ function querystring( key ) {
 
 // Helper function to check if an email address is valid.
 function valid_email( email ) {
-    var re = /^(([^<>()[\]\\.,;:\s@\"]+(\.[^<>()[\]\\.,;:\s@\"]+)*)|(\".+\"))@((\[[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\])|(([a-zA-Z\-0-9]+\.)+[a-zA-Z]{2,}))$/;
-    return re.test( email );
+	var re = /^(([^<>()[\]\\.,;:\s@\"]+(\.[^<>()[\]\\.,;:\s@\"]+)*)|(\".+\"))@((\[[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\])|(([a-zA-Z\-0-9]+\.)+[a-zA-Z]{2,}))$/;
+	return email.length > 0 && re.test( email );
+}
+
+// Helper function to set or update a querystring value.
+function updateQueryStringParameter( uri, key, value ) {
+	// Remove the hash before operating on the URI.
+	var i = uri.indexOf( '#' );
+	var hash = i === -1 ? ''  : uri.substr( i );
+	uri = i === -1 ? uri : uri.substr( 0, i );
+
+	var re = new RegExp( "([?&])" + key + "=.*?(&|$)", "i" );
+	var separator = uri.indexOf( '?' ) !== -1 ? "&" : "?";
+
+	if ( ! value ) {
+		// Remove key-value pair if empty.
+		uri = uri.replace( new RegExp( "([?&]?)" + key + "=[^&]*", "i" ), '' );
+		if ( uri.slice( -1 ) === '?' ) {
+			uri = uri.slice( 0, -1 );
+		}
+		// Replace first occurrence of & by ? if no ? is present.
+		if ( uri.indexOf( '?' ) === -1 ) {
+			uri = uri.replace( /&/, '?' );
+		}
+	} else if ( uri.match( re ) ) {
+		uri = uri.replace( re, '$1' + key + "=" + value + '$2' );
+	} else {
+		uri = uri + separator + key + "=" + value;
+	}
+	return uri + hash;
 }
 
 
 jQuery( document ).ready( function( $ ) {
 	// Grab references to form elements that we will show/hide on page load
-	var auth_settings_access_users_pending = $( '#list_auth_settings_access_users_pending' ).closest( 'tr' );
-	var auth_settings_access_users_approved = $( '#list_auth_settings_access_users_approved' ).closest( 'tr' );
-	var auth_settings_access_users_blocked = $( '#list_auth_settings_access_users_blocked' ).closest( 'tr' );
 	var auth_settings_access_role_receive_pending_emails = $( '#auth_settings_access_role_receive_pending_emails' ).closest( 'tr' );
 	var auth_settings_access_pending_redirect_to_message = $( '#wp-auth_settings_access_pending_redirect_to_message-wrap' ).closest( 'tr' );
 	var auth_settings_access_blocked_redirect_to_message = $( '#wp-auth_settings_access_blocked_redirect_to_message-wrap' ).closest( 'tr' );
@@ -703,9 +885,6 @@ jQuery( document ).ready( function( $ ) {
 	var auth_settings_external_ldap_attr_update_on_login = $( '#auth_settings_ldap_attr_update_on_login' ).closest( 'tr' );
 
 	// Wrap the th and td in the rows above so we can animate their heights (can't animate tr heights with jquery)
-	$( 'th, td', auth_settings_access_users_pending ).wrapInner( '<div class="animated_wrapper" />' );
-	$( 'th, td', auth_settings_access_users_approved ).wrapInner( '<div class="animated_wrapper" />' );
-	$( 'th, td', auth_settings_access_users_blocked ).wrapInner( '<div class="animated_wrapper" />' );
 	$( 'th, td', auth_settings_access_role_receive_pending_emails ).wrapInner( '<div class="animated_wrapper" />' );
 	$( 'th, td', auth_settings_access_pending_redirect_to_message ).wrapInner( '<div class="animated_wrapper" />' );
 	$( 'th, td', auth_settings_access_blocked_redirect_to_message ).wrapInner( '<div class="animated_wrapper" />' );
@@ -745,13 +924,6 @@ jQuery( document ).ready( function( $ ) {
 	// If we're viewing the dashboard widget, reset a couple of the relevant
 	// option variables (since they aren't nested in table rows).
 	if ( $( '#auth_dashboard_widget' ).length ) {
-		auth_settings_access_users_pending = $( '#list_auth_settings_access_users_pending' ).closest( 'div' );
-		auth_settings_access_users_approved = $( '#list_auth_settings_access_users_approved' ).closest( 'div' );
-		auth_settings_access_users_blocked = $( '#list_auth_settings_access_users_blocked' ).closest( 'div' );
-		$( auth_settings_access_users_pending ).wrapInner( '<div class="animated_wrapper" />' );
-		$( auth_settings_access_users_approved ).wrapInner( '<div class="animated_wrapper" />' );
-		$( auth_settings_access_users_blocked ).wrapInner( '<div class="animated_wrapper" />' );
-
 		// Remove the helper link, since there are no tabs on the dashboard widget
 		$( '#dashboard_link_approved_users' ).contents().unwrap();
 	}
@@ -885,7 +1057,7 @@ jQuery( document ).ready( function( $ ) {
 	});
 
 	// Show save button if usermeta field is modified.
-	$( 'form input.auth-usermeta' ).bind( 'keyup', function ( event ) {
+	$( 'form input.auth-usermeta' ).on( 'keyup', function ( event ) {
 		// Don't do anything if tab or arrow keys were pressed.
 		if ( event.which === 9 || event.which === 37 || event.which === 38 || event.which === 39 || event.which === 40 ) {
 			return;
@@ -895,15 +1067,20 @@ jQuery( document ).ready( function( $ ) {
 
 	// List management function: pressing enter in the new approved or new
 	// blocked user (email or role field) adds the user to the list.
-	$( '#new_approved_user_email, #new_approved_user_role, #new_blocked_user_email' ).bind( 'keyup', function( e ) {
-		if ( e.which == 13 ) { // Enter key
+	$( '#new_approved_user_email, #new_approved_user_role, #new_blocked_user_email' ).on( 'keyup', function( e ) {
+		// For textareas, make ctrl-enter add the user; for inputs, make enter add the user.
+		if ( $( this ).is( 'textarea' ) ) {
+			if ( e.which == 13 && ( e.ctrlKey || e.altKey ) ) { // Enter key (without Ctrl modifier)
+				$( this ).parent().find( 'a' ).trigger( 'click' );
+			}
+		} else if ( e.which == 13 ) { // Enter key on input[type="text"]
 			$( this ).parent().find( 'a' ).trigger( 'click' );
-			return false;
+			e.preventDefault();
 		}
 	});
 
 	// Don't submit form (i.e., save options) when hitting enter in any user list field.
-	$( 'input.auth-email, select.auth-role, input.auth-date-added, input.auth-usermeta' ).bind( 'keydown', function( e ) {
+	$( 'input.auth-email, select.auth-role, input.auth-date-added, input.auth-usermeta' ).on( 'keydown', function( e ) {
 		if ( e.which == 13 ) { // Enter key
 			e.preventDefault();
 			return false;
@@ -934,6 +1111,51 @@ jQuery( document ).ready( function( $ ) {
 		hide_multisite_settings_if_disabled();
 	});
 	hide_multisite_settings_if_disabled();
+
+	// Wire up pager events on Approved User list (first/last/next/previous
+	// buttons, go to page text input, and search.
+	$( '#current-page-selector, #user-search-input' ).on( 'keydown', function ( e ) {
+		if ( e.which == 13 ) { // Enter key
+			var searchTerm = $( '#user-search-input' ).val();
+			var currentPage = parseInt( $( this ).val() ) || 1;
+			var totalPages = parseInt( $( '.total-pages' ).first().text().replace( /[^0-9]/g, '' ) ) || 1;
+
+			// Make sure current page is between 1 and max pages.
+			if ( currentPage < 1 ) {
+				currentPage = 1;
+			} else if ( currentPage > totalPages ) {
+				currentPage = totalPages;
+			}
+
+			// Update user list with users on next page.
+			refresh_approved_user_list( currentPage, searchTerm );
+
+			// Prevent default behavior.
+			e.preventDefault();
+			return false;
+		}
+	});
+	$( '.tablenav' ).on( 'click', '.pagination-links a, #search-submit', function ( e ) {
+		var searchTerm = $( '#user-search-input' ).val();
+		var currentPage = parseInt( getParameterByName( 'paged', $( this ).attr( 'href' ) ) ) || 1;
+		var totalPages = parseInt( $( '.total-pages' ).first().text().replace( /[^0-9]/g, '' ) ) || 1;
+		if ( currentPage > totalPages ) {
+			currentPage = totalPages;
+		}
+
+		// Update user list with users on next page.
+		refresh_approved_user_list( currentPage, searchTerm );
+
+		// Remove focus from clicked element.
+		$( this ).blur();
+
+		// Prevent default behavior.
+		e.preventDefault();
+		return false;
+	});
+
+	// Enable growable textarea for new user field.
+	$( 'textarea#new_approved_user_email' ).autogrow();
 
 });
 
