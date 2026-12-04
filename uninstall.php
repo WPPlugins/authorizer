@@ -17,16 +17,23 @@ if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
  */
 delete_option( 'auth_settings' );
 delete_option( 'auth_settings_recently_sent_emails' );
-delete_option( 'auth_settings_advanced_admin_notice' );
 delete_option( 'auth_settings_advanced_login_error' );
 delete_option( 'auth_settings_advanced_lockouts_time_last_failed' );
 delete_option( 'auth_settings_advanced_lockouts_failed_attempts' );
+delete_option( 'auth_settings_access_users_approved' );
+delete_option( 'auth_settings_access_users_blocked' );
+delete_option( 'auth_settings_access_users_pending' );
+delete_option( 'auth_settings_advanced_public_notice' );
+delete_option( 'auth_settings_advanced_admin_notice' );
+delete_option( 'auth_version' );
 
 /**
  * Delete multisite options.
  */
 if ( is_multisite() ) {
-	delete_blog_option( BLOG_ID_CURRENT_SITE, 'auth_multisite_settings' );
+	delete_blog_option( get_main_site_id( get_main_network_id() ), 'auth_multisite_settings' );
+	delete_blog_option( get_main_site_id( get_main_network_id() ), 'auth_multisite_settings_access_users_approved' );
+	delete_blog_option( get_main_site_id( get_main_network_id() ), 'auth_version' );
 }
 
 /**
@@ -36,12 +43,12 @@ if ( is_multisite() ) {
  * current user (the user uninstalling the plugin).
  */
 if ( ! is_multisite() ) {
-	$current_user  = wp_get_current_user();
-	$blocked_users = get_users( array(
-		'meta_key'   => 'auth_blocked',
-		'meta_value' => 'yes',
-	));
-	foreach ( $blocked_users as $blocked_user ) {
-		wp_delete_user( $blocked_user->ID, $current_user->ID );
+	$authorizer_reassign_user = wp_get_current_user();
+	$authorizer_blocked_users = get_users( array(
+		'meta_key'   => 'auth_blocked', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+		'meta_value' => 'yes', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+	) );
+	foreach ( $authorizer_blocked_users as $authorizer_blocked_user ) {
+		wp_delete_user( $authorizer_blocked_user->ID, $authorizer_reassign_user->ID );
 	}
 }

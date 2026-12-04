@@ -20,7 +20,7 @@
 		var $list = $( '#list_auth_settings_access_users_approved' );
 		var $spinner = $( '<span class="spinner is-active"></span>' ).css({
 			position: 'relative',
-			top: '45%',
+			top: '40%',
 			left: '-240px',
 		});
 		var $overlay = $( '<div id="list_auth_settings_access_users_approved_overlay"></div>' ).css({
@@ -28,7 +28,7 @@
 			'z-index': 1,
 			opacity: 0.8,
 			position: 'absolute',
-			top: $list.position().top,
+			top: $list.position().top + parseInt( $list.css( 'margin-top' ) ),
 			left: $list.position().left,
 			width: $list.width(),
 			height: $list.height(),
@@ -103,33 +103,33 @@
 		// Update first page button.
 		var $first = $( '.first-page' );
 		if ( $first.is( 'a' ) && currentPage <= 1 ) {
-			$first.replaceWith( '<span class="first-page tablenav-pages-navspan" aria-hidden="true">&laquo;</span>' );
+			$first.replaceWith( '<span class="button disabled first-page tablenav-pages-navspan" aria-hidden="true">&laquo;</span>' );
 		} else if ( $first.is( 'span' ) && currentPage > 1 ) {
-			$first.replaceWith( '<a class="first-page" href="' + updateQueryStringParameter( window.location.href, 'paged', '1' ) + '"><span class="screen-reader-text">' + authL10n.first_page + '</span><span aria-hidden="true">&laquo;</span></a>' );
+			$first.replaceWith( '<a class="button first-page" href="' + updateQueryStringParameter( window.location.href, 'paged', '1' ) + '"><span class="screen-reader-text">' + authL10n.first_page + '</span><span aria-hidden="true">&laquo;</span></a>' );
 		}
 
 		// Update prev page button.
 		var $prev = $( '.prev-page' );
 		if ( $prev.is( 'a' ) && currentPage <= 1 ) {
-			$prev.replaceWith( '<span class="prev-page tablenav-pages-navspan" aria-hidden="true">&lsaquo;</span>' );
+			$prev.replaceWith( '<span class="button disabled prev-page tablenav-pages-navspan" aria-hidden="true">&lsaquo;</span>' );
 		} else if ( currentPage > 1 ) {
-			$prev.replaceWith( '<a class="prev-page" href="' + updateQueryStringParameter( window.location.href, 'paged', currentPage - 1 ) + '"><span class="screen-reader-text">' + authL10n.prev_page + '</span><span aria-hidden="true">&lsaquo;</span></a>' );
+			$prev.replaceWith( '<a class="button prev-page" href="' + updateQueryStringParameter( window.location.href, 'paged', currentPage - 1 ) + '"><span class="screen-reader-text">' + authL10n.prev_page + '</span><span aria-hidden="true">&lsaquo;</span></a>' );
 		}
 
 		// Update next button.
 		var $next = $( '.next-page' );
 		if ( $next.is( 'a' ) && currentPage >= totalPages ) {
-			$next.replaceWith( '<span class="next-page tablenav-pages-navspan" aria-hidden="true">&rsaquo;</span>' );
+			$next.replaceWith( '<span class="button disabled next-page tablenav-pages-navspan" aria-hidden="true">&rsaquo;</span>' );
 		} else if ( currentPage < totalPages ) {
-			$next.replaceWith( '<a class="next-page" href="' + updateQueryStringParameter( window.location.href, 'paged', currentPage + 1 ) + '"><span class="screen-reader-text">' + authL10n.next_page + '</span><span aria-hidden="true">&rsaquo;</span></a>' );
+			$next.replaceWith( '<a class="button next-page" href="' + updateQueryStringParameter( window.location.href, 'paged', currentPage + 1 ) + '"><span class="screen-reader-text">' + authL10n.next_page + '</span><span aria-hidden="true">&rsaquo;</span></a>' );
 		}
 
 		// Update last button.
 		var $last = $( '.last-page' );
 		if ( $last.is( 'a' ) && currentPage >= totalPages ) {
-			$last.replaceWith( '<span class="last-page tablenav-pages-navspan" aria-hidden="true">&raquo;</span>' );
+			$last.replaceWith( '<span class="button disabled last-page tablenav-pages-navspan" aria-hidden="true">&raquo;</span>' );
 		} else if ( $last.is( 'span' ) && currentPage < totalPages ) {
-			$last.replaceWith( '<a class="last-page" href="' + updateQueryStringParameter( window.location.href, 'paged', totalPages ) + '"><span class="screen-reader-text">' + authL10n.next_page + '</span><span aria-hidden="true">&raquo;</span></a>' );
+			$last.replaceWith( '<a class="button last-page" href="' + updateQueryStringParameter( window.location.href, 'paged', totalPages ) + '"><span class="screen-reader-text">' + authL10n.next_page + '</span><span aria-hidden="true">&raquo;</span></a>' );
 		}
 	}
 
@@ -199,7 +199,7 @@
 		}, function( response ) {
 			// Server responded, but if success isn't true it failed to save.
 			var succeeded = response.success;
-			var spinnerText = succeeded ? authL10n.saved + '.' : '<span style="color: red;">' + authL10n.failed + '.</span>';
+			var spinnerText = succeeded ? authL10n.saved + '.' : '<span class="attention">' + authL10n.failed + '.</span>';
 			var spinnerWait = succeeded ? 500 : 2000;
 
 			// Remove any new user entries that were rejected by the server.
@@ -207,8 +207,8 @@
 				for ( var i = 0; i < response.invalid_emails.length; i++ ) {
 					var duplicateEmail = response.invalid_emails[i];
 					$( 'li.new-user .auth-email[value="' + duplicateEmail + '"]' )
-						.siblings( '.spinner' ).addClass( 'duplicate' ).append( '<span class="spinner-text" style="color: red;">' + authL10n.duplicate + '.</span>' )
-						.parent().fadeOut( spinnerWait, function() { $( this ).remove(); }); // jshint ignore:line
+						.siblings( '.spinner' ).addClass( 'duplicate' ).append( '<span class="spinner-text"><span class="attention">' + authL10n.duplicate + '.</span></span>' )
+						.parent().fadeOut( 2000, function() { $( this ).remove(); }); // jshint ignore:line
 				}
 			}
 
@@ -223,7 +223,7 @@
 		}).fail( function() {
 			// Fail fires if the server doesn't respond or responds with 500 codes
 			var succeeded = false;
-			var spinnerText = succeeded ? authL10n.saved + '.' : '<span style="color: red;">' + authL10n.failed + '.</span>';
+			var spinnerText = succeeded ? authL10n.saved + '.' : '<span class="attention">' + authL10n.failed + '.</span>';
 			var spinnerWait = succeeded ? 500 : 2000;
 			$( 'form .spinner:not(:has(.spinner-text))' ).append( '<span class="spinner-text">' + spinnerText + '</span>' ).delay( spinnerWait ).hide( animationSpeed, function() {
 				$( this ).remove();
@@ -254,10 +254,9 @@
 				opacity: 0.8,
 				position: 'absolute',
 				top: settings.position().top,
-				left: settings.position().left - 20,
-				width: '100%',
-				height: settings.height(),
-				'padding-left': 20,
+				left: settings.position().left,
+				width: settings.width(),
+				height: settings.height() + 50,
 			});
 			overlay.show();
 		}
@@ -274,15 +273,14 @@
 	// Helper function to hide/show wordpress option
 	function animateOption( action, option ) {
 		if ( action === 'show' ) {
-			$( 'div.animated_wrapper', option ).slideDown( animationSpeed );
-			$( 'th', option ).animate({ padding: '20px 10px 20px 0' }, { duration: animationSpeed });
-			$( 'td', option ).animate({ padding: '15px 10px' }, { duration: animationSpeed });
+			option.fadeIn( animationSpeed );
+			$( 'th, td', option ).removeClass( 'hide-animate hide-no-animate' );
 		} else if ( action === 'hide' ) {
-			$( 'div.animated_wrapper', option ).slideUp( animationSpeed );
-			$( 'td, th', option ).animate({ padding: '0px' }, { duration: animationSpeed });
+			option.fadeOut( animationSpeed );
+			$( 'td, th', option ).addClass( 'hide-animate' );
 		} else if ( action === 'hide_immediately' ) {
-			$( 'div.animated_wrapper', option ).hide();
-			$( 'td, th', option ).css({ padding: '0px' });
+			option.hide();
+			$( 'td, th', option ).addClass( 'hide-no-animate' );
 		}
 	}
 
@@ -330,10 +328,12 @@
 		return matchingValues;
 	}
 
-	// Helper function to check if an email address is valid.
-	function validEmail( email ) {
+	// Helper function to check if an email address is valid. If allowWildcardEmail
+	// is true, then any string starting with an @ is valid.
+	function validEmail( email, allowWildcardEmail ) {
+		allowWildcardEmail = typeof allowWildcardEmail !== 'undefined' ? allowWildcardEmail : false;
 		var re = /^(([^<>()[\]\\.,;:\s@"]+(\.[^<>()[\]\\.,;:\s@"]+)*)|(".+"))@((\[[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\])|(([a-zA-Z\-0-9]+\.)+[a-zA-Z]{2,}))$/;
-		return email.length > 0 && re.test( email );
+		return email.length > 0 && ( re.test( email ) || email.startsWith( '@' ) );
 	}
 
 	// Helper function to set or update a querystring value.
@@ -374,6 +374,7 @@
 		// Grab references to form elements that we will show/hide on page load
 		/* eslint-disable camelcase */
 		var auth_settings_access_role_receive_pending_emails = $( '#auth_settings_access_role_receive_pending_emails' ).closest( 'tr' );
+		var auth_settings_access_users_receive_pending_emails = $( '#auth_settings_access_users_receive_pending_emails' ).closest( 'tr' );
 		var auth_settings_access_pending_redirect_to_message = $( '#wp-auth_settings_access_pending_redirect_to_message-wrap' ).closest( 'tr' );
 		var auth_settings_access_blocked_redirect_to_message = $( '#wp-auth_settings_access_blocked_redirect_to_message-wrap' ).closest( 'tr' );
 		var auth_settings_access_should_email_approved_users = $( '#auth_settings_access_should_email_approved_users' ).closest( 'tr' );
@@ -383,22 +384,91 @@
 		var auth_settings_access_redirect_to_login = $( '#radio_auth_settings_access_redirect_to_login' ).closest( 'tr' );
 		var auth_settings_access_public_warning = $( '#radio_auth_settings_access_public_warning' ).closest( 'tr' );
 		var auth_settings_access_redirect_to_message = $( '#wp-auth_settings_access_redirect_to_message-wrap' ).closest( 'tr' );
+		var auth_settings_external_oauth2_auto_login = $( '#auth_settings_oauth2_auto_login' ).closest( 'tr' );
+		var auth_settings_external_oauth2_num_servers = $( '#auth_settings_oauth2_num_servers' ).closest( 'tr' );
+		var auth_settings_external_oauth2_servers = [];
+		// OAuth2 settings below are for the first configured OAuth2 server.
+		auth_settings_external_oauth2_servers.push( {
+			provider: $( '#auth_settings_oauth2_provider' ).closest( 'tr' ),
+			custom_label: $( '#auth_settings_oauth2_custom_label' ).closest( 'tr' ),
+			clientid: $( '#auth_settings_oauth2_clientid' ).closest( 'tr' ),
+			clientsecret: $( '#auth_settings_oauth2_clientsecret' ).closest( 'tr' ),
+			hosteddomain: $( '#auth_settings_oauth2_hosteddomain' ).closest( 'tr' ),
+			tenant_id: $( '#auth_settings_oauth2_tenant_id' ).closest( 'tr' ),
+			url_authorize: $( '#auth_settings_oauth2_url_authorize' ).closest( 'tr' ),
+			url_token: $( '#auth_settings_oauth2_url_token' ).closest( 'tr' ),
+			url_resource: $( '#auth_settings_oauth2_url_resource' ).closest( 'tr' ),
+			attr_username: $( '#auth_settings_oauth2_attr_username' ).closest( 'tr' ),
+			attr_email: $( '#auth_settings_oauth2_attr_email' ).closest( 'tr' ),
+			attr_first_name: $( '#auth_settings_oauth2_attr_first_name' ).closest( 'tr' ),
+			attr_last_name: $( '#auth_settings_oauth2_attr_last_name' ).closest( 'tr' ),
+			attr_update_on_login: $( '#auth_settings_oauth2_attr_update_on_login' ).closest( 'tr' ),
+			require_verified_email: $( '#auth_settings_oauth2_require_verified_email' ).closest( 'tr' ),
+			dangerously_skip_email_verification: $( '#auth_settings_oauth2_dangerously_skip_email_verification' ).closest( 'tr' ),
+			link_on_username: $( '#auth_settings_oauth2_link_on_username' ).closest( 'tr' ),
+		} );
+		// OAuth2 settings below are for any additional OAuth2 servers configured (up to 20).
+		for ( var i = 2; i <= parseInt( $( '#auth_settings_oauth2_num_servers' ).val() ) && i <= 20; i++ ) {
+			auth_settings_external_oauth2_servers.push( {
+				provider: $( '#auth_settings_oauth2_provider_' + i ).closest( 'tr' ),
+				custom_label: $( '#auth_settings_oauth2_custom_label_' + i ).closest( 'tr' ),
+				clientid: $( '#auth_settings_oauth2_clientid_' + i ).closest( 'tr' ),
+				clientsecret: $( '#auth_settings_oauth2_clientsecret_' + i ).closest( 'tr' ),
+				hosteddomain: $( '#auth_settings_oauth2_hosteddomain_' + i ).closest( 'tr' ),
+				tenant_id: $( '#auth_settings_oauth2_tenant_id_' + i ).closest( 'tr' ),
+				url_authorize: $( '#auth_settings_oauth2_url_authorize_' + i ).closest( 'tr' ),
+				url_token: $( '#auth_settings_oauth2_url_token_' + i ).closest( 'tr' ),
+				url_resource: $( '#auth_settings_oauth2_url_resource_' + i ).closest( 'tr' ),
+				attr_username: $( '#auth_settings_oauth2_attr_username_' + i ).closest( 'tr' ),
+				attr_email: $( '#auth_settings_oauth2_attr_email_' + i ).closest( 'tr' ),
+				attr_first_name: $( '#auth_settings_oauth2_attr_first_name_' + i ).closest( 'tr' ),
+				attr_last_name: $( '#auth_settings_oauth2_attr_last_name_' + i ).closest( 'tr' ),
+				attr_update_on_login: $( '#auth_settings_oauth2_attr_update_on_login_' + i ).closest( 'tr' ),
+				require_verified_email: $( '#auth_settings_oauth2_require_verified_email_' + i ).closest( 'tr' ),
+				dangerously_skip_email_verification: $( '#auth_settings_oauth2_dangerously_skip_email_verification_' + i ).closest( 'tr' ),
+				link_on_username: $( '#auth_settings_oauth2_link_on_username_' + i ).closest( 'tr' ),
+			} );
+		}
 		var auth_settings_external_google_clientid = $( '#auth_settings_google_clientid' ).closest( 'tr' );
 		var auth_settings_external_google_clientsecret = $( '#auth_settings_google_clientsecret' ).closest( 'tr' );
 		var auth_settings_external_google_hosteddomain = $( '#auth_settings_google_hosteddomain' ).closest( 'tr' );
-		var auth_settings_external_cas_custom_label = $( '#auth_settings_cas_custom_label' ).closest( 'tr' );
-		var auth_settings_external_cas_host = $( '#auth_settings_cas_host' ).closest( 'tr' );
-		var auth_settings_external_cas_port = $( '#auth_settings_cas_port' ).closest( 'tr' );
-		var auth_settings_external_cas_path = $( '#auth_settings_cas_path' ).closest( 'tr' );
-		var auth_settings_external_cas_version = $( '#auth_settings_cas_version' ).closest( 'tr' );
-		var auth_settings_external_cas_attr_email = $( '#auth_settings_cas_attr_email' ).closest( 'tr' );
-		var auth_settings_external_cas_attr_first_name = $( '#auth_settings_cas_attr_first_name' ).closest( 'tr' );
-		var auth_settings_external_cas_attr_last_name = $( '#auth_settings_cas_attr_last_name' ).closest( 'tr' );
-		var auth_settings_external_cas_attr_update_on_login = $( '#auth_settings_cas_attr_update_on_login' ).closest( 'tr' );
 		var auth_settings_external_cas_auto_login = $( '#auth_settings_cas_auto_login' ).closest( 'tr' );
+		var auth_settings_external_cas_num_servers = $( '#auth_settings_cas_num_servers' ).closest( 'tr' );
+		var auth_settings_external_cas_servers = [];
+		// CAS settings below are for the first configured CAS server.
+		auth_settings_external_cas_servers.push( {
+			custom_label: $( '#auth_settings_cas_custom_label' ).closest( 'tr' ),
+			host: $( '#auth_settings_cas_host' ).closest( 'tr' ),
+			port: $( '#auth_settings_cas_port' ).closest( 'tr' ),
+			path: $( '#auth_settings_cas_path' ).closest( 'tr' ),
+			method: $( '#auth_settings_cas_method' ).closest( 'tr' ),
+			version: $( '#auth_settings_cas_version' ).closest( 'tr' ),
+			attr_email: $( '#auth_settings_cas_attr_email' ).closest( 'tr' ),
+			attr_first_name: $( '#auth_settings_cas_attr_first_name' ).closest( 'tr' ),
+			attr_last_name: $( '#auth_settings_cas_attr_last_name' ).closest( 'tr' ),
+			attr_update_on_login: $( '#auth_settings_cas_attr_update_on_login' ).closest( 'tr' ),
+			link_on_username: $( '#auth_settings_cas_link_on_username' ).closest( 'tr' ),
+		} );
+		// CAS settings below are for any additional CAS servers configured (up to 10).
+		for ( var i = 2; i <= parseInt( $( '#auth_settings_cas_num_servers' ).val() ) && i <= 10; i++ ) {
+			auth_settings_external_cas_servers.push( {
+				custom_label: $( '#auth_settings_cas_custom_label_' + i ).closest( 'tr' ),
+				host: $( '#auth_settings_cas_host_' + i ).closest( 'tr' ),
+				port: $( '#auth_settings_cas_port_' + i ).closest( 'tr' ),
+				path: $( '#auth_settings_cas_path_' + i ).closest( 'tr' ),
+				method: $( '#auth_settings_cas_method_' + i ).closest( 'tr' ),
+				version: $( '#auth_settings_cas_version_' + i ).closest( 'tr' ),
+				attr_email: $( '#auth_settings_cas_attr_email_' + i ).closest( 'tr' ),
+				attr_first_name: $( '#auth_settings_cas_attr_first_name_' + i ).closest( 'tr' ),
+				attr_last_name: $( '#auth_settings_cas_attr_last_name_' + i ).closest( 'tr' ),
+				attr_update_on_login: $( '#auth_settings_cas_attr_update_on_login_' + i ).closest( 'tr' ),
+				link_on_username: $( '#auth_settings_cas_link_on_username_' + i ).closest( 'tr' ),
+			} );
+		}
 		var auth_settings_external_ldap_host = $( '#auth_settings_ldap_host' ).closest( 'tr' );
 		var auth_settings_external_ldap_port = $( '#auth_settings_ldap_port' ).closest( 'tr' );
 		var auth_settings_external_ldap_search_base = $( '#auth_settings_ldap_search_base' ).closest( 'tr' );
+		var auth_settings_external_ldap_search_filter = $( '#auth_settings_ldap_search_filter' ).closest( 'tr' );
 		var auth_settings_external_ldap_uid = $( '#auth_settings_ldap_uid' ).closest( 'tr' );
 		var auth_settings_external_ldap_attr_email = $( '#auth_settings_ldap_attr_email' ).closest( 'tr' );
 		var auth_settings_external_ldap_user = $( '#auth_settings_ldap_user' ).closest( 'tr' );
@@ -408,55 +478,14 @@
 		var auth_settings_external_ldap_attr_first_name = $( '#auth_settings_ldap_attr_first_name' ).closest( 'tr' );
 		var auth_settings_external_ldap_attr_last_name = $( '#auth_settings_ldap_attr_last_name' ).closest( 'tr' );
 		var auth_settings_external_ldap_attr_update_on_login = $( '#auth_settings_ldap_attr_update_on_login' ).closest( 'tr' );
+		var auth_settings_external_ldap_test_user = $( '#auth_settings_ldap_test_user' ).closest( 'tr' );
+		var auth_settings_advanced_disable_wp_login_bypass_usernames = $( '#auth_settings_advanced_disable_wp_login_bypass_usernames' ).closest( 'tr' );
 		/* eslint-enable */
-
-		// Wrap the th and td in the rows above so we can animate their heights (can't animate tr heights with jquery)
-		$( 'th, td', auth_settings_access_role_receive_pending_emails ).wrapInner( '<div class="animated_wrapper" />' );
-		$( 'th, td', auth_settings_access_pending_redirect_to_message ).wrapInner( '<div class="animated_wrapper" />' );
-		$( 'th, td', auth_settings_access_blocked_redirect_to_message ).wrapInner( '<div class="animated_wrapper" />' );
-		$( 'th, td', auth_settings_access_should_email_approved_users ).wrapInner( '<div class="animated_wrapper" />' );
-		$( 'th, td', auth_settings_access_email_approved_users_subject ).wrapInner( '<div class="animated_wrapper" />' );
-		$( 'th, td', auth_settings_access_email_approved_users_body ).wrapInner( '<div class="animated_wrapper" />' );
-		$( 'th, td', auth_settings_access_public_pages ).wrapInner( '<div class="animated_wrapper" />' );
-		$( 'th, td', auth_settings_access_redirect_to_login ).wrapInner( '<div class="animated_wrapper" />' );
-		$( 'th, td', auth_settings_access_public_warning ).wrapInner( '<div class="animated_wrapper" />' );
-		$( 'th, td', auth_settings_access_redirect_to_message ).wrapInner( '<div class="animated_wrapper" />' );
-		$( 'th, td', auth_settings_external_google_clientid ).wrapInner( '<div class="animated_wrapper" />' );
-		$( 'th, td', auth_settings_external_google_clientsecret ).wrapInner( '<div class="animated_wrapper" />' );
-		$( 'th, td', auth_settings_external_google_hosteddomain ).wrapInner( '<div class="animated_wrapper" />' );
-		$( 'th, td', auth_settings_external_cas_custom_label ).wrapInner( '<div class="animated_wrapper" />' );
-		$( 'th, td', auth_settings_external_cas_host ).wrapInner( '<div class="animated_wrapper" />' );
-		$( 'th, td', auth_settings_external_cas_port ).wrapInner( '<div class="animated_wrapper" />' );
-		$( 'th, td', auth_settings_external_cas_path ).wrapInner( '<div class="animated_wrapper" />' );
-		$( 'th, td', auth_settings_external_cas_version ).wrapInner( '<div class="animated_wrapper" />' );
-		$( 'th, td', auth_settings_external_cas_attr_email ).wrapInner( '<div class="animated_wrapper" />' );
-		$( 'th, td', auth_settings_external_cas_attr_first_name ).wrapInner( '<div class="animated_wrapper" />' );
-		$( 'th, td', auth_settings_external_cas_attr_last_name ).wrapInner( '<div class="animated_wrapper" />' );
-		$( 'th, td', auth_settings_external_cas_attr_update_on_login ).wrapInner( '<div class="animated_wrapper" />' );
-		$( 'th, td', auth_settings_external_cas_auto_login ).wrapInner( '<div class="animated_wrapper" />' );
-		$( 'th, td', auth_settings_external_ldap_host ).wrapInner( '<div class="animated_wrapper" />' );
-		$( 'th, td', auth_settings_external_ldap_port ).wrapInner( '<div class="animated_wrapper" />' );
-		$( 'th, td', auth_settings_external_ldap_search_base ).wrapInner( '<div class="animated_wrapper" />' );
-		$( 'th, td', auth_settings_external_ldap_uid ).wrapInner( '<div class="animated_wrapper" />' );
-		$( 'th, td', auth_settings_external_ldap_attr_email ).wrapInner( '<div class="animated_wrapper" />' );
-		$( 'th, td', auth_settings_external_ldap_user ).wrapInner( '<div class="animated_wrapper" />' );
-		$( 'th, td', auth_settings_external_ldap_password ).wrapInner( '<div class="animated_wrapper" />' );
-		$( 'th, td', auth_settings_external_ldap_tls ).wrapInner( '<div class="animated_wrapper" />' );
-		$( 'th, td', auth_settings_external_ldap_lostpassword_url ).wrapInner( '<div class="animated_wrapper" />' );
-		$( 'th, td', auth_settings_external_ldap_attr_first_name ).wrapInner( '<div class="animated_wrapper" />' );
-		$( 'th, td', auth_settings_external_ldap_attr_last_name ).wrapInner( '<div class="animated_wrapper" />' );
-		$( 'th, td', auth_settings_external_ldap_attr_update_on_login ).wrapInner( '<div class="animated_wrapper" />' );
-
-		// If we're viewing the dashboard widget, reset a couple of the relevant
-		// option variables (since they aren't nested in table rows).
-		if ( $( '#auth_dashboard_widget' ).length ) {
-			// Remove the helper link, since there are no tabs on the dashboard widget
-			$( '#dashboard_link_approved_users' ).contents().unwrap();
-		}
 
 		// Hide settings unless "Only approved users" is checked
 		if ( ! $( '#radio_auth_settings_access_who_can_login_approved_users' ).is( ':checked' ) ) {
 			animateOption( 'hide_immediately', auth_settings_access_role_receive_pending_emails );
+			animateOption( 'hide_immediately', auth_settings_access_users_receive_pending_emails );
 			animateOption( 'hide_immediately', auth_settings_access_pending_redirect_to_message );
 			animateOption( 'hide_immediately', auth_settings_access_blocked_redirect_to_message );
 			animateOption( 'hide_immediately', auth_settings_access_should_email_approved_users );
@@ -476,48 +505,93 @@
 			animateOption( 'hide_immediately', auth_settings_access_redirect_to_message );
 		}
 
-		// Hide Google options if unchecked
-		if ( ! $( '#auth_settings_google' ).is( ':checked' ) ) {
-			animateOption( 'hide_immediately', auth_settings_external_google_clientid );
-			animateOption( 'hide_immediately', auth_settings_external_google_clientsecret );
-			animateOption( 'hide_immediately', auth_settings_external_google_hosteddomain );
-		}
+		// Hide External Service tabs if provider is unchecked.
+		$( '.nav-tab-wrapper .nav-tab-external_oauth2' ).toggle( $( '#auth_settings_oauth2' ).is( ':checked' ) );
+		$( '.nav-tab-wrapper .nav-tab-external_oidc' ).toggle( $( '#auth_settings_oidc' ).is( ':checked' ) );
+		$( '.nav-tab-wrapper .nav-tab-external_google' ).toggle( $( '#auth_settings_google' ).is( ':checked' ) );
+		$( '.nav-tab-wrapper .nav-tab-external_cas' ).toggle( $( '#auth_settings_cas' ).is( ':checked' ) );
+		$( '.nav-tab-wrapper .nav-tab-external_ldap' ).toggle( $( '#auth_settings_ldap' ).is( ':checked' ) );
 
-		// Hide CAS options if unchecked
-		if ( ! $( '#auth_settings_cas' ).is( ':checked' ) ) {
-			animateOption( 'hide_immediately', auth_settings_external_cas_custom_label );
-			animateOption( 'hide_immediately', auth_settings_external_cas_host );
-			animateOption( 'hide_immediately', auth_settings_external_cas_port );
-			animateOption( 'hide_immediately', auth_settings_external_cas_path );
-			animateOption( 'hide_immediately', auth_settings_external_cas_version );
-			animateOption( 'hide_immediately', auth_settings_external_cas_attr_email );
-			animateOption( 'hide_immediately', auth_settings_external_cas_attr_first_name );
-			animateOption( 'hide_immediately', auth_settings_external_cas_attr_last_name );
-			animateOption( 'hide_immediately', auth_settings_external_cas_attr_update_on_login );
-			animateOption( 'hide_immediately', auth_settings_external_cas_auto_login );
-		}
+		// Hide some OAuth2 options based on current settings.
+		auth_settings_external_oauth2_servers.forEach( function ( server ) {
+			// Hide all OAuth2 options if OAuth2 provider isn't chosen.
+			if ( '' === server.provider.find( 'select' ).val() ) {
+				animateOption( 'hide_immediately', server.custom_label );
+				animateOption( 'hide_immediately', server.clientid );
+				animateOption( 'hide_immediately', server.clientsecret );
+				animateOption( 'hide_immediately', server.hosteddomain );
+				animateOption( 'hide_immediately', server.link_on_username );
+			}
+			// Hide OAuth2 generic options if OAuth2 provider is unchecked or generic isn't chosen.
+			if ( 'generic' !== server.provider.find( 'select' ).val() ) {
+				animateOption( 'hide_immediately', server.url_authorize );
+				animateOption( 'hide_immediately', server.url_token );
+				animateOption( 'hide_immediately', server.url_resource );
+				animateOption( 'hide_immediately', server.attr_username );
+				animateOption( 'hide_immediately', server.attr_email );
+				animateOption( 'hide_immediately', server.attr_first_name );
+				animateOption( 'hide_immediately', server.attr_last_name );
+				animateOption( 'hide_immediately', server.attr_update_on_login );
+			}
+			// Hide OAuth2 Tenant ID if OAuth2 provider is unchecked or azure isn't chosen.
+			if ( 'azure' !== server.provider.find( 'select' ).val() ) {
+				animateOption( 'hide_immediately', server.tenant_id );
+			}
+			// Hide "Require verified email" if OAuth2 provider is unchecked or github is chosen (github always enforces this option).
+			if ( [ 'github', '' ].includes( server.provider.find( 'select' ).val() ) ) {
+				animateOption( 'hide_immediately', server.require_verified_email );
+			}
+			// Hide "Skip email verification" unless OAuth2 generic provider is chosen.
+			if ( 'generic' !== server.provider.find( 'select' ).val() ) {
+				animateOption( 'hide_immediately', server.dangerously_skip_email_verification );
+			}
+			// Show different description for "Require verified email" based on OAuth2 provider.
+			if ( 'generic' !== server.provider.find( 'select' ).val() ) {
+				animateOption( 'hide_immediately', $( '.description-oauth2-generic', server.require_verified_email ) );
+			} else if ( 'azure' !== server.provider.find( 'select' ).val() ) {
+				animateOption( 'hide_immediately', $( '.description-oauth2-azure', server.require_verified_email ) );
+			}
 
-		// Hide LDAP options if unchecked
-		if ( ! $( '#auth_settings_ldap' ).is( ':checked' ) ) {
-			animateOption( 'hide_immediately', auth_settings_external_ldap_host );
-			animateOption( 'hide_immediately', auth_settings_external_ldap_port );
-			animateOption( 'hide_immediately', auth_settings_external_ldap_search_base );
-			animateOption( 'hide_immediately', auth_settings_external_ldap_uid );
-			animateOption( 'hide_immediately', auth_settings_external_ldap_attr_email );
-			animateOption( 'hide_immediately', auth_settings_external_ldap_user );
-			animateOption( 'hide_immediately', auth_settings_external_ldap_password );
-			animateOption( 'hide_immediately', auth_settings_external_ldap_tls );
-			animateOption( 'hide_immediately', auth_settings_external_ldap_lostpassword_url );
-			animateOption( 'hide_immediately', auth_settings_external_ldap_attr_first_name );
-			animateOption( 'hide_immediately', auth_settings_external_ldap_attr_last_name );
-			animateOption( 'hide_immediately', auth_settings_external_ldap_attr_update_on_login );
+			// Enforce email verification if Azure Tenant ID not set.
+			if ( [ 'azure' ].includes( server.provider.find( 'select' ).val() ) ) {
+				const has_no_tenant_id = ['', 'common'].includes( $( 'input', server.tenant_id ).val() );
+				$( 'input', server.require_verified_email ).prop( 'disabled', has_no_tenant_id );
+				if ( has_no_tenant_id ) {
+					$( 'input', server.require_verified_email ).prop( 'checked', true );
+				}
+			}
+
+			// Event handler: enforce email verification if Azure Tenant ID not set.
+			$( 'input', server.tenant_id ).on( 'input', function () {
+				const has_no_tenant_id = ['', 'common'].includes( $( this ).val() );
+				$( 'input', server.require_verified_email ).prop( 'disabled', has_no_tenant_id );
+				if ( has_no_tenant_id ) {
+					$( 'input', server.require_verified_email ).prop( 'checked', true );
+				}
+			});
+
+			// Event handler: conditionally set disable attribute on email verification when selecting OAuth2 provider.
+			$( 'select', server.provider ).on( 'input', function () {
+				const is_azure_provider = 'azure' === $( this ).val();
+				const has_no_tenant_id = ['', 'common'].includes( $( 'input', server.tenant_id ).val() );
+				$( 'input', server.require_verified_email ).prop( 'disabled', is_azure_provider && has_no_tenant_id );
+				if ( is_azure_provider && has_no_tenant_id ) {
+					$( 'input', server.require_verified_email ).prop( 'checked', true );
+				}
+			});
+		} );
+
+		// Hide Bypass Usernames if Disable WordPress logins is unchecked.
+		if ( ! $( '#auth_settings_advanced_disable_wp_login' ).is( ':checked' ) ) {
+			animateOption( 'hide_immediately', auth_settings_advanced_disable_wp_login_bypass_usernames );
 		}
 
 		// Event handler: Hide "Handle unauthorized visitors" option if access is granted to "Everyone"
-		$( 'input[name="auth_settings[access_who_can_login]"]' ).change( function() {
+		$( 'input[name="auth_settings[access_who_can_login]"]' ).on( 'change', function() {
 			// Hide settings unless "Only approved users" is checked
 			var action = $( '#radio_auth_settings_access_who_can_login_approved_users' ).is( ':checked' ) ? 'show' : 'hide';
 			animateOption( action, auth_settings_access_role_receive_pending_emails );
+			animateOption( action, auth_settings_access_users_receive_pending_emails );
 			animateOption( action, auth_settings_access_pending_redirect_to_message );
 			animateOption( action, auth_settings_access_blocked_redirect_to_message );
 			animateOption( action, auth_settings_access_should_email_approved_users );
@@ -527,14 +601,14 @@
 		});
 
 		// Event handler: Hide Welcome email body/subject options if "Send welcome email" is off.
-		$( 'input[name="auth_settings[access_should_email_approved_users]"]' ).change( function() {
+		$( 'input[name="auth_settings[access_should_email_approved_users]"]' ).on( 'change', function() {
 			var action = $( this ).is( ':checked' ) ? 'show' : 'hide';
 			animateOption( action, auth_settings_access_email_approved_users_subject );
 			animateOption( action, auth_settings_access_email_approved_users_body );
 		});
 
 		// Event handler: Hide "Handle unauthorized visitors" option if access is granted to "Everyone"
-		$( 'input[name="auth_settings[access_who_can_view]"]' ).change( function() {
+		$( 'input[name="auth_settings[access_who_can_view]"]' ).on( 'change', function() {
 			var action = $( '#radio_auth_settings_access_who_can_view_everyone' ).is( ':checked' ) ? 'hide' : 'show';
 			animateOption( action, auth_settings_access_redirect_to_login );
 			animateOption( action, auth_settings_access_redirect_to_message );
@@ -542,45 +616,84 @@
 			animateOption( action, auth_settings_access_public_warning );
 		});
 
-		// Event handler: Show/hide Google options based on checkbox
-		$( 'input[name="auth_settings[google]"]' ).change( function() {
-			var action = $( this ).is( ':checked' ) ? 'show' : 'hide';
-			animateOption( action, auth_settings_external_google_clientid );
-			animateOption( action, auth_settings_external_google_clientsecret );
-			animateOption( action, auth_settings_external_google_hosteddomain );
+		// Event handler: Show/hide OAuth2 tab based on checkbox.
+		$( 'input[name="auth_settings[oauth2]"]' ).on( 'change', function() {
+			$( '.nav-tab-wrapper .nav-tab-external_oauth2' ).toggle( $( this ).is( ':checked' ) );
 		});
 
-		// Event handler: Show/hide CAS options based on checkbox
-		$( 'input[name="auth_settings[cas]"]' ).change( function() {
-			var action = $( this ).is( ':checked' ) ? 'show' : 'hide';
-			animateOption( action, auth_settings_external_cas_custom_label );
-			animateOption( action, auth_settings_external_cas_host );
-			animateOption( action, auth_settings_external_cas_port );
-			animateOption( action, auth_settings_external_cas_path );
-			animateOption( action, auth_settings_external_cas_version );
-			animateOption( action, auth_settings_external_cas_attr_email );
-			animateOption( action, auth_settings_external_cas_attr_first_name );
-			animateOption( action, auth_settings_external_cas_attr_last_name );
-			animateOption( action, auth_settings_external_cas_attr_update_on_login );
-			animateOption( action, auth_settings_external_cas_auto_login );
+		// Event handler: Show/hide OAuth2 generic/azure options based on provider.
+		auth_settings_external_oauth2_servers.forEach( function( server ) {
+			server.provider.find( 'select' ).on( 'change', function() {
+				var action = '' === $( this ).val() ? 'hide' : 'show';
+				animateOption( action, server.custom_label );
+				animateOption( action, server.clientid );
+				animateOption( action, server.clientsecret );
+				animateOption( action, server.hosteddomain );
+				animateOption( action, server.link_on_username );
+				var action = 'generic' === $( this ).val() ? 'show' : 'hide';
+				animateOption( action, server.url_authorize );
+				animateOption( action, server.url_token );
+				animateOption( action, server.url_resource );
+				animateOption( action, server.attr_username );
+				animateOption( action, server.attr_email );
+				animateOption( action, server.attr_first_name );
+				animateOption( action, server.attr_last_name );
+				animateOption( action, server.attr_update_on_login );
+				action = 'generic' === $( this ).val() ? 'show' : 'hide';
+				animateOption( action, server.dangerously_skip_email_verification );
+				animateOption( action, $( '.description-oauth2-generic', server.require_verified_email ) );
+				action = 'azure' === $( this ).val() ? 'show' : 'hide';
+				animateOption( action, server.tenant_id );
+				animateOption( action, $( '.description-oauth2-azure', server.require_verified_email ) );
+				action = [ '', 'github' ].includes( $( this ).val() ) ? 'hide' : 'show';
+				animateOption( action, server.require_verified_email );
+			});
 		});
 
-		// Event handler: Show/hide LDAP options based on checkbox
-		$( 'input[name="auth_settings[ldap]"]' ).change( function() {
-			var action = $( this ).is( ':checked' ) ? 'show' : 'hide';
-			animateOption( action, auth_settings_external_ldap_host );
-			animateOption( action, auth_settings_external_ldap_port );
-			animateOption( action, auth_settings_external_ldap_search_base );
-			animateOption( action, auth_settings_external_ldap_uid );
-			animateOption( action, auth_settings_external_ldap_attr_email );
-			animateOption( action, auth_settings_external_ldap_user );
-			animateOption( action, auth_settings_external_ldap_password );
-			animateOption( action, auth_settings_external_ldap_tls );
-			animateOption( action, auth_settings_external_ldap_lostpassword_url );
-			animateOption( action, auth_settings_external_ldap_attr_first_name );
-			animateOption( action, auth_settings_external_ldap_attr_last_name );
-			animateOption( action, auth_settings_external_ldap_attr_update_on_login );
+		// Event handler: Show/hide OIDC tab based on checkbox
+		$( 'input[name="auth_settings[oidc]"]' ).on( 'change', function() {
+			$( '.nav-tab-wrapper .nav-tab-external_oidc' ).toggle( $( this ).is( ':checked' ) );
 		});
+
+		// Event handler: Show/hide Google tab based on checkbox
+		$( 'input[name="auth_settings[google]"]' ).on( 'change', function() {
+			$( '.nav-tab-wrapper .nav-tab-external_google' ).toggle( $( this ).is( ':checked' ) );
+		});
+
+		// Event handler: Show/hide CAS tab based on checkbox
+		$( 'input[name="auth_settings[cas]"]' ).on( 'change', function() {
+			$( '.nav-tab-wrapper .nav-tab-external_cas' ).toggle( $( this ).is( ':checked' ) );
+		});
+
+		// Event handler: Show/hide LDAP tab based on checkbox
+		$( 'input[name="auth_settings[ldap]"]' ).on( 'change', function() {
+			$( '.nav-tab-wrapper .nav-tab-external_ldap' ).toggle( $( this ).is( ':checked' ) );
+		});
+
+		// Event handler: Show/hide Bypass Usernames based on Disable WordPress Logins checkbox.
+		$( 'input[name="auth_settings[advanced_disable_wp_login]"]' ).on( 'change', function() {
+			var action = $( this ).is( ':checked' ) ? 'show' : 'hide';
+			animateOption( action, auth_settings_advanced_disable_wp_login_bypass_usernames );
+		});
+
+		// Event handler: Test LDAP settings.
+		$( '#ldap_test_user_submit' ).on( 'click', function( event ) {
+			event.preventDefault();
+			$( 'html' ).addClass( 'busy' );
+			$( '#ldap_test_user_spinner' ).addClass( 'is-active' );
+
+			$.post( ajaxurl, {
+				action: 'auth_settings_ldap_test_user',
+				username: $( 'input[name="auth_settings[ldap_test_user]"]' ).val(),
+				password: $( 'input#auth_settings_ldap_test_pass' ).val(),
+				nonce: $( '#nonce_save_auth_settings' ).val(),
+			}).done( function ( data ) {
+				$( '#ldap_test_user_result' ).show().val( data.message );
+			}).always( function () {
+				$( 'html' ).removeClass( 'busy' );
+				$( '#ldap_test_user_spinner' ).removeClass( 'is-active' );
+			});
+		} );
 
 		// Show save button if usermeta field is modified.
 		$( 'form input.auth-usermeta' ).on( 'keyup', function( event ) {
@@ -622,20 +735,30 @@
 			selectionHeader: '<div class="custom-header">' + authL10n.public_pages + '</div>',
 		});
 
-		// Switch to the first tab (or the tab indicated in sessionStorage, or the querystring).
-		var tab = '';
-		if ( getQuerystringValuesByKey( 'tab' ).length > 0 ) {
-			tab = getQuerystringValuesByKey( 'tab' )[0];
-		} else if ( sessionStorage.getItem( 'tab' ) ) {
-			tab = sessionStorage.getItem( 'tab' );
+		// Switch to the first tab (or the tab indicated in sessionStorage, or the
+		// querystring). Note: only do this on the settings page, not the dashboard
+		// widget.
+		if ( ! $( '#auth_dashboard_widget' ).length ) {
+			var tab = '';
+			if ( getQuerystringValuesByKey( 'tab' ).length > 0 ) {
+				tab = getQuerystringValuesByKey( 'tab' )[0];
+				// Remove querystring param (to avoid returning to that tab after saving
+				// settings, where the user could have moved to a different tab which
+				// would update the value in sessionStorage).
+				url = new URL( window.location.href );
+				url.searchParams.delete( 'tab' );
+				window.history.replaceState( null, '', url.toString() );
+			} else if ( sessionStorage.getItem( 'tab' ) ) {
+				tab = sessionStorage.getItem( 'tab' );
+			}
+			if ( $.inArray( tab, [ 'access_lists', 'access_login', 'access_public', 'external', 'external_oauth2', 'external_oidc', 'external_google', 'external_cas', 'external_ldap', 'advanced' ] ) < 0 ) {
+				tab = 'access_lists';
+			}
+			window.chooseTab( tab, animationSpeed );
 		}
-		if ( $.inArray( tab, [ 'access_lists', 'access_login', 'access_public', 'external', 'advanced' ] ) < 0 ) {
-			tab = 'access_lists';
-		}
-		window.chooseTab( tab, animationSpeed );
 
 		// Hide/show multisite settings based on override checkbox.
-		$( 'input[name="auth_settings[multisite_override]"]' ).change( function() {
+		$( 'input[name="auth_settings[multisite_override]"]' ).on( 'change', function() {
 			hideMultisiteSettingsIfDisabled();
 		});
 		hideMultisiteSettingsIfDisabled();
@@ -687,9 +810,40 @@
 		$( 'textarea#new_approved_user_email' ).autogrow();
 
 		// Enable growable textarea for config fields.
+		$( 'textarea#auth_settings_ldap_host' ).autogrow();
 		$( 'textarea#auth_settings_ldap_search_base' ).autogrow();
+		$( 'textarea#auth_settings_ldap_search_filter' ).autogrow();
+		$( 'textarea#auth_settings_oauth2_hosteddomain' ).autogrow();
 		$( 'textarea#auth_settings_google_hosteddomain' ).autogrow();
+		$( 'textarea#auth_settings_advanced_disable_wp_login_bypass_usernames' ).autogrow();
 
+		// Enable select2 new user email notification dropdown.
+		$( 'select#auth_settings_access_users_receive_pending_emails' ).select2({
+			ajax: {
+				url: ajaxurl,
+				dataType: 'json',
+				method: 'POST',
+				data: function ( params ) {
+					return {
+						action: 'auth_settings_search_users',
+						nonce: $( '#nonce_save_auth_settings' ).val(),
+						query: params.term,
+						page: params.page || 1,
+					};
+				},
+				delay: 250, // Delay in milliseconds after user stops typing before sending the request.
+			},
+			closeOnSelect: true, // Controls whether the dropdown is closed after a selection is made.
+			maximumInputLength: 50, // Maximum number of characters that may be provided for a search term.
+			minimumInputLength: 1, // Minimum number of characters required to start a search.
+			placeholder: authL10n.select_users,
+			templateSelection: function( data ) {
+				// Show just the username (data.id); fall back to the full display: username (email).
+				return data.id || data.text;
+			},
+			width: '100%',
+			// minimumResultsForSearch: 10,
+		});
 	});
 
 
@@ -724,21 +878,23 @@
 		// Save user's active tab to sessionStorage (so we can restore it on reload).
 		// Note: session storage persists until the browser tab is closed.
 		sessionStorage.setItem( 'tab', listName );
+
+		// Check whether to fade logo.
+		fadeLogo();
 	};
 
 	// Hide (with overlay) site options if overridden by a multisite option.
 	window.hideMultisiteOverriddenOptions = function() {
 		$( '.auth_multisite_override_overlay' ).each( function() {
 			// Option to hide is stored in the overlay's id with 'overlay-hide-' prefix.
-			var optionContainerToHide = $( this ).closest( 'tr' );
+			var optionContainerToHide = $( this ).closest( 'td' );
 			if ( optionContainerToHide.length > 0 ) {
 				$( this ).css({
 					'background-color': '#f1f1f1',
 					'z-index': 1,
 					opacity: 0.8,
 					position: 'absolute',
-					top: optionContainerToHide.position().top,
-					left: optionContainerToHide.position().left,
+					top: optionContainerToHide.css('padding-top'),
 					width: '100%',
 					height: optionContainerToHide.height(),
 				});
@@ -781,13 +937,12 @@
 			nonce: nonce,
 		}, function( response ) {
 			var succeeded = response === 'success';
-			var spinnerText = succeeded ? authL10n.saved + '.' : '<span style="color: red;">' + authL10n.failed + '.</span>';
+			var spinnerText = succeeded ? authL10n.saved + '.' : '<span class="attention">' + authL10n.failed + '.</span>';
 			var spinnerWait = succeeded ? 500 : 2000;
 
 			// Enable inputs, remove spinner.
 			$caller.removeAttr( 'disabled' );
 			$usermeta.removeAttr( 'disabled' );
-			$caller.css( 'display', 'none' );
 			$( 'form .spinner:not(:has(.spinner-text))' ).animate( { width: '60px' }, 'fast' ).append( '<span class="spinner-text">' + spinnerText + '</span>' ).delay( spinnerWait ).hide( animationSpeed, function() {
 				$( this ).remove();
 			});
@@ -795,13 +950,12 @@
 
 		}).fail( function() {
 			var succeeded = false;
-			var spinnerText = succeeded ? authL10n.saved + '.' : '<span style="color: red;">' + authL10n.failed + '.</span>';
+			var spinnerText = succeeded ? authL10n.saved + '.' : '<span class="attention">' + authL10n.failed + '.</span>';
 			var spinnerWait = succeeded ? 500 : 2000;
 
 			// Enable inputs, remove spinner.
 			$caller.removeAttr( 'disabled' );
 			$usermeta.removeAttr( 'disabled' );
-			$caller.css( 'display', 'none' );
 			$( 'form .spinner:not(:has(.spinner-text))' ).animate( { width: '60px' }, 'fast' ).append( '<span class="spinner-text">' + spinnerText + '</span>' ).delay( spinnerWait ).hide( animationSpeed, function() {
 				$( this ).remove();
 			});
@@ -845,7 +999,8 @@
 		var skipValidation = $( caller ).parent().parent().attr( 'id' ) === 'list_auth_settings_access_users_pending';
 
 		// Skip email address validation if we're banning an existing user (since they're already in a list).
-		skipValidation = skipValidation || $( caller ).attr( 'id' ).indexOf( 'block_user' ) > -1;
+		var blockingNewUser = $( caller ).attr( 'id' ).indexOf( 'block_user_new' ) > -1;
+		skipValidation = skipValidation || ( $( caller ).attr( 'id' ).indexOf( 'block_user' ) > -1 && ! blockingNewUser );
 
 		// Set default for multisite flag (run different save routine if multisite)
 		isMultisite = 'undefined' !== typeof isMultisite ? isMultisite : false;
@@ -879,7 +1034,7 @@
 		if ( ! skipValidation ) {
 			// Check if the email(s) being added is well-formed.
 			emails = emails.filter( function( emailToValidate ) {
-				return validEmail( emailToValidate );
+				return validEmail( emailToValidate, blockingNewUser );
 			});
 			// Remove any duplicates in the list of emails to add.
 			emails = removeDuplicatesFromArrayOfStrings( emails );
@@ -915,18 +1070,17 @@
 			);
 
 			// Add the new item.
-			var authJsPrefix = isMultisite ? 'authMultisite' : 'auth';
-			var localIcon = shouldCreateLocalAccount ? '&nbsp;<a title="' + authL10n.local_wordpress_user + '" class="auth-local-user"><span class="glyphicon glyphicon-user"></span></a>' : '';
-			var banButton = list === 'approved' && ! isMultisite ? '<a class="button" id="block_user_' + nextId + '" onclick="' + authJsPrefix + 'AddUser( this, \'blocked\', false ); ' + authJsPrefix + 'IgnoreUser( this, \'approved\' );" title="' + authL10n.block_ban_user + '"><span class="glyphicon glyphicon-ban-circle"></span></a>' : '';
+			var authJsPrefix  = isMultisite ? 'authMultisite' : 'auth';
+			var multisiteIcon = isMultisite ? '<a title="WordPress Multisite user" class="button disabled auth-multisite-user dashicons-before dashicons-admin-site"></a>' : '';
+			var banButton     = isMultisite || 'approved' !== list ? '' : '<a class="button button-primary dashicons-before dashicons-remove" id="block_user_' + nextId + '" onclick="' + authJsPrefix + 'AddUser( this, \'blocked\', false ); ' + authJsPrefix + 'IgnoreUser( this, \'approved\' );" title="' + authL10n.block_ban_user + '"></a>';
+			var ignoreButton  = '<a class="button dashicons-before dashicons-no" id="ignore_user_' + nextId + '" onclick="' + authJsPrefix + 'IgnoreUser( this, \'' + list + '\' );" title="' + authL10n.remove_user + '"></a>';
 			$( ' \
 				<li id="new_user_' + nextId + '" class="new-user" style="display: none;"> \
 					<input type="text" id="auth_settings_access_users_' + list + '_' + nextId + '" name="auth_settings[access_users_' + list + '][' + nextId + '][email]" value="' + user.email + '" readonly="true" class="auth-email" /> \
 					<select name="auth_settings[access_users_' + list + '][' + nextId + '][role]" class="auth-role" onchange="' + authJsPrefix + 'ChangeRole( this );"> \
 					</select> \
 					<input type="text" name="auth_settings[access_users_' + list + '][' + nextId + '][date_added]" value="' + getShortDate() + '" readonly="true" class="auth-date-added" /> \
-					' + banButton + ' \
-					<a class="button" id="ignore_user_' + nextId + '" onclick="' + authJsPrefix + 'IgnoreUser( this, \'' + list + '\' );" title="' + authL10n.remove_user + '"><span class="glyphicon glyphicon-remove"></span></a> \
-					' + localIcon + ' \
+					' + multisiteIcon + banButton + ignoreButton + ' \
 					<span class="spinner is-active"></span> \
 				</li> \
 			' ).appendTo( '#list_auth_settings_access_users_' + list ).slideDown( 250 );
@@ -1032,116 +1186,188 @@
 		});
 		$( caller ).after( $spinner );
 
-		// Get form elements to save
-		var nonce_save_auth_settings = $( '#nonce_save_auth_settings' ).val();
+		// Get form elements to save.
+		var params = {
+			action: 'save_auth_multisite_settings',
+			nonce: $( '#nonce_save_auth_settings' ).val(),
+		};
 
-		var multisite_override = $( '#auth_settings_multisite_override' ).is( ':checked' ) ? '1' : '';
+		params.multisite_override = $( '#auth_settings_multisite_override' ).is( ':checked' ) ? '1' : '';
 
-		var access_who_can_login = $( 'form input[name="auth_settings[access_who_can_login]"]:checked' ).val();
+		params.prevent_override_multisite = $( '#auth_settings_prevent_override_multisite' ).is( ':checked' ) ? '1' : '';
 
-		var access_who_can_view = $( 'form input[name="auth_settings[access_who_can_view]"]:checked' ).val();
+		params.access_who_can_login = $( 'form input[name="auth_settings[access_who_can_login]"]:checked' ).val();
 
-		var access_users_approved = {};
+		params.access_who_can_view = $( 'form input[name="auth_settings[access_who_can_view]"]:checked' ).val();
+
+		params.access_users_approved = {};
 		$( '#list_auth_settings_access_users_approved li' ).each( function( index ) {
 			var user = {};
 			user.email = $( '.auth-email', this ).val();
 			user.role = $( '.auth-role', this ).val();
 			user.date_added = $( '.auth-date-added', this ).val();
 			user.local_user = $( '.auth-local-user', this ).length !== 0;
-			access_users_approved[index] = user;
+			params.access_users_approved[index] = user;
 		});
 
-		var access_default_role = $( '#auth_settings_access_default_role' ).val();
+		params.access_default_role = $( '#auth_settings_access_default_role' ).val();
 
-		var google = $( '#auth_settings_google' ).is( ':checked' ) ? '1' : '';
-		var google_clientid = $( '#auth_settings_google_clientid' ).val();
-		var google_clientsecret = $( '#auth_settings_google_clientsecret' ).val();
-		var google_hosteddomain = $( '#auth_settings_google_hosteddomain' ).val();
+		params.oauth2 = $( '#auth_settings_oauth2' ).is( ':checked' ) ? '1' : '';
+		params.oauth2_auto_login = $( '#auth_settings_oauth2_auto_login' ).val();
+		params.oauth2_num_servers = parseInt( $( '#auth_settings_oauth2_num_servers' ).val() );
+		params.oauth2_provider = $( '#auth_settings_oauth2_provider' ).val();
+		params.oauth2_custom_label = $( '#auth_settings_oauth2_custom_label' ).val();
+		params.oauth2_clientid = $( '#auth_settings_oauth2_clientid' ).val();
+		params.oauth2_clientsecret = $( '#auth_settings_oauth2_clientsecret' ).val();
+		params.oauth2_hosteddomain = $( '#auth_settings_oauth2_hosteddomain' ).val();
+		params.oauth2_tenant_id = $( '#auth_settings_oauth2_tenant_id' ).val();
+		params.oauth2_url_authorize = $( '#auth_settings_oauth2_url_authorize' ).val();
+		params.oauth2_url_token = $( '#auth_settings_oauth2_url_token' ).val();
+		params.oauth2_url_resource = $( '#auth_settings_oauth2_url_resource' ).val();
+		params.oauth2_attr_username = $( '#auth_settings_oauth2_attr_username' ).val();
+		params.oauth2_attr_email = $( '#auth_settings_oauth2_attr_email' ).val();
+		params.oauth2_attr_first_name = $( '#auth_settings_oauth2_attr_first_name' ).val();
+		params.oauth2_attr_last_name = $( '#auth_settings_oauth2_attr_last_name' ).val();
+		params.oauth2_attr_update_on_login = $( '#auth_settings_oauth2_attr_update_on_login' ).val();
+		params.oauth2_require_verified_email = $( '#auth_settings_oauth2_require_verified_email' ).is( ':checked' ) ? '1' : '';
+		params.oauth2_dangerously_skip_email_verification = $( '#auth_settings_oauth2_dangerously_skip_email_verification' ).is( ':checked' ) ? '1' : '';
+		params.oauth2_link_on_username = $( '#auth_settings_oauth2_link_on_username' ).is( ':checked' ) ? '1' : '';
+		if ( params.oauth2_num_servers > 1 ) {
+			for ( var oauth2_num_server = 2; oauth2_num_server <= params.oauth2_num_servers && oauth2_num_server <= 20; oauth2_num_server++ ) {
+				params['oauth2_provider_' + oauth2_num_server] = $( '#auth_settings_oauth2_provider_' + oauth2_num_server ).val();
+				params['oauth2_custom_label_' + oauth2_num_server] = $( '#auth_settings_oauth2_custom_label_' + oauth2_num_server ).val();
+				params['oauth2_clientid_' + oauth2_num_server] = $( '#auth_settings_oauth2_clientid_' + oauth2_num_server ).val();
+				params['oauth2_clientsecret_' + oauth2_num_server] = $( '#auth_settings_oauth2_clientsecret_' + oauth2_num_server ).val();
+				params['oauth2_hosteddomain_' + oauth2_num_server] = $( '#auth_settings_oauth2_hosteddomain_' + oauth2_num_server ).val();
+				params['oauth2_tenant_id_' + oauth2_num_server] = $( '#auth_settings_oauth2_tenant_id_' + oauth2_num_server ).val();
+				params['oauth2_url_authorize_' + oauth2_num_server] = $( '#auth_settings_oauth2_url_authorize_' + oauth2_num_server ).val();
+				params['oauth2_url_token_' + oauth2_num_server] = $( '#auth_settings_oauth2_url_token_' + oauth2_num_server ).val();
+				params['oauth2_url_resource_' + oauth2_num_server] = $( '#auth_settings_oauth2_url_resource_' + oauth2_num_server ).val();
+				params['oauth2_attr_username_' + oauth2_num_server] = $( '#auth_settings_oauth2_attr_username_' + oauth2_num_server ).val();
+				params['oauth2_attr_email_' + oauth2_num_server] = $( '#auth_settings_oauth2_attr_email_' + oauth2_num_server ).val();
+				params['oauth2_attr_first_name_' + oauth2_num_server] = $( '#auth_settings_oauth2_attr_first_name_' + oauth2_num_server ).val();
+				params['oauth2_attr_last_name_' + oauth2_num_server] = $( '#auth_settings_oauth2_attr_last_name_' + oauth2_num_server ).val();
+				params['oauth2_attr_update_on_login_' + oauth2_num_server] = $( '#auth_settings_oauth2_attr_update_on_login_' + oauth2_num_server ).val();
+				params['oauth2_require_verified_email_' + oauth2_num_server] = $( '#auth_settings_oauth2_require_verified_email_' + oauth2_num_server ).length < 1 || $( '#auth_settings_oauth2_require_verified_email_' + oauth2_num_server ).is( ':checked' ) ? '1' : '';
+				params['oauth2_dangerously_skip_email_verification_' + oauth2_num_server] = $( '#auth_settings_oauth2_dangerously_skip_email_verification_' + oauth2_num_server ).is( ':checked' ) ? '1' : '';
+				params['oauth2_link_on_username_' + oauth2_num_server] = $( '#auth_settings_oauth2_link_on_username_' + oauth2_num_server ).is( ':checked' ) ? '1' : '';
+			}
+		}
 
-		var cas = $( '#auth_settings_cas' ).is( ':checked' ) ? '1' : '';
-		var cas_custom_label = $( '#auth_settings_cas_custom_label' ).val();
-		var cas_host = $( '#auth_settings_cas_host' ).val();
-		var cas_port = $( '#auth_settings_cas_port' ).val();
-		var cas_path = $( '#auth_settings_cas_path' ).val();
-		var cas_version = $( '#auth_settings_cas_version' ).val();
-		var cas_attr_email = $( '#auth_settings_cas_attr_email' ).val();
-		var cas_attr_first_name = $( '#auth_settings_cas_attr_first_name' ).val();
-		var cas_attr_last_name = $( '#auth_settings_cas_attr_last_name' ).val();
-		var cas_attr_update_on_login = $( '#auth_settings_cas_attr_update_on_login' ).is( ':checked' ) ? '1' : '';
-		var cas_auto_login = $( '#auth_settings_cas_auto_login' ).is( ':checked' ) ? '1' : '';
+		params.oidc = $( '#auth_settings_oidc' ).is( ':checked' ) ? '1' : '';
+		params.oidc_auto_login = $( '#auth_settings_oidc_auto_login' ).val();
+		params.oidc_num_servers = parseInt( $( '#auth_settings_oidc_num_servers' ).val() );
+		params.oidc_custom_label = $( '#auth_settings_oidc_custom_label' ).val();
+		params.oidc_issuer = $( '#auth_settings_oidc_issuer' ).val();
+		params.oidc_client_id = $( '#auth_settings_oidc_client_id' ).val();
+		params.oidc_client_secret = $( '#auth_settings_oidc_client_secret' ).val();
+		params.oidc_scopes = $( '#auth_settings_oidc_scopes' ).val();
+		params.oidc_prompt = $( '#auth_settings_oidc_prompt' ).val();
+		params.oidc_login_hint = $( '#auth_settings_oidc_login_hint' ).val();
+		params.oidc_max_age = $( '#auth_settings_oidc_max_age' ).val();
+		params.oidc_attr_username = $( '#auth_settings_oidc_attr_username' ).val();
+		params.oidc_attr_email = $( '#auth_settings_oidc_attr_email' ).val();
+		params.oidc_attr_first_name = $( '#auth_settings_oidc_attr_first_name' ).val();
+		params.oidc_attr_last_name = $( '#auth_settings_oidc_attr_last_name' ).val();
+		params.oidc_attr_update_on_login = $( '#auth_settings_oidc_attr_update_on_login' ).val();
+		params.oidc_force_auth_method = $( '#auth_settings_oidc_force_auth_method' ).val();
+		params.oidc_require_verified_email = $( '#auth_settings_oidc_require_verified_email' ).is( ':checked' ) ? '1' : '';
+		params.oidc_dangerously_skip_email_verification = $( '#auth_settings_oidc_dangerously_skip_email_verification' ).is( ':checked' ) ? '1' : '';
+		params.oidc_link_on_username = $( '#auth_settings_oidc_link_on_username' ).is( ':checked' ) ? '1' : '';
+		params.oidc_hosteddomain = $( '#auth_settings_oidc_hosteddomain' ).val();
+		if ( params.oidc_num_servers > 1 ) {
+			for ( var oidc_num_server = 2; oidc_num_server <= params.oidc_num_servers && oidc_num_server <= 20; oidc_num_server++ ) {
+				params['oidc_custom_label_' + oidc_num_server] = $( '#auth_settings_oidc_custom_label_' + oidc_num_server ).val();
+				params['oidc_issuer_' + oidc_num_server] = $( '#auth_settings_oidc_issuer_' + oidc_num_server ).val();
+				params['oidc_client_id_' + oidc_num_server] = $( '#auth_settings_oidc_client_id_' + oidc_num_server ).val();
+				params['oidc_client_secret_' + oidc_num_server] = $( '#auth_settings_oidc_client_secret_' + oidc_num_server ).val();
+				params['oidc_scopes_' + oidc_num_server] = $( '#auth_settings_oidc_scopes_' + oidc_num_server ).val();
+				params['oidc_prompt_' + oidc_num_server] = $( '#auth_settings_oidc_prompt_' + oidc_num_server ).val();
+				params['oidc_login_hint_' + oidc_num_server] = $( '#auth_settings_oidc_login_hint_' + oidc_num_server ).val();
+				params['oidc_max_age_' + oidc_num_server] = $( '#auth_settings_oidc_max_age_' + oidc_num_server ).val();
+				params['oidc_attr_username_' + oidc_num_server] = $( '#auth_settings_oidc_attr_username_' + oidc_num_server ).val();
+				params['oidc_attr_email_' + oidc_num_server] = $( '#auth_settings_oidc_attr_email_' + oidc_num_server ).val();
+				params['oidc_attr_first_name_' + oidc_num_server] = $( '#auth_settings_oidc_attr_first_name_' + oidc_num_server ).val();
+				params['oidc_attr_last_name_' + oidc_num_server] = $( '#auth_settings_oidc_attr_last_name_' + oidc_num_server ).val();
+				params['oidc_attr_update_on_login_' + oidc_num_server] = $( '#auth_settings_oidc_attr_update_on_login_' + oidc_num_server ).val();
+				params['oidc_force_auth_method_' + oidc_num_server] = $( '#auth_settings_oidc_force_auth_method_' + oidc_num_server ).val();
+				params['oidc_require_verified_email_' + oidc_num_server] = $( '#auth_settings_oidc_require_verified_email_' + oidc_num_server ).length < 1 || $( '#auth_settings_oidc_require_verified_email_' + oidc_num_server ).is( ':checked' ) ? '1' : '';
+				params['oidc_dangerously_skip_email_verification_' + oidc_num_server] = $( '#auth_settings_oidc_dangerously_skip_email_verification_' + oidc_num_server ).is( ':checked' ) ? '1' : '';
+				params['oidc_link_on_username_' + oidc_num_server] = $( '#auth_settings_oidc_link_on_username_' + oidc_num_server ).is( ':checked' ) ? '1' : '';
+				params['oidc_hosteddomain_' + oidc_num_server] = $( '#auth_settings_oidc_hosteddomain_' + oidc_num_server ).val();
+			}
+		}
 
-		var ldap = $( '#auth_settings_ldap' ).is( ':checked' ) ? '1' : '';
-		var ldap_host = $( '#auth_settings_ldap_host' ).val();
-		var ldap_port = $( '#auth_settings_ldap_port' ).val();
-		var ldap_search_base = $( '#auth_settings_ldap_search_base' ).val();
-		var ldap_uid = $( '#auth_settings_ldap_uid' ).val();
-		var ldap_attr_email = $( '#auth_settings_ldap_attr_email' ).val();
-		var ldap_user = $( '#auth_settings_ldap_user' ).val();
-		var ldap_password = $( '#auth_settings_ldap_password' ).val();
-		var ldap_tls = $( '#auth_settings_ldap_tls' ).is( ':checked' ) ? '1' : '';
-		var ldap_lostpassword_url = $( '#auth_settings_ldap_lostpassword_url' ).val();
-		var ldap_attr_first_name = $( '#auth_settings_ldap_attr_first_name' ).val();
-		var ldap_attr_last_name = $( '#auth_settings_ldap_attr_last_name' ).val();
-		var ldap_attr_update_on_login = $( '#auth_settings_ldap_attr_update_on_login' ).is( ':checked' ) ? '1' : '';
+		params.google = $( '#auth_settings_google' ).is( ':checked' ) ? '1' : '';
+		params.google_clientid = $( '#auth_settings_google_clientid' ).val();
+		params.google_clientsecret = $( '#auth_settings_google_clientsecret' ).val();
+		params.google_hosteddomain = $( '#auth_settings_google_hosteddomain' ).val();
 
-		var advanced_lockouts = {
+		params.cas = $( '#auth_settings_cas' ).is( ':checked' ) ? '1' : '';
+		params.cas_auto_login = $( '#auth_settings_cas_auto_login' ).val();
+		params.cas_num_servers = parseInt( $( '#auth_settings_cas_num_servers' ).val() );
+		params.cas_custom_label = $( '#auth_settings_cas_custom_label' ).val();
+		params.cas_host = $( '#auth_settings_cas_host' ).val();
+		params.cas_port = $( '#auth_settings_cas_port' ).val();
+		params.cas_path = $( '#auth_settings_cas_path' ).val();
+		params.cas_method = $( '#auth_settings_cas_method' ).val();
+		params.cas_version = $( '#auth_settings_cas_version' ).val();
+		params.cas_attr_email = $( '#auth_settings_cas_attr_email' ).val();
+		params.cas_attr_first_name = $( '#auth_settings_cas_attr_first_name' ).val();
+		params.cas_attr_last_name = $( '#auth_settings_cas_attr_last_name' ).val();
+		params.cas_attr_update_on_login = $( '#auth_settings_cas_attr_update_on_login' ).val();
+		params.cas_link_on_username = $( '#auth_settings_cas_link_on_username' ).is( ':checked' ) ? '1' : '';
+		if ( params.cas_num_servers > 1 ) {
+			for ( var cas_num_server = 2; cas_num_server <= params.cas_num_servers && cas_num_server <= 10; cas_num_server++ ) {
+				params['cas_custom_label_' + cas_num_server] = $( '#auth_settings_cas_custom_label_' + cas_num_server ).val();
+				params['cas_host_' + cas_num_server] = $( '#auth_settings_cas_host_' + cas_num_server ).val();
+				params['cas_port_' + cas_num_server] = $( '#auth_settings_cas_port_' + cas_num_server ).val();
+				params['cas_path_' + cas_num_server] = $( '#auth_settings_cas_path_' + cas_num_server ).val();
+				params['cas_method_' + cas_num_server] = $( '#auth_settings_cas_method_' + cas_num_server ).val();
+				params['cas_version_' + cas_num_server] = $( '#auth_settings_cas_version_' + cas_num_server ).val();
+				params['cas_attr_email_' + cas_num_server] = $( '#auth_settings_cas_attr_email_' + cas_num_server ).val();
+				params['cas_attr_first_name_' + cas_num_server] = $( '#auth_settings_cas_attr_first_name_' + cas_num_server ).val();
+				params['cas_attr_last_name_' + cas_num_server] = $( '#auth_settings_cas_attr_last_name_' + cas_num_server ).val();
+				params['cas_attr_update_on_login_' + cas_num_server] = $( '#auth_settings_cas_attr_update_on_login_' + cas_num_server ).val();
+				params['cas_link_on_username_' + cas_num_server] = $( '#auth_settings_cas_link_on_username_' + cas_num_server ).is( ':checked' ) ? '1' : '';
+			}
+		}
+
+		params.ldap = $( '#auth_settings_ldap' ).is( ':checked' ) ? '1' : '';
+		params.ldap_host = $( '#auth_settings_ldap_host' ).val();
+		params.ldap_port = $( '#auth_settings_ldap_port' ).val();
+		params.ldap_search_base = $( '#auth_settings_ldap_search_base' ).val();
+		params.ldap_search_filter = $( '#auth_settings_ldap_search_filter' ).val();
+		params.ldap_uid = $( '#auth_settings_ldap_uid' ).val();
+		params.ldap_attr_email = $( '#auth_settings_ldap_attr_email' ).val();
+		params.ldap_user = $( '#auth_settings_ldap_user' ).val();
+		params.ldap_password = $( '#auth_settings_ldap_password' ).val();
+		params.ldap_tls = $( '#auth_settings_ldap_tls' ).is( ':checked' ) ? '1' : '';
+		params.ldap_lostpassword_url = $( '#auth_settings_ldap_lostpassword_url' ).val();
+		params.ldap_attr_first_name = $( '#auth_settings_ldap_attr_first_name' ).val();
+		params.ldap_attr_last_name = $( '#auth_settings_ldap_attr_last_name' ).val();
+		params.ldap_attr_update_on_login = $( '#auth_settings_ldap_attr_update_on_login' ).val();
+		params.ldap_test_user = $( '#auth_settings_ldap_test_user' ).val();
+
+		params.advanced_lockouts = {
 			attempts_1: $( '#auth_settings_advanced_lockouts_attempts_1' ).val(),
 			duration_1: $( '#auth_settings_advanced_lockouts_duration_1' ).val(),
 			attempts_2: $( '#auth_settings_advanced_lockouts_attempts_2' ).val(),
 			duration_2: $( '#auth_settings_advanced_lockouts_duration_2' ).val(),
 			reset_duration: $( '#auth_settings_advanced_lockouts_reset_duration' ).val(),
 		};
-		var advanced_hide_wp_login = $( '#auth_settings_advanced_hide_wp_login' ).is( ':checked' ) ? '1' : '';
-		var advanced_widget_enabled = $( '#auth_settings_advanced_widget_enabled' ).is( ':checked' ) ? '1' : '';
-		var advanced_users_per_page = $( '#auth_settings_advanced_users_per_page' ).val();
-		var advanced_users_sort_by = $( '#auth_settings_advanced_users_sort_by' ).val();
-		var advanced_users_sort_order = $( '#auth_settings_advanced_users_sort_order' ).val();
+		params.advanced_hide_wp_login = $( '#auth_settings_advanced_hide_wp_login' ).is( ':checked' ) ? '1' : '';
+		params.advanced_disable_wp_login = $( '#auth_settings_advanced_disable_wp_login' ).is( ':checked' ) ? '1' : '';
+		params.advanced_disable_wp_login_bypass_usernames = $( '#auth_settings_advanced_disable_wp_login_bypass_usernames' ).val();
+		params.advanced_show_usernames = $( '#auth_settings_advanced_show_usernames' ).is( ':checked' ) ? '1' : '';
+		params.advanced_widget_enabled = $( '#auth_settings_advanced_widget_enabled' ).is( ':checked' ) ? '1' : '';
+		params.advanced_users_per_page = $( '#auth_settings_advanced_users_per_page' ).val();
+		params.advanced_users_sort_by = $( '#auth_settings_advanced_users_sort_by' ).val();
+		params.advanced_users_sort_order = $( '#auth_settings_advanced_users_sort_order' ).val();
 
-		$.post( ajaxurl, {
-			action: 'save_auth_multisite_settings',
-			nonce: nonce_save_auth_settings,
-			multisite_override: multisite_override,
-			access_who_can_login: access_who_can_login,
-			access_who_can_view: access_who_can_view,
-			access_users_approved: access_users_approved,
-			access_default_role: access_default_role,
-			google: google,
-			google_clientid: google_clientid,
-			google_clientsecret: google_clientsecret,
-			google_hosteddomain: google_hosteddomain,
-			cas: cas,
-			cas_custom_label: cas_custom_label,
-			cas_host: cas_host,
-			cas_port: cas_port,
-			cas_path: cas_path,
-			cas_version: cas_version,
-			cas_attr_email: cas_attr_email,
-			cas_attr_first_name: cas_attr_first_name,
-			cas_attr_last_name: cas_attr_last_name,
-			cas_attr_update_on_login: cas_attr_update_on_login,
-			cas_auto_login: cas_auto_login,
-			ldap: ldap,
-			ldap_host: ldap_host,
-			ldap_port: ldap_port,
-			ldap_search_base: ldap_search_base,
-			ldap_uid: ldap_uid,
-			ldap_attr_email: ldap_attr_email,
-			ldap_user: ldap_user,
-			ldap_password: ldap_password,
-			ldap_tls: ldap_tls,
-			ldap_lostpassword_url: ldap_lostpassword_url,
-			ldap_attr_first_name: ldap_attr_first_name,
-			ldap_attr_last_name: ldap_attr_last_name,
-			ldap_attr_update_on_login: ldap_attr_update_on_login,
-			advanced_lockouts: advanced_lockouts,
-			advanced_hide_wp_login: advanced_hide_wp_login,
-			advanced_users_per_page: advanced_users_per_page,
-			advanced_users_sort_by: advanced_users_sort_by,
-			advanced_users_sort_order: advanced_users_sort_order,
-			advanced_widget_enabled: advanced_widget_enabled,
-		}, function( response ) {
+		$.post( ajaxurl, params, function( response ) {
 			var succeeded = response === 'success';
-			var spinnerText = succeeded ? authL10n.saved + '.' : '<span style="color: red;">' + authL10n.failed + '.</span>';
+			var spinnerText = succeeded ? authL10n.saved + '.' : '<span class="attention">' + authL10n.failed + '.</span>';
 			var spinnerWait = succeeded ? 500 : 2000;
 			$( 'form .spinner:not(:has(.spinner-text))' ).append( '<span class="spinner-text">' + spinnerText + '</span>' ).delay( spinnerWait ).hide( animationSpeed, function() {
 				$( this ).remove();
@@ -1150,10 +1376,17 @@
 
 			// Disable wait cursor.
 			$( 'html' ).removeClass( 'busy' );
+
+			// If the save was successful, and we have more than 1 CAS/OAuth2/OIDC
+			// server(s) configured, reload the page to render the additional
+			// CAS/Oauth2/OIDC server settings fields.
+			if ( succeeded && ( params.cas_num_servers > 1 || params.oauth2_num_servers > 1 || params.oidc_num_servers > 1 ) ) {
+				location.reload();
+			}
 		}).fail( function() {
 			// Fail fires if the server doesn't respond
 			var succeeded = false;
-			var spinnerText = succeeded ? authL10n.saved + '.' : '<span style="color: red;">' + authL10n.failed + '.</span>';
+			var spinnerText = succeeded ? authL10n.saved + '.' : '<span class="attention">' + authL10n.failed + '.</span>';
 			var spinnerWait = succeeded ? 500 : 2000;
 			$( 'form .spinner:not(:has(.spinner-text))' ).append( '<span class="spinner-text">' + spinnerText + '</span>' ).delay( spinnerWait ).hide( animationSpeed, function() {
 				$( this ).remove();
@@ -1165,6 +1398,27 @@
 		});
 	};
 	/* eslint-enable camelcase */
+
+	// Fade in/out Authorizer logo in bottom right on Settings.
+	$(document).on( 'scroll', function () {
+		fadeLogo();
+	});
+
+	function fadeLogo() {
+		if ( getScrollPercent() < 90 ) {
+			$( '#wpwrap' ).removeClass( 'not-faded' );
+		} else {
+			$( '#wpwrap' ).addClass( 'not-faded' );
+		}
+	}
+
+	function getScrollPercent() {
+		var h = document.documentElement,
+			b = document.body,
+			st = 'scrollTop',
+			sh = 'scrollHeight';
+		return ( h[st] || b[st] ) / ( ( h[sh] || b[sh] ) - h.clientHeight ) * 100;
+	}
 
 	/* ========================================================================
 	 * Portions below from Bootstrap.

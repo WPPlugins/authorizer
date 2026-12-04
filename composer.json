@@ -1,0 +1,36 @@
+{
+    "name": "uhm-coe/authorizer",
+    "description": "Authorizer limits login attempts, restricts access to specified users, and authenticates against external sources (e.g., OAuth2, Google, LDAP, or CAS).",
+    "homepage": "https://github.com/uhm-coe/authorizer",
+    "type": "project",
+    "require": {
+        "apereo/phpcas": "^1.6",
+        "google/apiclient": "^2.19",
+        "jumbojett/openid-connect-php": "^1.0",
+        "league/oauth2-client": "^2.9",
+        "thenetworg/oauth2-azure": "^2.2",
+        "league/oauth2-github": "^3.1"
+    },
+    "license": "GPL-2.0-or-later",
+    "authors": [
+        {
+            "name": "Paul Ryan",
+            "email": "prar@hawaii.edu"
+        }
+    ],
+    "minimum-stability": "stable",
+    "scripts": {
+        "post-update-cmd": "Google\\Task\\Composer::cleanup"
+    },
+    "extra": {
+        "comment": "See: https://packagist.org/packages/google/apiclient",
+        "google/apiclient-services": [
+            "Webfonts"
+        ]
+    },
+    "config": {
+        "platform": {
+            "php": "8.1"
+        }
+    }
+}

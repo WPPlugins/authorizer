@@ -1,0 +1,10 @@
+{
+  "name": "authorizer",
+  "license": "GPL3",
+  "devDependencies": {
+    "sass": "^1.99.0"
+  },
+  "scripts": {
+    "build-styles": "sass --watch --style=compressed css:css"
+  }
+}

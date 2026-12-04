@@ -1,1092 +1,53 @@
-# Copyright (C) 2014 Document Gallery
-# This file is distributed under the same license as the Document Gallery package.
+# Copyright (C) 2019 Authorizer
+# This file is distributed under the same license as the Authorizer package.
 msgid ""
 msgstr ""
 "Project-Id-Version: Authorizer en français\n"
-"Report-Msgid-Bugs-To: http://wordpress.org/tag/document-gallery\n"
-"POT-Creation-Date: 2018-04-19 14:37-1000\n"
+"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/authorizer\n"
+"POT-Creation-Date: 2026-11-17 10:00+0100\n"
 "PO-Revision-Date: \n"
-"Last-Translator: Paul Ryan <paul.ryan@hawaii.edu>\n"
-"Language-Team: Jojaba <jojaba@gmail.com>\n"
+"Last-Translator: University of Hawaii <dcdc@hawaii.edu>\n"
+"Language-Team: Paul Ryan <paul.ryan@hawaii.edu>\n"
 "Language: fr_FR\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n > 1);\n"
-"X-Generator: Poedit 1.8.12\n"
+"X-Generator: Poedit 3.10\n"
 "X-Poedit-Basepath: ..\n"
-"X-Poedit-KeywordsList: __;_e;__ngettext:1,2;_n:1,2;__ngettext_noop:1,2;"
-"_n_noop:1,2;_c,_nc:4c,1,2;_x:1,2c;_nx:4c,1,2;_nx_noop:4c,1,2;_ex:1,2c;"
-"esc_attr__;esc_attr_e;esc_attr_x:1,2c;esc_html__;esc_html_e;esc_html_x:1,2c\n"
+"X-Poedit-KeywordsList: "
+"__;_e;__ngettext:1,2;_n:1,2;__ngettext_noop:1,2;_n_noop:1,2;_c,_nc:4c,1,2;_x:1,2c;_nx:4c,1,2;_nx_noop:4c,1,2;_ex:1,2c;esc_attr__;esc_attr_e;esc_attr_x:1,2c;esc_html__;esc_html_e;esc_html_x:1,2c\n"
 "X-Poedit-SourceCharset: UTF-8\n"
 "X-Poedit-SearchPath-0: .\n"
 
-#: authorizer.php:397
-msgid "<strong>ERROR</strong>: Incorrect username or password."
-msgstr "<strong>ERREUR</strong> : Nom d'utilisateur ou mot de passe incorrect."
-
-#. TRANSLATORS: 1: username 2: duration of lockout in seconds 3: duration of lockout as a phrase 4: lost password URL
-#: authorizer.php:433 authorizer.php:450
-#, php-format
-msgid ""
-"<strong>ERROR</strong>: There have been too many invalid login attempts for "
-"the username <strong>%1$s</strong>. Please wait <strong id="
-"\"seconds_remaining\" data-seconds=\"%2$s\">%3$s</strong> before trying "
-"again. <a href=\"%4$s\" title=\"Password Lost and Found\">Lost your "
-"password</a>?"
-msgstr ""
-"<strong>ERREUR</strong> : il y a eu trop de tentatives de connexion de la "
-"part de <strong>%1$s</strong>.Veuillez patienter pendant <strong id="
-"\"seconds_remaining\" data-seconds=\"%2$s\">%3$s</strong> avant d'essayer à "
-"nouveau. <a href=\"%4$s\" title=\"Récupérer son mot de passe\">Vous avez "
-"perdu votre mot de passe </a> ?"
-
-#. TRANSLATORS: %s: Name of blog
-#: authorizer.php:637 authorizer.php:1743
-#, php-format
-msgid "%s - Access Restricted"
-msgstr "%s - Accès restreint"
-
-#: authorizer.php:645 authorizer.php:951
-msgid "Back"
-msgstr "Retour"
-
-#. TRANSLATORS: 1: User email 2: Name of site
-#: authorizer.php:927
-#, php-format
-msgid "Action required: Pending user %1$s at %2$s"
-msgstr "Action requise : Utilisateur %1$s en attente sur %2$s"
-
-#. TRANSLATORS: 1: Name of site 2: URL of site 3: URL of authorizer
-#: authorizer.php:933
-#, php-format
-msgid ""
-"A new user has tried to access the %1$s site you manage at:\n"
-"%2$s\n"
-"\n"
-"Please log in to approve or deny their request:\n"
-"%3$s\n"
-msgstr ""
-"A new user has tried to access the %1$s site you manage at:\n"
-"%2$s\n"
-"\n"
-"Please log in to approve or deny their request:\n"
-"%3$s\n"
-
-#: authorizer.php:959
-msgid "Invalid login attempted."
-msgstr "Tentative de connexion invalide."
-
-#: authorizer.php:1109 authorizer.php:1114
-msgid "Invalid Google credentials provided."
-msgstr "Identifiants Google invalides fournis."
-
-#: authorizer.php:1139
-msgid "Google credentials do not match the allowed hosted domain"
-msgstr ""
-"Informations d’identification de Google ne correspondent pas le domaine "
-"hébergé autorisé"
-
-#: authorizer.php:1203
-msgid ""
-"Unable to update outdated server certificates from https://curl.haxx.se/ca/"
-"cacert.pem."
-msgstr ""
-"Impossible de mettre à jour les certificats de serveur obsolète de https://"
-"curl.haxx.se/ca/cacert.pem."
-
-#: authorizer.php:1226
-msgid "CAS server returned an Authentication Exception. Details:"
-msgstr "Le serveur CAS a indiqué une erreur d'authentification. Détails :"
-
-#: authorizer.php:1351
-msgid "You must provide a username or email."
-msgstr "Vous devez indiquer un nom d’utilisateur ou e-mail."
-
-#: authorizer.php:1354
-msgid "You must provide a password."
-msgstr "Vous devez fournir un mot de passe."
-
-#: authorizer.php:1751 authorizer.php:1847
-msgid "Log In"
-msgstr "Se connecter"
-
-#: authorizer.php:1996
-msgid "Sign in with Google"
-msgstr "Connexion avec Google"
-
-#. TRANSLATORS: %s: Custom CAS label from authorizer options
-#: authorizer.php:2006
-#, php-format
-msgid "Sign in with %s"
-msgstr "Connexion avec %s"
-
-#: authorizer.php:2026
-msgid "or"
-msgstr "ou"
-
-#: authorizer.php:2207
-msgid "Settings"
-msgstr "Paramètres"
-
-#: authorizer.php:2222
-msgid "Network Settings"
-msgstr "Paramètres réseau"
-
-#: authorizer.php:2264 authorizer.php:5343 authorizer.php:5634
-msgid "Authorizer Settings"
-msgstr "Paramètres d'Authorizer"
-
-#: authorizer.php:2291
-msgid "Saved"
-msgstr "Enregistré"
-
-#: authorizer.php:2292
-msgid "Duplicate"
-msgstr "Dupliquer"
-
-#: authorizer.php:2293
-msgid "Failed"
-msgstr "Échec"
-
-#: authorizer.php:2294
-msgid "Local WordPress user"
-msgstr "Utilisateur de WordPress local"
-
-#: authorizer.php:2295 authorizer.php:3923
-msgid "Block/Ban user"
-msgstr "Bloquer / bannir l'utilisateur"
-
-#: authorizer.php:2296 authorizer.php:3563 authorizer.php:3925
-#: authorizer.php:3976
-msgid "Remove user"
-msgstr "Supprimer l'utilisateur"
-
-#: authorizer.php:2297
-msgid "No users in"
-msgstr "Aucun utilisateur en"
-
-#: authorizer.php:2298 authorizer.php:5524
-msgid "Save Changes"
-msgstr "Enregistrer les modifications"
-
-#: authorizer.php:2299
-msgid "Private Pages"
-msgstr "Pages privées"
-
-#: authorizer.php:2300
-msgid "Public Pages"
-msgstr "Pages publiques"
-
-#: authorizer.php:2301 authorizer.php:3747
-msgid "First page"
-msgstr "Première page"
-
-#: authorizer.php:2302 authorizer.php:3757
-msgid "Previous page"
-msgstr "Page précédente"
-
-#: authorizer.php:2303 authorizer.php:3782
-msgid "Next page"
-msgstr "Page suivante"
-
-#: authorizer.php:2304 authorizer.php:3792
-msgid "Last page"
-msgstr "Dernière page"
-
-#: authorizer.php:2371
-msgid "Can't reach CAS server. Please provide"
-msgstr "Impossible de se connecter au serveur CAS. Veuillez fournir"
-
-#: authorizer.php:2371
-msgid "accurate CAS settings"
-msgstr "des paramètres CAS corrects"
-
-#: authorizer.php:2371
-msgid "if you intend to use it."
-msgstr "si vous souhaitez l'utiliser."
-
-#: authorizer.php:2421
-msgid "Who can log into the site?"
-msgstr "Qui peut se connecter au site ?"
-
-#: authorizer.php:2428
-msgid "Which role should receive email notifications about pending users?"
-msgstr ""
-"Quel rôle d'utilisateur devra recevoir les notifications à propos des "
-"utilisateurs en attente ?"
-
-#: authorizer.php:2435
-msgid "What message should pending users see after attempting to log in?"
-msgstr ""
-"Quel message devra s'afficher pour les utilisateurs en attente qui tentent "
-"de se connecter ?"
-
-#: authorizer.php:2442
-msgid "What message should blocked users see after attempting to log in?"
-msgstr ""
-"Quel message devra s'afficher pour les utilisateurs bloqués qui tentent de "
-"se connecter ?"
-
-#: authorizer.php:2449
-msgid "Send welcome email to new approved users?"
-msgstr "Envoyer un message de bienvenue pour les utilisateurs approuvés ?"
-
-#: authorizer.php:2456
-msgid "Welcome email subject"
-msgstr "Objet du message de bienvenue"
-
-#: authorizer.php:2463
-msgid "Welcome email body"
-msgstr "Corps du message de bienvenue"
-
-#: authorizer.php:2478
-msgid "Who can view the site?"
-msgstr "Qui peut voir le site ?"
-
-#: authorizer.php:2485
-msgid "What pages (if any) should be available to everyone?"
-msgstr "Quelles pages (s'il y en a) devraient être disponibles pour tous ?"
-
-#: authorizer.php:2492
-msgid "What happens to people without access when they visit a private page?"
-msgstr ""
-"Qu'arrive-t-il aux personnes sans accès lorsqu'elles visitent une page "
-"privée ?"
-
-#: authorizer.php:2499
-msgid "What happens to people without access when they visit a public page?"
-msgstr ""
-"Qu'arrive-t-il aux personnes sans accès lorsqu'elles visitent une page "
-"publique ?"
-
-#: authorizer.php:2506
-msgid "What message should people without access see?"
-msgstr "Quel message pour les personnes sans accès ?"
-
-#: authorizer.php:2521 authorizer.php:5377
-msgid "Default role for new users"
-msgstr "Rôle par défaut pour les nouveaux utilisateurs"
-
-#: authorizer.php:2528 authorizer.php:5381
-msgid "Google Logins"
-msgstr "Identifiants de connexion Google"
-
-#: authorizer.php:2535 authorizer.php:5385
-msgid "Google Client ID"
-msgstr "ID client Google"
-
-#: authorizer.php:2542 authorizer.php:5389
-msgid "Google Client Secret"
-msgstr "Secret Google Client"
-
-#: authorizer.php:2549 authorizer.php:5393
-msgid "Google Hosted Domain"
-msgstr "Google domaine hébergé"
-
-#: authorizer.php:2556 authorizer.php:5397
-msgid "CAS Logins"
-msgstr "Identifiants de connexion CAS"
-
-#: authorizer.php:2563
-msgid "CAS custom label"
-msgstr "Libellé personnalisé CAS"
-
-#: authorizer.php:2570 authorizer.php:5405
-msgid "CAS server hostname"
-msgstr "Nom d'hôte du serveur CAS"
-
-#: authorizer.php:2577 authorizer.php:5409
-msgid "CAS server port"
-msgstr "Port du serveur CAS"
-
-#: authorizer.php:2584 authorizer.php:5413
-msgid "CAS server path/context"
-msgstr "Chemin / contexte du serveur CAS"
-
-#: authorizer.php:2598
-msgid "CAS attribute containing email address"
-msgstr "Attribut CAS contenant le courriel"
-
-#: authorizer.php:2605 authorizer.php:5425
-msgid "CAS attribute containing first name"
-msgstr "Attribut CAS contenant le prénom"
-
-#: authorizer.php:2612 authorizer.php:5429
-msgid "CAS attribute containing last name"
-msgstr "Attribut CAS contenant le nom"
-
-#: authorizer.php:2619 authorizer.php:5433
-msgid "CAS attribute update"
-msgstr "Mise à jour des attributs CAS"
-
-#: authorizer.php:2626 authorizer.php:5437
-msgid "CAS automatic login"
-msgstr "Connexion CAS automatique"
-
-#: authorizer.php:2633 authorizer.php:5441
-msgid "LDAP Logins"
-msgstr "Identifiants de connexion LDAP"
-
-#: authorizer.php:2640 authorizer.php:5445
-msgid "LDAP Host"
-msgstr "Hôte LDAP"
-
-#: authorizer.php:2647 authorizer.php:5449
-msgid "LDAP Port"
-msgstr "Port LDAP"
-
-#: authorizer.php:2654 authorizer.php:4725 authorizer.php:5453
-msgid "Use TLS"
-msgstr "Utiliser TLS"
-
-#: authorizer.php:2661 authorizer.php:5457
-msgid "LDAP Search Base"
-msgstr "Base de recherche LDAP"
-
-#: authorizer.php:2668 authorizer.php:5461
-msgid "LDAP attribute containing username"
-msgstr "Attribut LDAP contenant le nom d'utilisateur"
-
-#: authorizer.php:2675
-msgid "LDAP attribute containing email address"
-msgstr "Attribut LDAP contenant le courriel"
-
-#: authorizer.php:2682 authorizer.php:5469
-msgid "LDAP Directory User"
-msgstr "Utilisateur d'annuaire LDAP"
-
-#: authorizer.php:2689 authorizer.php:5473
-msgid "LDAP Directory User Password"
-msgstr "Mot de passe de l'utilisateur d'annuaire LDAP "
-
-#: authorizer.php:2696 authorizer.php:5477
-msgid "Custom lost password URL"
-msgstr "URL personnalisée pour mot de passe perdu"
-
-#: authorizer.php:2703 authorizer.php:5481
-msgid "LDAP attribute containing first name"
-msgstr "Attribut LDAP contenant le prénom"
-
-#: authorizer.php:2710 authorizer.php:5485
-msgid "LDAP attribute containing last name"
-msgstr "Attribut LDAP contenant le nom"
-
-#: authorizer.php:2717 authorizer.php:5489
-msgid "LDAP attribute update"
-msgstr "Mise à jour des attributs LDAP"
-
-#: authorizer.php:2732 authorizer.php:5497
-msgid "Limit invalid login attempts"
-msgstr "Limiter les tentatives de connexion invalides"
-
-#: authorizer.php:2739
-msgid "Hide WordPress Login"
-msgstr "Masquer la boîte de connexion WordPress"
-
-#: authorizer.php:2746
-msgid "Custom WordPress login branding"
-msgstr "Style personnalisé de la boîte de connexion"
-
-#: authorizer.php:2753
-msgid "Authorizer admin menu item location"
-msgstr "Emplacement de l'élément de menu d'aministration Authorizer"
-
-#: authorizer.php:2760
-msgid "Show custom usermeta in user list"
-msgstr "Afficher des « usermeta » personnalisés dans la liste des utilisateurs"
-
-#: authorizer.php:2767 authorizer.php:5505
-msgid "Number of users per page"
-msgstr "Nombre d’utilisateurs par page"
-
-#: authorizer.php:2774 authorizer.php:5509
-msgid "Approved users sort method"
-msgstr "Méthode de tri des utilisateurs"
-
-#: authorizer.php:2781 authorizer.php:5513
-msgid "Approved users sort order"
-msgstr "L’ordre de tri des utilisateurs"
-
-#: authorizer.php:2788
-msgid "Show dashboard widget to admin users"
-msgstr "Afficher le widget du tableau de bord pour les administrateurs"
-
-#: authorizer.php:2797
-msgid "Override multisite options"
-msgstr "Remplacer les options multisite"
-
-#: authorizer.php:2841
-msgid ""
-"You're not currently allowed to view this site. Your administrator has been "
-"notified, and once he/she has approved your request, you will be able to log "
-"in. If you need any other help, please contact your administrator."
-msgstr ""
-"Vous n'êtes pas autorisé à afficher ce site pour l'instant. Votre "
-"administrateur a été averti et une fois qu'il aura approuvé votre requête, "
-"vous pourrez vous connecter. Pour de plus amples informations, veuillez "
-"contacter votre administrateur."
-
-#: authorizer.php:2844
-msgid ""
-"You're not currently allowed to log into this site. If you think this is a "
-"mistake, please contact your administrator."
-msgstr ""
-"Vous n'êtes pas autorisé à vous connecter à ce site. Si vous pensez que cela "
-"est une erreur, veuillez contacter votre administrateur."
-
-#. TRANSLATORS: %s: Shortcode for name of site
-#: authorizer.php:2852
-#, php-format
-msgid "Welcome to %s!"
-msgstr "Bienvenue sur %s !"
-
-#. TRANSLATORS: 1: Shortcode for user email 2: Shortcode for site name 3: Shortcode for site URL
-#: authorizer.php:2859
-#, php-format
-msgid ""
-"Hello %1$s,\n"
-"Welcome to %2$s! You now have access to all content on the site. Please "
-"visit us here:\n"
-"%3$s\n"
-msgstr ""
-"Bonjour  %1$s,\n"
-"Bienvenue sur %2$s! Vous avez désormais à tout le contenu du site. Venez-"
-"nous rendre visite ici :\n"
-"%3$s\n"
-
-#: authorizer.php:2880
-msgid ""
-"Notice: You are browsing this site anonymously, and only have access to a "
-"portion of its content."
-msgstr ""
-"<strong>Remarque</strong> : vous naviguez sur ce site de manière anonyme et "
-"vous n'avez accès qu'à une partie de son contenu."
-
-#: authorizer.php:3481 authorizer.php:3487 authorizer.php:5209
-msgid "Access Lists"
-msgstr "Listes d'accès"
-
-#: authorizer.php:3482 authorizer.php:3490 authorizer.php:5283
-msgid "External Service"
-msgstr "Service externe"
-
-#: authorizer.php:3483 authorizer.php:3491 authorizer.php:5297
-msgid "Advanced"
-msgstr "Avancés"
-
-#: authorizer.php:3488 authorizer.php:5223
-msgid "Login Access"
-msgstr "Accès par identification"
-
-#: authorizer.php:3489 authorizer.php:5239
-msgid "Public Access"
-msgstr "Accès public"
-
-#: authorizer.php:3506
-msgid "Manage who has access to this site using these lists."
-msgstr "Gérer les personnes ayant accès à ce site en utilisant ces listes."
-
-#: authorizer.php:3516 authorizer.php:5646
-msgid "Pending Users"
-msgstr "Utilisateurs en attente"
-
-#: authorizer.php:3520 authorizer.php:5650
-msgid "Approved Users"
-msgstr "Utilisateurs approuvés"
-
-#: authorizer.php:3524 authorizer.php:5654
-msgid "Blocked Users"
-msgstr "Utilisateurs bloqués"
-
-#: authorizer.php:3561 authorizer.php:3692
-msgid "Approve"
-msgstr "Approuver"
-
-#: authorizer.php:3562 authorizer.php:3985
-msgid "Block"
-msgstr "Bloquer"
-
-#: authorizer.php:3563
-msgid "Ignore"
-msgstr "Ignorer"
-
-#: authorizer.php:3567
-msgid "No pending users"
-msgstr "Aucun utilisateur en attente"
-
-#: authorizer.php:3687 authorizer.php:3981
-msgid "email address"
-msgstr "Courriel"
-
-#: authorizer.php:3695
-msgid "Toggle Dropdown"
-msgstr "Ouvrir / fermer"
-
-#: authorizer.php:3698
-msgid ""
-"Create a local WordPress account instead, and email the user their password."
-msgstr ""
-"Créer un compte local WordPress à la place et envoyer à l'utilisateur son "
-"mot de passe."
-
-#. TRANSLATORS: %s: number of users
-#: authorizer.php:3727 authorizer.php:5796
-#, php-format
-msgid "%s user"
-msgid_plural "%s users"
-msgstr[0] "%s utilisateur"
-msgstr[1] "%s utilisateurs"
-
-#: authorizer.php:3764 authorizer.php:3767
-msgid "Current Page"
-msgstr "Onglet en cours"
-
-#. TRANSLATORS: 1: number of current page 2: number of total pages
-#: authorizer.php:3775
-#, php-format
-msgctxt "paging"
-msgid "%1$s of %2$s"
-msgstr "%1$s de %2$s"
-
-#: authorizer.php:3804
-msgid "Search Users"
-msgstr "Recherche d'utilisateurs"
-
-#: authorizer.php:3806
-msgid "Search"
-msgstr "Recherche"
-
-#: authorizer.php:3904 authorizer.php:4364 authorizer.php:5025
-msgid "-- None --"
-msgstr "-- Aucun --"
-
-#: authorizer.php:4001
-msgid "Choose who is able to log into this site below."
-msgstr "Choisir qui peut se connecter à ce site ci-dessous."
-
-#: authorizer.php:4033
-msgid ""
-"All authenticated users (All external service users and all WordPress users)"
-msgstr ""
-"Tous les utilisateurs authentifiés (tous les utilisateurs des services "
-"externes et de WordPress)"
-
-#: authorizer.php:4034
-msgid "Only"
-msgstr "Seulement"
-
-#: authorizer.php:4034
-msgid "approved users"
-msgstr "les utilisateurs approuvés"
-
-#: authorizer.php:4034
-msgid "(Approved external users and all WordPress users)"
-msgstr ""
-"(Les utilisateurs approuvés des services externes et tous les utilisateurs "
-"WordPress)"
-
-#: authorizer.php:4051
-msgid "None (Don't send notification emails)"
-msgstr "Aucune (n'envoyer aucune notification par courriel)"
-
-#: authorizer.php:4123
-msgid "Send a welcome email when approving a new user"
-msgstr ""
-"Envoyer un courriel de bienvenue lors de l'approbation d'un nouvel "
-"utilisateur"
-
-#: authorizer.php:4139
-msgid "You can use the <b>[site_name]</b> shortcode."
-msgstr "Vous pouvez utiliser le shortcode <b>[site_name]</b>."
-
-#. TRANSLATORS: 1: Shortcode for site name 2: Shortcode for site URL 3: Shortcode for user email
-#: authorizer.php:4170
-#, php-format
-msgid "You can use %1$s, %2$s, and %3$s shortcodes."
-msgstr "Vous pouvez utiliser les shortcodes %1$s, %2$s et %3$s."
-
-#: authorizer.php:4186
-msgid "Choose your public access options here."
-msgstr "Choisir ici les options d'accès public."
-
-#: authorizer.php:4218
-msgid "Everyone can see the site"
-msgstr "Tout le monde peut voir le site"
-
-#: authorizer.php:4219
-msgid "Only logged in users can see the site"
-msgstr "Seuls les utilisateurs connectés peuvent voir le site"
-
-#: authorizer.php:4235
-msgid "Send them to the login screen"
-msgstr "Les envoyer vers la boîte de connexion"
-
-#: authorizer.php:4236
-msgid "Show them the anonymous access message (below)"
-msgstr "Leur afficher le message d'accès anonyme (ci-dessous)"
-
-#: authorizer.php:4252
-msgid ""
-"Show them the page <strong>without</strong> the anonymous access message"
-msgstr "Leur afficher la page <strong>sans</strong> le message d'accès anonyme"
-
-#: authorizer.php:4253
-msgid ""
-"Show them the page <strong>with</strong> the anonymous access message "
-"(marked up as a <a href=\"http://getbootstrap.com/components/#alerts-"
-"dismissible\" target=\"_blank\">Bootstrap Dismissible Alert</a>)"
-msgstr ""
-"Leur afficher la page <strong>avec</strong> le message d'accès anonyme "
-"(indiqué à la manière d'un <a href=\"http://getbootstrap.com/components/"
-"#alerts-dismissible\" target=\"_blank\">« avertissement révocable » "
-"Bootstrap</a>)"
-
-#: authorizer.php:4301
-msgid "Home"
-msgstr "Accueil"
-
-#: authorizer.php:4302
-msgid "Home Page"
-msgstr "Page d'accueil"
-
-#: authorizer.php:4303
-msgid "Nonexistent (404) Pages"
-msgstr "Pages introuvables (404)"
-
-#: authorizer.php:4318
-msgid "Categories"
-msgstr "Catégories"
-
-#: authorizer.php:4345
-msgid "Enter your external server settings below."
-msgstr "Indiquer les paramètres de votre serveur externe ci-dessous."
-
-#: authorizer.php:4381
-msgid "Enable Google Logins"
-msgstr "Activer la connexion Google"
-
-#: authorizer.php:4399
-msgid ""
-"If you don't have a Google Client ID and Secret, generate them by following "
-"these instructions:"
-msgstr ""
-"Si vous ne possédez pas d'ID client et de clé Google, générez-les en suivant "
-"les instructions suivantes :"
-
-#: authorizer.php:4401
-msgid ""
-"Click <strong>Create a Project</strong> on the <a href=\"https://cloud."
-"google.com/console\" target=\"_blank\">Google Developers Console</a>. You "
-"can name it whatever you want."
-msgstr ""
-"Cliquez sur <strong>Créer un projet</strong> sur <a href=\"https://cloud."
-"google.com/console\" target=\"_blank\">Google Developers Console</a>. Vous "
-"pouvez le nommer comme vous le souhaitez."
-
-#: authorizer.php:4402
-msgid ""
-"Within the project, navigate to <em>APIs and Auth</em> &gt; <em>Credentials</"
-"em>, then click <strong>Create New Client ID</strong> under OAuth. Use these "
-"settings:"
-msgstr ""
-"Dans le projet, rendez-vous à <em>Utiliser les API Google</em> &gt; "
-"<em>Identifiants</em>, puis cliquez sur <strong>Créer des identifiants</"
-"strong> et <strong>ID client OAuth. Utilisez ces paramètres :"
-
-#: authorizer.php:4404
-msgid "Application Type: <strong>Web application</strong>"
-msgstr "Type d'application : <strong>Application Web</strong>"
-
-#: authorizer.php:4405
-msgid "Authorized Javascript Origins:"
-msgstr "Orígines JavaScript autorisées :"
-
-#: authorizer.php:4406
-msgid "Authorized Redirect URI: <em>none</em>"
-msgstr "URL de redirection autorisée : <em>aucune</em>"
-
-#: authorizer.php:4409
-msgid "Copy/paste your new Client ID/Secret pair into the fields below."
-msgstr ""
-"Copiez/collez votre nouvelle paire ID client/clé dans les champs ci-dessous."
-
-#: authorizer.php:4410
-msgid ""
-"<strong>Note</strong>: Navigate to <em>APIs and Auth</em> &gt; <em>Consent "
-"screen</em> to change the way the Google consent screen appears after a user "
-"has successfully entered their password, but before they are redirected back "
-"to WordPress."
-msgstr ""
-"<strong>Remarque</strong> : rendez vous à <em>APIs and Auth</em> &gt; "
-"<em>Écran de consentement</em> pour modifier l'apparence de l'écran de "
-"consentement Google après qu'un utilisateur a indiqué son mot de passe, mais "
-"avant qu'il ne soit redirigé vers WordPress."
-
-#: authorizer.php:4411
-msgid ""
-"Note: Google may have a more recent version of these instructions in their "
-"<a href=\"https://developers.google.com/identity/sign-in/web/devconsole-"
-"project\" target=\"_blank\">developer documentation</a>."
-msgstr ""
-"Note : Google dispose peut-être d'une version plus récente de ces "
-"instructions dans leur <a href=\"https://developers.google.com/identity/sign-"
-"in/web/devconsole-project\" target=\"_blank\">documentation développeur</a>."
-
-#: authorizer.php:4414
-msgid ""
-"Example:  1234567890123-kdjr85yt6vjr6d8g7dhr8g7d6durjf7g.apps."
-"googleusercontent.com"
-msgstr ""
-"Exemple : 1234567890123-kdjr85yt6vjr6d8g7dhr8g7d6durjf7g.apps."
-"googleusercontent.com"
-
-#: authorizer.php:4431
-msgid "Example:  sDNgX5_pr_5bly-frKmvp8jT"
-msgstr "Exemple : sDNgX5_pr_5bly-frKmvp8jT"
-
-#: authorizer.php:4448
-msgid ""
-"Restrict Google logins to a specific Google Apps hosted domain (for example, "
-"mycollege.edu). Leave blank to allow all Google sign-ins."
-msgstr ""
-"Restreindre les identifications Google à un domaine spécifique Google Apps "
-"(ex : mycollege.edu). Laissez vide pour autoriser toutes les connexions "
-"Google."
-
-#: authorizer.php:4448
-msgid "If restricting to multiple domains, add one domain per line."
-msgstr "Si limitation à plusieurs domaines, ajoutez un domaine par ligne."
-
-#: authorizer.php:4465
-msgid ""
-"<a href=\"http://www.php.net//manual/en/curl.installation.php\" target="
-"\"_blank\" style=\"color: red;\">PHP CURL extension</a> is not installed"
-msgstr ""
-"L'<a href=\"http://www.php.net//manual/en/curl.installation.php\" target="
-"\"_blank\" style=\"color: red;\">extension PHP CURL</a> n’est pas installée"
-
-#: authorizer.php:4468
-msgid ""
-"<a href=\"http://stackoverflow.com/questions/23424459/enable-php-openssl-not-"
-"working\" target=\"_blank\" style=\"color: red;\">PHP openssl extension</a> "
-"is not installed"
-msgstr ""
-"L'<a href=\"http://stackoverflow.com/questions/23424459/enable-php-openssl-"
-"not-working\" target=\"_blank\" style=\"color: red;\">extension PHP openssl</"
-"a> n'est pas installée"
-
-#: authorizer.php:4474
-msgid "Warning"
-msgstr "Avertissement"
-
-#: authorizer.php:4482
-msgid "Enable CAS Logins"
-msgstr "Activer la connexion CAS"
-
-#: authorizer.php:4498
-msgid "The button on the login page will read:"
-msgstr "Le bouton dans la boîte de connexion ressemblera à ceci :"
-
-#: authorizer.php:4498
-msgid "Sign in with"
-msgstr "Connexion"
-
-#: authorizer.php:4515
-msgid "Example:  authn.example.edu"
-msgstr "Exemple : authn.example.edu"
-
-#: authorizer.php:4532
-msgid "Example:  443"
-msgstr "Exemple : 443"
-
-#: authorizer.php:4549
-msgid "Example:  /cas"
-msgstr "Exemple : /cas"
-
-#: authorizer.php:4587 authorizer.php:4779
-msgid "Example:  mail"
-msgstr "Exemple : mail"
-
-#: authorizer.php:4588
-msgid ""
-"Note: If your CAS server doesn't return an attribute containing an email, "
-"you can specify the @domain portion of the email address here, and the email "
-"address will be constructed from it and the username. For example, if user "
-"'bob' logs in and his email address should be bob@example.edu, then enter "
-"<strong>@example.edu</strong> in this field."
-msgstr ""
-"Remarque : Si votre serveur ne renvoie pas un attribut contenant un "
-"courriel, vous pouvez spécifier la partie @domaine de l’adresse de courriel "
-"ici, et on construira l’adresse e-mail et le nom d’utilisateur. Par exemple, "
-"si l’utilisateur « bob » se connecte et son adresse e-mail doit être "
-"bob@example.edu, puis entrez <strong>@example.edu</strong> dans ce domaine."
-
-#: authorizer.php:4605
-msgid "Example:  givenName"
-msgstr "Exemple : givenName"
-
-#: authorizer.php:4622 authorizer.php:4865
-msgid "Example:  sn"
-msgstr "Exemple : sn"
-
-#: authorizer.php:4638 authorizer.php:4881
-msgid ""
-"Update first and last name fields on login (will overwrite any name the user "
-"has supplied in their profile)"
-msgstr ""
-"Mettre à jour les champs prénom et nom lors de la connexion (remplacera tout "
-"nom indiqué dans le profil par l'utilisateur)"
-
-#: authorizer.php:4654
-msgid ""
-"Immediately redirect to CAS login form if it's the only enabled external "
-"service and WordPress logins are hidden"
-msgstr ""
-"Rediriger immédiatement vers le formulaire de connexion CAS si cela est le "
-"seul service externe activé et les champs de connexion WordPress sont "
-"masqués."
-
-#: authorizer.php:4655
-msgid ""
-"Note: This feature will only work if you have checked \"Hide WordPress Logins"
-"\" in Advanced settings, and if CAS is the only enabled service (i.e., no "
-"Google or LDAP). If you have enabled CAS Single Sign-On (SSO), and a user "
-"has already logged into CAS elsewhere, enabling this feature will allow "
-"automatic logins without any user interaction."
-msgstr ""
-"Remarque : cette fonctionnalité ne marchera que si vous avez coché l'option "
-"« Masquer la connexion WordPress » dans les paramètres avancés et si CAS est "
-"le seul service activé (donc pas de service Google ni de service LDAP). Si "
-"vous avez activé CAS Single Sign-On (SSO) et qu'un utilisateur s'est déjà "
-"connecté au CAS autre part, cela permettra la connexion automatique sans "
-"aucune intervention supplémentaire de l'utilisateur."
-
-#: authorizer.php:4671
-msgid ""
-"Warning: <a href=\"http://www.php.net/manual/en/ldap.installation.php\" "
-"target=\"_blank\" style=\"color: red;\">PHP LDAP extension</a> is "
-"<strong>not</strong> installed"
-msgstr ""
-"Avertissement : l'<a href=\"http://www.php.net/manual/fr/ldap.installation."
-"php\" target=\"_blank\" style=\"color: red;\">extension PHP LDAP extension</"
-"a> <strong>n'</strong>est <strong>pas</strong> installée"
-
-#: authorizer.php:4674
-msgid "Enable LDAP Logins"
-msgstr "Activer la connexion LDAP"
-
-#: authorizer.php:4691
-msgid ""
-"Specify either a hostname (for example, ldap.example.edu) or a full LDAP URI "
-"(for example, ldaps://ldap.example.edu:636)."
-msgstr ""
-"Spécifiez le nom d'hôte (ex : ldap.example.edu) ou une URI LDAP complète "
-"(ex : ldaps://ldap.example.edu:636)."
-
-#: authorizer.php:4708
-msgid "Example:  389"
-msgstr "Exemple : 389"
-
-#: authorizer.php:4709
-msgid ""
-"If a full LDAP URI (ldaps://hostname:port) is specified above, this field is "
-"ignored."
-msgstr ""
-"Si un URI LDAP complet (ldaps://hostname:port) est mentionné ci-dessus, ce "
-"champ est ignoré."
-
-#: authorizer.php:4726
-msgid "If ldaps is used, this should be unchecked"
-msgstr "Si ldaps est utilisé, cela doit être décoché"
-
-#: authorizer.php:4743
-msgid "Example:  ou=people,dc=example,dc=edu"
-msgstr "Exemple : ou=People, o=eqtechnologic.com"
-
-#: authorizer.php:4744
-msgid ""
-"If you have multiple search bases, separate them by newlines (one per line)."
-msgstr ""
-
-#: authorizer.php:4762
-msgid "Example:  uid"
-msgstr "Exemple : uid"
-
-#: authorizer.php:4780
-msgid ""
-"Note: If your LDAP server doesn't return an attribute containing an email, "
-"you can specify the @domain portion of the email address here, and the email "
-"address will be constructed from it and the username. For example, if user "
-"'bob' logs in and his email address should be bob@example.edu, then enter "
-"<strong>@example.edu</strong> in this field."
-msgstr ""
-"Remarque : Si votre serveur LDAP ne renvoie pas un attribut contenant un "
-"courriel, vous pouvez spécifier la partie @domaine de l’adresse de courriel "
-"ici et on construira l’adresse e-mail et le nom d’utilisateur. Par exemple, "
-"si l’utilisateur « bob » se connecte et son adresse e-mail doit être "
-"bob@example.edu, puis entrez <strong>@example.edu</strong> dans ce domaine."
-
-#: authorizer.php:4797
-msgid "Example:  cn=directory-user,ou=specials,dc=example,dc=edu"
-msgstr "Exemple : cn=directory-user,ou=specials,dc=example,dc=edu"
-
-#: authorizer.php:4831
-msgid "Example:  https://myschool.example.edu:8888/am-forgot-password"
-msgstr "Exemple : https://myschool.example.edu:8888/am-mot de passe-"
-
-#: authorizer.php:4848
-msgid "Example:  givenname"
-msgstr "Exemple : givenName"
-
-#: authorizer.php:4893
-msgid "You may optionally specify some advanced settings below."
-msgstr ""
-"Vous pouvez facultativement  spécifier les paramètres avancés ci-dessous."
-
-#: authorizer.php:4910 authorizer.php:4916
-msgid "After"
-msgstr "Après"
-
-#: authorizer.php:4912
-msgid "invalid password attempts, delay further attempts on that user for"
-msgstr ""
-"tentatives de mots de passes invalides, retarde les tentatives suivantes de "
-"cet utilisateur de"
-
-#: authorizer.php:4914
-msgid "minute(s)."
-msgstr "minute(s)."
-
-#: authorizer.php:4918
-msgid "more invalid attempts, increase the delay to"
-msgstr "tentatives supplémentaires, augmente le temps d'attente de"
-
-#: authorizer.php:4920
-msgid "minutes."
-msgstr "minute(s)."
-
-#: authorizer.php:4922
-msgid "Reset the delays after"
-msgstr "Annuler l'attente après"
-
-#: authorizer.php:4924
-msgid "minutes with no invalid attempts."
-msgstr "minute(s) sans tentatives invalides."
-
-#: authorizer.php:4940 authorizer.php:5501
-msgid "Hide WordPress Logins"
-msgstr "Masquer la connexion WordPress"
-
-#: authorizer.php:4941
-msgid ""
-"Note: You can always access the WordPress logins by adding "
-"external=wordpress to the wp-login URL, like so:"
-msgstr ""
-"Remarque : Vous pouvez toujours accéder à la fenêtre de connexion WordPress "
-"en ajoutant à l'URL wp-login <code>external=wordpress</code>, comme ceci :"
-
-#: authorizer.php:4957
-msgid "Default WordPress login screen"
-msgstr "Boîte de connexion par défaut de WordPress"
-
-#: authorizer.php:4989
-msgid ""
-"<strong>Note for theme developers</strong>: Add more options here by using "
-"the `authorizer_add_branding_option` filter in your theme. You can see an "
-"example theme that implements this filter in the plugin directory under "
-"sample-theme-add-branding."
-msgstr ""
-"<strong>Remarque pour les développeurs de thèmes</strong> : Ajoutez ici "
-"davantage d'options en utilisant le filtre "
-"<code>authorizer_add_branding_option</code> dans votre thème. Vous pouvez "
-"découvrir un exemple qui implémente ce filtre dans le dossier <code>/ sample-"
-"theme-add-branding/</code> situé dans le dossier d'installation du plugin "
-"<code>/wp-content/plugins/authorizer/</code>."
-
-#: authorizer.php:5006
-msgid "Show in Settings menu"
-msgstr "Afficher dans le menu « Réglages »"
-
-#: authorizer.php:5007
-msgid "Show in sidebar (top level)"
-msgstr "Afficher dans la barre latérale (niveau principal)"
-
-#: authorizer.php:5074
-msgid "All Usermeta:"
-msgstr "Tous les « usermeta » :"
-
-#: authorizer.php:5115
-msgid "Date approved"
-msgstr "Date approuvée"
-
-#: authorizer.php:5116
-msgid "Email"
-msgstr "E-mail"
-
-#: authorizer.php:5117
-msgid "Role"
-msgstr "Rôle"
-
-#: authorizer.php:5118
-msgid "Date registered"
-msgstr "Date enregistrée"
-
-#: authorizer.php:5136
-msgid "Ascending"
-msgstr "Ascendant"
-
-#: authorizer.php:5137
-msgid "Descending"
-msgstr "Descendant"
-
-#: authorizer.php:5154 authorizer.php:5517
-msgid "Show Dashboard Widget"
-msgstr "Afficher le widget du tableau de bord"
-
-#: authorizer.php:5155
-msgid ""
-"Note: Only users with the create_users capability will be able to see the "
-"dashboard widget."
-msgstr ""
-"Note : Seuls les utilisateurs avec la capacité create_users seront capable "
-"de voir le widget du tableau de bord."
-
-#: authorizer.php:5171
-msgid ""
-"Configure this site independently (don't inherit any multisite settings)"
-msgstr ""
-"Configurer ce site de manière indépendante (ne pas hériter de paramètres "
-"multisite)"
-
-#: authorizer.php:5201
+#: src/authorizer/class-admin-page.php:49
 msgid ""
 "<strong>Pending Users</strong>: Pending users are users who have "
 "successfully logged in to the site, but who haven't yet been approved (or "
 "blocked) by you."
 msgstr ""
-"<strong>Utilisateurs en attente</strong> : Les utilisateurs en attente sont "
-"des utilisateurs qui se sont connectés avec succès au site, mais que vous "
-"n'avez pas encore approuvés (ou bloqués)."
+"<strong>Utilisateurs/Utilisatrices en attente :</strong> Les utilisateurs/"
+"utilisatrices en attente sont des personnes qui se sont connectées avec "
+"succès au site, mais que vous n’avez pas encore approuvées (ou bloquées)."
 
-#: authorizer.php:5202
+#: src/authorizer/class-admin-page.php:50
 msgid ""
 "<strong>Approved Users</strong>: Approved users have access to the site once "
 "they successfully log in."
 msgstr ""
-"<strong>Utilisateurs approuvés</strong> : Les utilisateurs approuvés ont "
-"accès au site une fois qu'ils se sont connectés avec succès."
+"<strong>Utilisateurs/Utilisatrices approuvés :</strong> Les utilisateurs/"
+"utilisatrices approuvés ont accès au site une fois connectés avec succès."
 
-#: authorizer.php:5203
+#: src/authorizer/class-admin-page.php:51
 msgid ""
 "<strong>Blocked Users</strong>: Blocked users will receive an error message "
 "when they try to visit the site after authenticating."
 msgstr ""
-"<strong>Utilisateurs bloqués</strong> : Les utilisateurs bloqués obtiendront "
-"un message d'erreur lorsqu'ils tenteront de visiter le site après "
-"authentification."
+"<strong>Utilisateurs/Utilisatrices bloqués :</strong> Les utilisateurs/"
+"utilisatrices bloqués obtiendront un message d’erreur lorsqu’ils/elles "
+"tenteront de visiter le site après authentification."
 
-#: authorizer.php:5204
+#: src/authorizer/class-admin-page.php:52
 msgid ""
 "Users in the <strong>Pending</strong> list appear automatically after a new "
 "user tries to log in from the configured external authentication service. "
@@ -1095,30 +56,36 @@ msgid ""
 "em> or <em>Block</em> buttons next to a user in the <strong>Pending</strong> "
 "list."
 msgstr ""
-"Les utilisateurs en liste d'<strong>attente</strong> apparaissent "
-"automatiquement après une nouvelle tentative de connexion à partir du "
-"service d'authentification externe configuré. Vous pouvez ajouter des "
-"utilisateurs à la liste des <strong>approuvés</strong> ou des "
+"Les utilisateurs/utilisatrices en liste d’<strong>attente</strong> "
+"apparaissent automatiquement après une tentative de connexion à partir du "
+"service d’authentification externe configuré. Vous pouvez ajouter des "
+"utilisateurs/utilisatrices à la liste des <strong>approuvés</strong> ou des "
 "<strong>bloqués</strong> en les saisissant manuellement ou en cliquant sur "
-"les boutons <em>Approuver</em> ou <em>Bloquer</em> à côté d'un utilisateur "
-"dans la liste d'<strong>attente</strong>."
+"les boutons <em>Approuver</em> ou <em>Bloquer</em> à côté d’un utilisateur/"
+"utilisatrice dans la liste d’<strong>attente</strong>."
 
-#: authorizer.php:5216
+#: src/authorizer/class-admin-page.php:57 src/authorizer/class-options.php:1738
+#: src/authorizer/class-options.php:1749
+msgid "Access Lists"
+msgstr "Listes d’accès"
+
+#: src/authorizer/class-admin-page.php:64
 msgid ""
 "<strong>Who can log in to the site?</strong>: Choose the level of access "
 "restriction you'd like to use on your site here. You can leave the site open "
 "to anyone with a WordPress account or an account on an external service like "
-"Google, CAS, or LDAP, or restrict it to WordPress users and only the "
+"Google, CAS, OIDC, or LDAP, or restrict it to WordPress users and only the "
 "external users that you specify via the <em>Access Lists</em>."
 msgstr ""
-"<strong>Qui peut se connecter au site ?</strong> : Choisissez le niveau de "
-"restriction d'accès que vous souhaitez utiliser sur votre site ici. Vous "
+"<strong>Qui peut se connecter au site ? :</strong> Choisissez ici le niveau "
+"de restriction d’accès que vous souhaitez utiliser sur votre site. Vous "
 "pouvez laisser libre accès au site à quiconque possédant un compte WordPress "
-"ou un compte d'un service externe tel que Google, CAS ou LDAP, ou le "
-"restreindre aux utilisateurs WordPress et uniquement aux utilisateurs "
-"externes que vous spécifiez via les <em>listes d'accès</em>."
+"ou un compte d’un service externe tel que Google, CAS, OIDC, ou LDAP, ou le "
+"restreindre aux utilisateurs/utilisatrices WordPress et uniquement aux "
+"utilisateurs/utilisatrices externes que vous spécifiez via les <em>listes "
+"d’accès</em>."
 
-#: authorizer.php:5217
+#: src/authorizer/class-admin-page.php:65
 msgid ""
 "<strong>Which role should receive email notifications about pending users?</"
 "strong>: If you've restricted access to <strong>approved users</strong>, you "
@@ -1128,40 +95,45 @@ msgid ""
 "external user will get a message (specified below) telling them their access "
 "is pending approval."
 msgstr ""
-"<strong>Quel rôle d'utilisateur devra obtenir la notification par courriel à "
-"propos des utilisateurs en attente ?</strong> : Si vous avez restreint "
-"l'accès aux <strong>utilisateurs approuvés</strong>, vous pouvez déterminer "
-"quel utilisateur WordPress recevra une notification chaque fois qu'un nouvel "
-"utilisateur externe se connecte avec succès et est ajouté à la liste "
-"d'attente. Tous les utilisateurs du rôle spécifié recevront un courriel et "
-"l'utilisateur externe obtiendra un message (spécifié plus bas) lui indiquant "
-"que son autorisation d'accès est en attente d'approbation."
+"<strong>Quel rôle devra obtenir la notification par adresse électronique à "
+"propos des utilisateurs en attente ? :</strong> Si vous avez restreint "
+"l’accès aux <strong>utilisateurs/utilisatrices approuvés</strong>, vous "
+"pouvez déterminer quel utilisateur/utilisatrice WordPress recevra une "
+"notification chaque fois qu’un nouvel utilisateur/utilisatrice externe se "
+"connecte avec succès et est ajouté à la liste d’attente. Tous les "
+"utilisateurs/utilisatrices du rôle spécifié recevront un courrier "
+"électronique et l’utilisateur externe obtiendra un message (spécifié plus "
+"bas) lui indiquant que son autorisation d’accès est en attente d’approbation."
 
-#: authorizer.php:5218
+#: src/authorizer/class-admin-page.php:66
 msgid ""
 "<strong>What message should pending users see after attempting to log in?</"
 "strong>: Here you can specify the exact message a new external user will see "
 "once they try to log in to the site for the first time."
 msgstr ""
-"<strong>Quel message doit s'afficher pour les utilisateurs en attente après "
-"une tentative de connexion ?</strong> : Ici vous pouvez spécifier le message "
-"qu'un nouvel utilisateur externe verra lorsqu'il tente de se connecter au "
-"site pour la première fois."
+"<strong>Quel message doit s’afficher pour les utilisateurs/utilisatrices en "
+"attente après une tentative de connexion ? :</strong> Vous pouvez spécifier "
+"ici le message affiché aux nouveaux utilisateurs/utilisatrices externes "
+"lorsqu’ils/elles tenteront de se connecter au site pour la première fois."
 
-#: authorizer.php:5230
+#: src/authorizer/class-admin-page.php:71 src/authorizer/class-options.php:1750
+msgid "Login Access"
+msgstr "Accès par authentification"
+
+#: src/authorizer/class-admin-page.php:78
 msgid ""
 "<strong>Who can view the site?</strong>: You can restrict the site's "
 "visibility by only allowing logged in users to see pages. If you do so, you "
 "can customize the specifics about the site's privacy using the settings "
 "below."
 msgstr ""
-"<strong>Qui peut voir le site ?</strong> : Vous pouvez restreindre la "
-"visibilité du site en n'autorisant que les utilisateurs connectés à voir les "
-"pages. Si vous faites ainsi, vous pouvez personnaliser les mesures prises "
-"afin de préserver la vie privée sur le site en utilisant les paramètres ci-"
-"dessous."
+"<strong>Qui peut voir le site ? :</strong> Vous pouvez restreindre la "
+"visibilité du site en n’autorisant que les utilisateurs/utilisatrices "
+"connectés à voir les pages. Si vous faites ainsi, vous pouvez personnaliser "
+"les mesures prises afin de préserver la vie privée sur le site en utilisant "
+"les paramètres ci-dessous."
 
-#: authorizer.php:5231
+#: src/authorizer/class-admin-page.php:79
 msgid ""
 "<strong>What pages (if any) should be available to everyone?</strong>: If "
 "you'd like to declare certain pages on your site as always public (such as "
@@ -1169,13 +141,12 @@ msgid ""
 "These pages will always be available no matter what access restrictions "
 "exist."
 msgstr ""
-"<strong>Quelles pages (s'il y en a) devront être disponibles pour tous ?</"
-"strong> : Si vous souhaitez déclarer certaines pages sur votre site comme "
-"étant toujours publiques (tels que le cours syllabus, l'introduction ou le "
-"calendrier), spécifiez ces pages ici. Ces pages seront toujours disponibles "
-"quelles que soient les restrictions d'accès."
+"<strong>Quelles pages (s’il y en a) devront être disponibles à tous ? :</"
+"strong> Si vous souhaitez déclarer certaines pages sur votre site comme "
+"étant toujours publiques, spécifiez ces pages ici. Ces pages seront toujours "
+"disponibles quelles que soient les restrictions d’accès."
 
-#: authorizer.php:5232
+#: src/authorizer/class-admin-page.php:80
 msgid ""
 "<strong>What happens to people without access when they visit a <em>private</"
 "em> page?</strong>: Choose the response anonymous users receive when "
@@ -1183,13 +154,13 @@ msgid ""
 "<strong>login screen</strong>, or simply showing them a <strong>message</"
 "strong>."
 msgstr ""
-"<strong>Qu'arrive-t-il aux personnes sans accès lorsqu'elles visitent une "
-"page <em>privée</em> ?</strong> : Indiquez ce qui est répondu aux "
-"utilisateurs anonymes lorsqu'ils visitent le site. Vous pouvez choisir "
-"entre : les rediriger immédiatemment vers l'<strong>écran de connexion</"
-"strong> ou leur afficher simplement un <strong>message</strong>."
+"<strong>Qu’arrive-t-il aux personnes sans accès lorsqu’elles visitent une "
+"page <em>privée</em> ? :</strong> Indiquez ce qui est répondu aux "
+"utilisateurs/utilisatrices anonymes lorsqu’ils visitent le site. Vous pouvez "
+"choisir entre : les rediriger immédiatement vers l’<strong>écran de "
+"connexion</strong> ou leur afficher simplement un <strong>message</strong>."
 
-#: authorizer.php:5233
+#: src/authorizer/class-admin-page.php:81
 msgid ""
 "<strong>What happens to people without access when they visit a <em>public</"
 "em> page?</strong>: Choose the response anonymous users receive when "
@@ -1197,238 +168,640 @@ msgid ""
 "them the page without any message, or showing them a the page with a message "
 "above the content."
 msgstr ""
-"<strong>Qu'arrive-t-il aux personnes sans accès lorsqu'elles visitent une "
-"page <em>publique</em> ?</strong> : Indiquez ce qui est répondu aux "
-"utilisateurs anonymes lorsqu'ils consultent une page marquée comme publique. "
-"Vous pouvez choisir de leur présenter la page sans acun message ou leur "
-"afficher la page avec un message au-dessus du contenu."
+"<strong>Qu’arrive-t-il aux personnes sans accès lorsqu’elles visitent une "
+"page <em>publique</em> ? :</strong> Indiquez ce qui est répondu aux "
+"utilisateurs/utilisatrices anonymes lorsqu’ils consultent une page marquée "
+"comme publique. Vous pouvez choisir de leur présenter la page sans aucun "
+"message ou leur afficher la page avec un message au-dessus du contenu."
 
-#: authorizer.php:5234
+#: src/authorizer/class-admin-page.php:82
 msgid ""
 "<strong>What message should people without access see?</strong>: If you "
 "chose to show new users a <strong>message</strong> above, type that message "
 "here."
 msgstr ""
-"<strong>Quel message devra être affiché aux personnes sans accès ?</"
-"strong> : Si vous choisissez plus haut de présenter aux nouveaux "
-"utilisateurs un <strong>message</strong>, indiquez le message ici."
+"<strong>Quel message devra être affiché aux personnes sans accès ? :</"
+"strong> Si vous avez choisi au dessus de présenter un <strong>message</"
+"strong> aux nouveaux utilisateurs/utilisatrices, indiquez-le ici."
 
-#: authorizer.php:5246
+#: src/authorizer/class-admin-page.php:87 src/authorizer/class-options.php:1751
+msgid "Public Access"
+msgstr "Accès public"
+
+#: src/authorizer/class-admin-page.php:94
+msgid ""
+"<strong>Default role for new users</strong>: Specify which role new external "
+"users will get by default. Be sure to choose a role with limited permissions!"
+msgstr ""
+"<strong>Rôle par défaut pour les nouveaux utilisateurs :</strong> Spécifiez "
+"le rôle attribué par défaut aux nouveaux utilisateurs/utilisatrices "
+"externes. Prenez soin de choisir un rôle avec des autorisations limitées !"
+
+#: src/authorizer/class-admin-page.php:95
 msgid ""
 "<strong>Type of external service to authenticate against</strong>: Choose "
 "which authentication service type you will be using. You'll have to fill out "
 "different fields below depending on which service you choose."
 msgstr ""
-"<strong>Type de service externe pour authentification</strong> : Choisissez "
-"le type de service d'authentification que vous utiliserez. Vous aurez à "
+"<strong>Type de service externe pour authentification :</strong> Choisissez "
+"le type de service d’authentification que vous utiliserez. Vous aurez à "
 "remplir plusieurs champs ci-dessous selon le service sélectionné."
 
-#: authorizer.php:5247
+#: src/authorizer/class-admin-page.php:96
+msgid ""
+"<strong>Enable OAuth2 Logins</strong>: Choose if you want to allow users to "
+"log in with one of the supported OAuth2 providers. You will need to enter "
+"your API Client ID and Secret to enable these logins."
+msgstr ""
+"<strong>Activer l’authentification OAuth2 :</strong> Indiquez si vous "
+"souhaitez autoriser les utilisateurs/utilisatrices à se connecter avec un "
+"des fournisseurs OAuth2 pris en charge. Vous devrez saisir votre ID client "
+"et la clef secrète pour activer cette authentification."
+
+#: src/authorizer/class-admin-page.php:97
+msgid ""
+"<strong>Enable OIDC Logins</strong>: Choose if you want to allow users to "
+"log in with an OIDC (OpenID Connect) provider. You will need to enter your "
+"API Client ID and Secret to enable these logins."
+msgstr ""
+"<strong>Activer l’authentification OIDC :</strong> Indiquez si vous "
+"souhaitez autoriser les utilisateurs/utilisatrices à se connecter avec un "
+"fournisseur OIDC (OpenID Connect). Vous devrez saisir votre ID client et "
+"votre clef secrète de l’API pour activer cette authentification."
+
+#: src/authorizer/class-admin-page.php:98
 msgid ""
 "<strong>Enable Google Logins</strong>: Choose if you want to allow users to "
 "log in with their Google Account credentials. You will need to enter your "
 "API Client ID and Secret to enable Google Logins."
 msgstr ""
-"<strong>Activer l'identification Google </strong> : Indiquez si vous "
-"souhaitez autoriser les utilisateurs à se connecter avec leurs identifiants "
-"de compte Google. Vous devrez saisir votre ID et clé secrète de client pour "
-"activer la connexion Google."
+"<strong>Activer l’authentification Google :</strong> Indiquez si vous "
+"souhaitez autoriser les utilisateurs/utilisatrices à se connecter avec leurs "
+"identifiants de compte Google. Vous devrez saisir votre ID et clef secrète "
+"client pour activer l’authentification Google."
 
-#: authorizer.php:5248
+#: src/authorizer/class-admin-page.php:99
 msgid ""
 "<strong>Enable CAS Logins</strong>: Choose if you want to allow users to log "
 "in with via CAS (Central Authentication Service). You will need to enter "
 "details about your CAS server (host, port, and path) to enable CAS Logins."
 msgstr ""
-"<strong>Activer la connexion CAS</strong> : Indiquez si vous souhaitez "
-"autoriser les utilisateurs à se connecter via CAS (Central Authentication "
-"Service). Vous aurez à saisir des détails sur votre serveur CAS (hôte, port "
-"et chemin)."
+"<strong>Activer la connexion CAS :</strong> Indiquez si vous souhaitez "
+"autoriser les utilisateurs/utilisatrices à se connecter via CAS (Central "
+"Authentication Service). Vous aurez à saisir des détails sur votre serveur "
+"CAS (hôte, port et chemin)."
 
-#: authorizer.php:5249
+#: src/authorizer/class-admin-page.php:100
 msgid ""
 "<strong>Enable LDAP Logins</strong>: Choose if you want to allow users to "
 "log in with their LDAP (Lightweight Directory Access Protocol) credentials. "
 "You will need to enter details about your LDAP server (host, port, search "
 "base, uid attribute, directory user, directory user password, and whether to "
-"use TLS) to enable Google Logins."
+"use STARTTLS) to enable LDAP Logins."
 msgstr ""
-"<strong>Activer la connexion LDAP</strong> : indiquez si vous souhaitez "
-"autoriser les utilisateurs à se connecter avec leurs idenifiants LDAP "
-"(Lightweight Directory Access Protocol). Vous devrez saisir des détails à "
-"propos de votre serveur LDAP (hôte, port, base de recherche, attribut uid, "
-"utilisateur d'annuaire, mot de passe utilisateur et s'il faut utliser TLS)."
+"<strong>Activer la connexion LDAP :</strong> indiquez si vous souhaitez "
+"autoriser les utilisateurs/utilisatrices à se connecter avec leurs "
+"identifiants LDAP (Lightweight Directory Access Protocol). Vous devrez "
+"saisir des détails à propos de votre serveur LDAP (hôte, port, base de "
+"recherche, attribut uid, utilisateur d’annuaire, mot de passe utilisateur et "
+"s’il faut utiliser STARTTLS)."
 
-#: authorizer.php:5250
+#: src/authorizer/class-admin-page.php:105
+#: src/authorizer/class-options.php:1739 src/authorizer/class-options.php:1752
+msgid "External Service"
+msgstr "Service externe"
+
+#: src/authorizer/class-admin-page.php:112
+msgid "If you enable OAuth2 logins:"
+msgstr "Si vous activez l’authentification OAuth2 :"
+
+#: src/authorizer/class-admin-page.php:114
 msgid ""
-"<strong>Default role for new CAS users</strong>: Specify which role new "
-"external users will get by default. Be sure to choose a role with limited "
-"permissions!"
+"<strong>Client ID</strong>: You can generate this ID following the "
+"instructions for your specific provider."
 msgstr ""
-"<strong>Rôle par défaut pour les nouveaux utilisateurs CAS</strong> : "
-"Spécifiez le rôle attribué par défaut aux nouveaux utilisateurs externes. "
-"Prenez soin de choisir un rôle avec des permissions limitées !"
+"<strong>ID client :</strong> Vous pouvez générer cet ID en suivant les "
+"instructions du fournisseur spécifique choisi."
 
-#: authorizer.php:5251
+#: src/authorizer/class-admin-page.php:114
+msgid ""
+"Note: for increased security, you can leave this field blank and instead "
+"define this value either in wp-config.php via "
+"<code>define( 'AUTHORIZER_OAUTH2_CLIENT_ID', '...' );</code>, or you may "
+"fetch it from an external service like AWS Secrets Manager by hooking into "
+"the <code>authorizer_oauth2_client_id</code> filter. This will prevent it "
+"from being stored in plaintext in the WordPress database."
+msgstr ""
+"Note : pour une sécurité accrue, vous pouvez laisser ce champ vide et "
+"définir cette valeur soit dans le fichier wp-config.php via "
+"<code>define( 'AUTHORIZER_OAUTH2_CLIENT_ID', '...' );</code>, ou vous pouvez "
+"la récupérer à partir d’un service externe comme AWS Secrets Manager via un "
+"point d’accroche dans le filtre <code>authorizer_oauth2_client_id</code>. "
+"Cela empêchera qu’il soit stocké en clair dans la base de données WordPress."
+
+#: src/authorizer/class-admin-page.php:115
+msgid ""
+"<strong>Client Secret</strong>: You can generate this secret by following "
+"the instructions for your specific provider."
+msgstr ""
+"<strong>Clef secrète :</strong> Vous pouvez générer cette clef en suivant "
+"les instructions du fournisseur spécifique choisi."
+
+#: src/authorizer/class-admin-page.php:115
+msgid ""
+"Note: for increased security, you can leave this field blank and instead "
+"define this value either in wp-config.php via "
+"<code>define( 'AUTHORIZER_OAUTH2_CLIENT_SECRET', '...' );</code>, or you may "
+"fetch it from an external service like AWS Secrets Manager by hooking into "
+"the <code>authorizer_oauth2_client_secret</code> filter. This will prevent "
+"it from being stored in plaintext in the WordPress database."
+msgstr ""
+"Note : pour une sécurité accrue, vous pouvez laisser ce champ vide et "
+"définir cette valeur soit dans wp-config.php via "
+"<code>define( 'AUTHORIZER_OAUTH2_CLIENT_SECRET', '...' );</code>, soit à "
+"partir d’un service externe comme AWS Secrets Manager via un point "
+"d’accroche dans le filtre <code>authorizer_oauth2_client_secret</code>. Cela "
+"empêchera qu’il soit stocké en clair dans la base de données WordPress."
+
+#: src/authorizer/class-admin-page.php:116
+msgid ""
+"<strong>Authorization URL</strong>: For the generic OAuth2 provider, you "
+"will need to specify the 3 endpoints required for the oauth2 authentication "
+"flow. This is the first: the endpoint first contacted to initiate the "
+"authentication."
+msgstr ""
+"<strong>URL d’autorisation :</strong> Pour le fournisseur OAuth2 générique, "
+"vous devrez définir les 3 points de terminaison requis pour le flux "
+"d’authentification OAuth2. Il s’agit du 1er : le point de terminaison qui "
+"est contacté pour initier l’authentification."
+
+#: src/authorizer/class-admin-page.php:117
+msgid ""
+"<strong>Access Token URL</strong>: For the generic OAuth2 provider, you will "
+"need to specify the 3 endpoints required for the oauth2 authentication flow. "
+"This is the second: the endpoint that is contacted after initiation to "
+"retrieve an access token for the user that just authenticated."
+msgstr ""
+"<strong>URL du jeton d’accès :</strong> Pour le fournisseur OAuth2 "
+"générique, vous devrez définir les 3 points de terminaison requis pour le "
+"flux d’authentification OAuth2. Il s’agit du 2e : le point de terminaison "
+"qui est contacté après l’initiation de la récupération d’un jeton d’accès "
+"pour l’utilisateur/utilisatrice qui vient juste de s’authentifier."
+
+#: src/authorizer/class-admin-page.php:118
+msgid ""
+"<strong>Resource Owner URL</strong>: For the generic OAuth2 provider, you "
+"will need to specify the 3 endpoints required for the oauth2 authentication "
+"flow. This is the third: the endpoint that is contacted after successfully "
+"receiving an authentication token to retrieve details on the user that just "
+"authenticated."
+msgstr ""
+"<strong>URL du propriétaire de la ressource :</strong> Pour le fournisseur "
+"OAuth2 générique, vous devrez définir les 3 points de terminaison requis "
+"pour le flux d’authentification OAuth2. Il s’agit du 3e : le point de "
+"terminaison qui est contacté après avoir reçu avec succès un jeton "
+"d’authentification afin d’accéder aux détails de l’utilisateur/utilisatrice "
+"qui vient de se connecter."
+
+#: src/authorizer/class-admin-page.php:124
+#: src/authorizer/class-options.php:1740 src/authorizer/class-options.php:1753
+msgid "OAuth2"
+msgstr "OAuth2"
+
+#: src/authorizer/class-admin-page.php:131
+msgid "If you enable OIDC logins:"
+msgstr "Si vous activez l’authentification OIDC :"
+
+#: src/authorizer/class-admin-page.php:133
+msgid ""
+"<strong>Issuer URL</strong>: Enter the base URL of your OIDC provider (e.g., "
+"https://login.microsoftonline.com/{tenant}/v2.0 or https://"
+"keycloak.example.com/realms/{realm}). The plugin will use discovery to find "
+"the authorization and token endpoints."
+msgstr ""
+"<strong>URL de l’émetteur :</strong> Entrer l’URL de base de votre "
+"fournisseur OIDC (ex. : https://login.microsoftonline.com/{tenant}/v2.0 ou "
+"https://keycloak.example.com/realms/{realm}). Le plugin utilisera la "
+"découverte pour trouver les points de terminaison pour l’authorisation and "
+"le jeton."
+
+#: src/authorizer/class-admin-page.php:134
+msgid ""
+"<strong>Client ID</strong>: Enter the Client ID provided by your OIDC "
+"provider."
+msgstr ""
+"<strong>ID client :</strong> Saisissez l’ID Client fournie par votre "
+"fournisseur OIDC."
+
+#: src/authorizer/class-admin-page.php:134
+msgid ""
+"Note: for increased security, you can leave this field blank and instead "
+"define this value either in wp-config.php via "
+"<code>define( 'AUTHORIZER_OIDC_CLIENT_ID', '...' );</code>, or you may fetch "
+"it from an external service by hooking into the "
+"<code>authorizer_oidc_client_id</code> filter."
+msgstr ""
+"Note : pour une sécurité accrue, vous pouvez laisser ce champ vide et "
+"définir cette valeur soit dans le fichier wp-config.php via "
+"<code>define( 'AUTHORIZER_OIDC_CLIENT_ID', '...' );</code>, ou vous pouvez "
+"la récupérer à partir d’un service externe via un point d’accroche dans le "
+"filtre <code>authorizer_oidc_client_id</code>."
+
+#: src/authorizer/class-admin-page.php:135
+msgid ""
+"<strong>Client Secret</strong>: Enter the Client Secret provided by your "
+"OIDC provider."
+msgstr ""
+"<strong>Clef secrète client :</strong> Entrez la clef secrète client fournie "
+"par votre fournisseur OIDC."
+
+#: src/authorizer/class-admin-page.php:135
+msgid ""
+"Note: for increased security, you can leave this field blank and instead "
+"define this value either in wp-config.php via "
+"<code>define( 'AUTHORIZER_OIDC_CLIENT_SECRET', '...' );</code>, or you may "
+"fetch it from an external service by hooking into the "
+"<code>authorizer_oidc_client_secret</code> filter."
+msgstr ""
+"Note : pour une sécurité accrue, vous pouvez laisser ce champ vide et "
+"définir cette valeur soit dans wp-config.php via "
+"<code>define( 'AUTHORIZER_OIDC_CLIENT_SECRET', '...' );</code>, soit à "
+"partir d’un service externe via un point d’accroche dans le filtre "
+"<code>authorizer_oidc_client_secret</code>."
+
+#: src/authorizer/class-admin-page.php:136
+msgid ""
+"<strong>Scopes</strong>: Enter space-separated scopes to request (default: "
+"openid email profile)."
+msgstr ""
+"<strong>Scopes :</strong> Entrez les « scopes » à demander séparés par des "
+"espaces (par défaut : openid email profile)."
+
+#: src/authorizer/class-admin-page.php:137
+msgid ""
+"<strong>Prompt parameter</strong>: Optional parameter to control "
+"authentication prompt behavior (e.g., login, consent, select_account)."
+msgstr ""
+"<strong>Paramètre de commande :</strong> Paramètre optionnel pour contrôler "
+"la commande d’authentification (ex. : login, consent, select_account)."
+
+#: src/authorizer/class-admin-page.php:138
+msgid ""
+"<strong>Login hint parameter</strong>: Optional parameter to pre-fill the "
+"username (e.g., user@example.com)."
+msgstr ""
+"<strong>Paramètre d’aide à la connexion :</strong> Paramètre optionnel pour "
+"pré-remplir le champ identifiant (ex. : user@example.com)."
+
+#: src/authorizer/class-admin-page.php:139
+msgid ""
+"<strong>Max age parameter</strong>: Optional parameter specifying maximum "
+"authentication age in seconds."
+msgstr ""
+"<strong>Paramètre age maximal :</strong> Paramètre optionnel spécifiant "
+"l’age maximum de l’authentification en secondes."
+
+#: src/authorizer/class-admin-page.php:140
+msgid ""
+"<strong>Attribute containing username</strong>: Enter the claim name that "
+"contains the username (default: preferred_username). If not found, the "
+"plugin will fallback to the sub claim."
+msgstr ""
+"<strong>Attribut contenant l’identifiant :</strong> indiquez le nom du "
+"« claim » contenant l’identifiant de l’utilisateur (par défaut : "
+"preferred_username). S’il n’est pas trouvé, le plugin se rabattra sur la "
+"déclaration « sub »."
+
+#: src/authorizer/class-admin-page.php:141
+msgid ""
+"<strong>Attribute containing email</strong>: Enter the claim name that "
+"contains the email address (default: email)."
+msgstr ""
+"<strong>Attribut contenant l’adresse électronique :</strong> Entrer le nom "
+"du « claim » contenant l’adresse électronique (par défaut : email)."
+
+#: src/authorizer/class-admin-page.php:142
+msgid ""
+"<strong>Attribute containing first name</strong>: Enter the claim name that "
+"has the user's first name (default: given_name)."
+msgstr ""
+"<strong>Attribut contenant le prénom :</strong> Entrer le nom du « claim » "
+"contenant le prénom de l’utilisateur/utilisatrice (par défaut : given_name)."
+
+#: src/authorizer/class-admin-page.php:143
+msgid ""
+"<strong>Attribute containing last name</strong>: Enter the claim name that "
+"has the user's last name (default: family_name)."
+msgstr ""
+"<strong>Attribut contenant le nom de famille :</strong> Entrer le nom du "
+"« claim » contenant le nom de famille de l’utilisateur/utilisatrice (par "
+"défaut : family_name)."
+
+#: src/authorizer/class-admin-page.php:144
+msgid ""
+"<strong>Name attribute update</strong>: Select whether the first and last "
+"names retrieved from OIDC should overwrite any value the user has entered in "
+"the first and last name fields in their WordPress profile."
+msgstr ""
+"<strong>Mise à jour de l’attribut « Nom » :</strong> indiquez si les prénom "
+"et nom obtenus via OIDC doivent remplacer toute valeur saisie par "
+"l’utilisateur/utilisatrice dans les champs « Prénom » et « Nom » de son "
+"profil WordPress."
+
+#: src/authorizer/class-admin-page.php:145
+msgid ""
+"<strong>Force auth method</strong>: Select whether to let the provider "
+"determine which auth method to use (the default), or override it. This can "
+"be useful for providers (e.g., Okta) that are particular about supplying "
+"credentials via multiple methods, like the post body and the Authorization "
+"header."
+msgstr ""
+"<strong>Forcer la méthode d’authentification :</strong> Choisissez si vous "
+"souhaitez laisser le fournisseur déterminer la méthode d’authentification à "
+"utiliser (option par défaut) ou si vous préférez la remplacer. Cela peut "
+"être utile pour certains fournisseurs (ex : Okta) qui ont des exigences "
+"spécifiques concernant la transmission des identifiants via plusieurs "
+"méthodes, telles que le corps de la requête POST et l’en-tête Authorization."
+
+#: src/authorizer/class-admin-page.php:146
+msgid ""
+"<strong>Require verified email</strong>: If checked, users must have a "
+"verified email address (email_verified claim) to log in."
+msgstr ""
+"<strong>Exiger une adresse électronique vérifiée :</strong> Si coché, les "
+"utilisateurs/utilisatrices doivent avoir une adresse électronique vérifiée "
+"(email_verified) pour se connecter."
+
+#: src/authorizer/class-admin-page.php:147
+msgid ""
+"<strong>OIDC Hosted Domain</strong>: Restrict OIDC logins to specific email "
+"domains (one per line). Leave blank to allow all valid sign-ins."
+msgstr ""
+"<strong>Domaine OIDC hébergé :</strong> Restreindre l’authentification OIDC "
+"à un domaine spécifique (un par ligne). Laissez vide pour autoriser toutes "
+"les authentifications valides."
+
+#: src/authorizer/class-admin-page.php:153
+#: src/authorizer/class-options.php:1741 src/authorizer/class-options.php:1754
+msgid "OIDC"
+msgstr "OIDC"
+
+#: src/authorizer/class-admin-page.php:160
 msgid "If you enable Google logins:"
-msgstr "Si vous activez la connexion Google :"
+msgstr "Si vous activez l’authentification Google :"
 
-#: authorizer.php:5253
+#: src/authorizer/class-admin-page.php:162
 msgid ""
 "<strong>Google Client ID</strong>: You can generate this ID by creating a "
 "new Project in the <a href='https://cloud.google.com/console'>Google "
 "Developers Console</a>. A Client ID typically looks something like this: "
 "1234567890123-kdjr85yt6vjr6d8g7dhr8g7d6durjf7g.apps.googleusercontent.com"
 msgstr ""
-"<strong>ID client Google</strong>: Vous pouvez générer cette ID en créant un "
-"nouveau projet dans <a href='https://cloud.google.com/console'>Google "
-"Developers Console</a>. Une ID client ressemble typiquement à cela : "
+"<strong>ID client Google :</strong> Vous pouvez générer cette ID en créant "
+"un nouveau projet dans <a href='https://cloud.google.com/console'>Google "
+"Developers Console</a>. Une ID client ressemble typiquement à cela : "
 "1234567890123-kdjr85yt6vjr6d8g7dhr8g7d6durjf7g.apps.googleusercontent.com"
 
-#: authorizer.php:5254
+#: src/authorizer/class-admin-page.php:162
+msgid ""
+"Note: for increased security, you can leave this field blank and instead "
+"define this value either in wp-config.php via "
+"<code>define( 'AUTHORIZER_GOOGLE_CLIENT_ID', '...' );</code>, or you may "
+"fetch it from an external service like AWS Secrets Manager by hooking into "
+"the <code>authorizer_google_client_id</code> filter. This will prevent it "
+"from being stored in plaintext in the WordPress database."
+msgstr ""
+"Note : pour une sécurité accrue, vous pouvez laisser ce champ vide et "
+"définir cette valeur soit dans le fichier wp-config.php via "
+"<code>define( 'AUTHORIZER_GOOGLE_CLIENT_ID'', '...' );</code>, ou vous "
+"pouvez la récupérer à partir d’un service externe comme AWS Secrets Manager "
+"via un point d’accroche dans le filtre <code>authorizer_google_client_id</"
+"code>. Cela empêchera qu’il soit stocké en clair dans la base de données "
+"WordPress."
+
+#: src/authorizer/class-admin-page.php:163
 msgid ""
 "<strong>Google Client Secret</strong>: You can generate this secret by "
 "creating a new Project in the <a href='https://cloud.google.com/"
 "console'>Google Developers Console</a>. A Client Secret typically looks "
 "something like this: sDNgX5_pr_5bly-frKmvp8jT"
 msgstr ""
-"<strong>Clé secrète Google</strong> : Vous pouvez générer cette chaîne "
-"secrète en créant un nouveau projet dans <a href='https://cloud.google.com/"
+"<strong>Clé secrète Google :</strong> Vous pouvez générer cette clef secrète "
+"en créant un nouveau projet dans <a href='https://cloud.google.com/"
 "console'>Google Developers Console</a>. Une clé client ressemble typiquement "
-"à cela : sDNgX5_pr_5bly-frKmvp8jT"
+"à cela : sDNgX5_pr_5bly-frKmvp8jT"
 
-#: authorizer.php:5256
+#: src/authorizer/class-admin-page.php:163
+msgid ""
+"Note: for increased security, you can leave this field blank and instead "
+"define this value either in wp-config.php via "
+"<code>define( 'AUTHORIZER_GOOGLE_CLIENT_SECRET', '...' );</code>, or you may "
+"fetch it from an external service like AWS Secrets Manager by hooking into "
+"the <code>authorizer_google_client_secret</code> filter. This will prevent "
+"it from being stored in plaintext in the WordPress database."
+msgstr ""
+"Note : pour une sécurité accrue, vous pouvez laisser ce champ vide et "
+"définir cette valeur soit dans wp-config.php via "
+"<code>define( 'AUTHORIZER_GOOGLE_CLIENT_SECRET', '...' );</code>, soit à "
+"partir d’un service externe comme AWS Secrets Manager via un point "
+"d’accroche dans le filtre <code>authorizer_google_client_secret</code>. Cela "
+"empêchera qu’il soit stocké en clair dans la base de données WordPress."
+
+#: src/authorizer/class-admin-page.php:169
+#: src/authorizer/class-options.php:1742 src/authorizer/class-options.php:1755
+msgid "Google"
+msgstr "Google"
+
+#: src/authorizer/class-admin-page.php:176
 msgid "If you enable CAS logins:"
-msgstr "Si vous activez la connexion CAS :"
+msgstr "Si vous activez l’authentification CAS :"
 
-#: authorizer.php:5258
+#: src/authorizer/class-admin-page.php:178
 msgid ""
 "<strong>CAS server hostname</strong>: Enter the hostname of the CAS server "
 "you authenticate against (e.g., authn.example.edu)."
 msgstr ""
-"<strong>Nom d'hôte du serveur CAS</strong> : Indiquez le nom d'hôte du "
-"serveur CAS pour l'authentification (ex. : authn.exemple.edu)."
+"<strong>Nom d’hôte du serveur CAS :</strong> Indiquez le nom d’hôte du "
+"serveur CAS pour l’authentification (ex. : authn.exemple.edu)."
 
-#: authorizer.php:5259
+#: src/authorizer/class-admin-page.php:179
 msgid ""
 "<strong>CAS server port</strong>: Enter the port on the CAS server to "
 "connect to (e.g., 443)."
 msgstr ""
-"<strong>Port du serveur CAS</strong>: Indiquez le port du serveur CAS (ex. : "
-"443)."
+"<strong>Port du serveur CAS :</strong> Indiquez le port du serveur CAS "
+"(ex. : 443)."
 
-#: authorizer.php:5260
+#: src/authorizer/class-admin-page.php:180
 msgid ""
 "<strong>CAS server path/context</strong>: Enter the path to the login "
 "endpoint on the CAS server (e.g., /cas)."
 msgstr ""
-"<strong>Chemin/contexte du serveur CAS</strong> : indiquez le chemin vers le "
-"dossier de connexion sur le serveur CAS (ex. : <code>/cas</code>)."
+"<strong>Chemin/contexte du serveur CAS :</strong> indiquez le chemin vers le "
+"point de terminaison pour la connexion sur le serveur CAS (ex. : /cas)."
 
-#: authorizer.php:5261
+#: src/authorizer/class-admin-page.php:181
+msgid ""
+"<strong>CAS server method</strong>: Select the method to use when setting "
+"the CAS config (e.g.,\"client\" or \"proxy\")"
+msgstr ""
+"<strong>Méthode du serveur CAS :</strong> Sélectionner la méthode à utiliser "
+"lors de la configuration CAS (ex : « client » ou « proxy »)"
+
+#: src/authorizer/class-admin-page.php:182
 msgid ""
 "<strong>CAS attribute containing first name</strong>: Enter the CAS "
 "attribute that has the user's first name. When this user first logs in, "
 "their WordPress account will have their first name retrieved from CAS and "
 "added to their WordPress profile."
 msgstr ""
-"<strong>Attribut CAS contenant le prénom</strong> : Indiquez l'attribut CAS "
-"qui correspond au prénom de l'utilisateur. Lorsque cet utilisateur se "
-"connectera pour la première fois, son compte WordPress retrouvera ainsi son "
-"prénom à partir de CAS et l'ajoutera à son profil."
+"<strong>Attribut CAS contenant le prénom :</strong> Indiquez l’attribut CAS "
+"qui correspond au prénom de l’utilisateur. Lorsque cet personne se "
+"connectera pour la première fois, son compte WordPress obtiendra son prénom "
+"à partir de CAS et l’ajoutera à son profil."
 
-#: authorizer.php:5262
+#: src/authorizer/class-admin-page.php:183
 msgid ""
 "<strong>CAS attribute containing last name</strong>: Enter the CAS attribute "
 "that has the user's last name. When this user first logs in, their WordPress "
 "account will have their last name retrieved from CAS and added to their "
 "WordPress profile."
 msgstr ""
-"<strong>Attribut CAS contenant le nom</strong> : Indiquez l'attribut CAS qui "
-"correspond au nom de l'utilisateur. Lorsque cet utilisateur se connectera "
-"pour la première fois, son compte WordPress retrouvera ainsi son nom à "
-"partir de CAS et l'ajoutera à son profil."
+"<strong>Attribut CAS contenant le nom :</strong> Indiquez l’attribut CAS qui "
+"correspond au nom de l’utilisateur/utilisatrice. Lorsque cette personne se "
+"connectera pour la première fois, son compte WordPress obtiendra son nom à "
+"partir de CAS et l’ajoutera à son profil."
 
-#: authorizer.php:5263
+#: src/authorizer/class-admin-page.php:184
 msgid ""
 "<strong>CAS attribute update</strong>: Select whether the first and last "
 "names retrieved from CAS should overwrite any value the user has entered in "
 "the first and last name fields in their WordPress profile. If this is not "
 "set, this only happens the first time they log in."
 msgstr ""
-"<strong>Mise à jour d'attribut CAS</strong> : indiquez si les prénoms et "
-"noms retrouvés dans CAS doivent remplacer toute valeur saisie par "
-"l'utilisateur dans les champs « Prénom » et « Nom » de son profil WordPress. "
-"Si cette option n'est pas sélectionnée, cela n'arrive que la première fois "
-"qu'il se connecte."
+"<strong>Mise à jour d’attribut CAS :</strong> indiquez si les prénom et nom "
+"obtenus via CAS doivent remplacer toute valeur saisie par l’utilisateur/"
+"utilisatrice dans les champs « Prénom » et « Nom » de son profil WordPress. "
+"Si cette option n’est pas sélectionnée, cela n’arrive qu’à la première "
+"connexion."
 
-#: authorizer.php:5265
+#: src/authorizer/class-admin-page.php:190
+#: src/authorizer/class-options.php:1743 src/authorizer/class-options.php:1756
+msgid "CAS"
+msgstr "CAS"
+
+#: src/authorizer/class-admin-page.php:197
 msgid "If you enable LDAP logins:"
-msgstr "Si vous activez la connexion LDAP :"
+msgstr "Si vous activez l’authentification LDAP :"
 
-#: authorizer.php:5267
+#: src/authorizer/class-admin-page.php:199
 msgid ""
 "<strong>LDAP Host</strong>: Enter the URL of the LDAP server you "
 "authenticate against."
 msgstr ""
-"<strong>Hôte LDAP</strong> : Indiquez l'URL du serveur LDAP pour "
-"l'authentification."
+"<strong>Hôte LDAP :</strong> Indiquez l’URL du serveur LDAP pour "
+"l’authentification."
 
-#: authorizer.php:5268
+#: src/authorizer/class-admin-page.php:200
 msgid ""
 "<strong>LDAP Port</strong>: Enter the port number that the LDAP server "
 "listens on."
 msgstr ""
-"<strong>Port LDAP</strong> : Indiquez le numéro de port écouté par le "
-"serveur LDAP."
+"<strong>Port LDAP :</strong> Indiquez le numéro de port d’écoute du serveur "
+"LDAP."
 
-#: authorizer.php:5269
+#: src/authorizer/class-admin-page.php:201
 msgid ""
 "<strong>LDAP Search Base</strong>: Enter the LDAP string that represents the "
 "search base, e.g., ou=people,dc=example,dc=edu"
 msgstr ""
-"<strong>Base de recherche LDAP</strong>: Indiquez la chaîne de caractères "
-"représentant la base de recherche LDAP, ex. : <code>ou=people,dc=example,"
-"dc=edu</code>"
+"<strong>Base de recherche LDAP :</strong> Indiquez la chaîne de caractères "
+"représentant la base de recherche LDAP, ex. : "
+"<code>ou=people,dc=example,dc=edu</code>"
 
-#: authorizer.php:5270
+#: src/authorizer/class-admin-page.php:202
+msgid ""
+"<strong>LDAP Search Filter</strong>: Enter the optional LDAP string that "
+"represents the search filter, e.g., "
+"(memberOf=cn=wp_users,ou=people,dc=example,dc=edu)"
+msgstr ""
+"<strong>Filtre de recherche LDAP :</strong> Indiquez la chaîne de caractères "
+"optionnelle correspondant au filtre de recherche LDAP, ex : "
+"(memberOf=cn=wp_users,ou=people,dc=example,dc=edu)"
+
+#: src/authorizer/class-admin-page.php:203
 msgid ""
 "<strong>LDAP attribute containing username</strong>: Enter the name of the "
 "LDAP attribute that contains the usernames used by those attempting to log "
 "in. The plugin will search on this attribute to find the cn to bind against "
 "for login attempts."
 msgstr ""
-"<strong>Attribut LDAP contenant le nom d'utilisateur</strong> : indiquez le "
-"nom de l'attribut LDAP contenant le nom d'utilisateur des personnes tentant "
-"de se connecter. Le plugin recherchera cet attribut afin de trouver le cn "
-"auquel il faudra le lier pour les tentatives de connexion."
+"<strong>Attribut LDAP contenant l’identifiant :</strong> indiquez le nom de "
+"l’attribut LDAP contenant l’identifiant des personnes tentant de se "
+"connecter. Le plugin recherchera cet attribut afin de trouver le cn auquel "
+"il faudra le lier pour les tentatives d’authentification."
 
-#: authorizer.php:5271
+#: src/authorizer/class-admin-page.php:204
 msgid ""
 "<strong>LDAP Directory User</strong>: Enter the name of the LDAP user that "
 "has permissions to browse the directory."
 msgstr ""
-"<strong>Utilisateur annuaire LDAP</strong> : Indiquez le nom de "
-"l'utilisateur LDAP qui a les permissions pour parcourir l'annuaire."
+"<strong>Utilisateur/Utilisatrice de l’annuaire LDAP :</strong> Indiquez le "
+"nom de l’utilisateur/utilisatrice LDAP qui a les permissions de lecture de "
+"l’annuaire."
 
-#: authorizer.php:5272
+#: src/authorizer/class-admin-page.php:204
+msgid ""
+"Note: for increased security, you can leave this field blank and instead "
+"define this value either in wp-config.php via "
+"<code>define( 'AUTHORIZER_LDAP_USER', '...' );</code>, or you may fetch it "
+"from an external service like AWS Secrets Manager by hooking into the "
+"<code>authorizer_ldap_user</code> filter. This will prevent it from being "
+"stored in plaintext in the WordPress database."
+msgstr ""
+"Note : pour une sécurité accrue, vous pouvez laisser ce champ vide et "
+"définir cette valeur soit dans le fichier wp-config.php via "
+"<code>define( 'AUTHORIZER_LDAP_USER', '...' );</code>, ou vous pouvez la "
+"récupérer à partir d’un service externe comme AWS Secrets Manager via un "
+"point d’accroche dans le filtre <code>authorizer_ldap_user</code>. Cela "
+"empêchera qu’il soit stocké en clair dans la base de données WordPress."
+
+#: src/authorizer/class-admin-page.php:205
 msgid ""
 "<strong>LDAP Directory User Password</strong>: Enter the password for the "
 "LDAP user that has permission to browse the directory."
 msgstr ""
-"<strong>Mot de passe de l'utilisateur d'annuaire  LDAP</strong> : Indiquez "
-"le mot de passe de l'utilisateur LDAP qui a les permissions pour parcourir "
-"l'annuaire."
+"<strong>Mot de passe de l’utilisateur/utilisatrice de l’annuaire LDAP :</"
+"strong> Indiquez le mot de passe de l’utilisateur/utilisatrice LDAP qui a "
+"les permissions de lecture de l’annuaire."
 
-#: authorizer.php:5273
+#: src/authorizer/class-admin-page.php:205
 msgid ""
-"<strong>Use TLS</strong>: Select whether all communication with the LDAP "
-"server should be performed over a TLS-secured connection."
+"Note: for increased security, you can leave this field blank and instead "
+"define this value either in wp-config.php via "
+"<code>define( 'AUTHORIZER_LDAP_PASSWORD', '...' );</code>, or you may fetch "
+"it from an external service like AWS Secrets Manager by hooking into the "
+"<code>authorizer_ldap_password</code> filter. This will prevent it from "
+"being stored in the WordPress database."
 msgstr ""
-"<strong>Utiliser TLS</strong>: Indiquez si toute communication avec le "
-"serveur LDAP devra passer par une connexion TLS sécurisée."
+"Note : pour une sécurité accrue, vous pouvez laisser ce champ vide et "
+"définir cette valeur soit dans wp-config.php via "
+"<code>define( 'AUTHORIZER_LDAP_PASSWORD', '...' );</code>, soit à partir "
+"d’un service externe comme AWS Secrets Manager via un point d’accroche dans "
+"le filtre <code>authorizer_ldap_password</code>. Cela empêchera qu’il soit "
+"stocké en clair dans la base de données WordPress."
 
-#: authorizer.php:5274
+#: src/authorizer/class-admin-page.php:206
+msgid ""
+"<strong>Use STARTTLS</strong>: Select whether unencrypted communication with "
+"the LDAP server should be upgraded to a TLS-secured connection using "
+"STARTTLS."
+msgstr ""
+"<strong>Utiliser STARTTLS :</strong> Indiquez si la communication non "
+"chiffrée avec le serveur LDAP devrait être transformée en connexion TLS  "
+"sécurisée en utilisant STARTTLS."
+
+#: src/authorizer/class-admin-page.php:207
 msgid ""
 "<strong>Custom lost password URL</strong>: The WordPress login page contains "
 "a link to recover a lost password. If you have external users who shouldn't "
@@ -1436,51 +809,56 @@ msgid ""
 "appropriate location to change the password on their external authentication "
 "service here."
 msgstr ""
-"<strong>URL personnalisée pour mot de passe oublié</strong>: La page de "
-"connexion WordPress contient un lien permettant de retrouver un mot de passe "
-"perdu. Si vous avez des utilisateurs externes qui ne devraient pas modifier "
-"le mot de passe sur leur compte  WordPress, renvoyez-les ici vers "
-"l'emplacement approprié pour la modification de mot de passe sur leur "
-"service d'authentification externe."
+"<strong>URL personnalisée pour mot de passe oublié :</strong> La page "
+"d’authentification WordPress contient un lien permettant de retrouver un mot "
+"de passe perdu. Si vous avez des utilisateurs/utilisatrices externes qui ne "
+"devraient pas modifier le mot de passe sur leur compte WordPress, renvoyez-"
+"les vers l’emplacement approprié pour la modification de mot de passe sur "
+"leur service d’authentification externe ici."
 
-#: authorizer.php:5275
+#: src/authorizer/class-admin-page.php:208
 msgid ""
 "<strong>LDAP attribute containing first name</strong>: Enter the LDAP "
 "attribute that has the user's first name. When this user first logs in, "
 "their WordPress account will have their first name retrieved from LDAP and "
 "added to their WordPress profile."
 msgstr ""
-"<strong>Attribut LDAP contenant le prénom</strong> : Indiquez l'attribut "
-"LDAP qui correspond au prénom de l'utilisateur. Lorsque cet utilisateur se "
-"connecte pour la première fois, son compte WordPress retrouvera ainsi son "
-"prénom à partir de LDAP et l'ajoutera à son profil."
+"<strong>Attribut LDAP contenant le prénom :</strong> Indiquez l’attribut "
+"LDAP qui correspond au prénom de l’utilisateur. Lorsque cette personne se "
+"connectera pour la première fois, son compte WordPress obtiendra son prénom "
+"à partir de LDAP et l’ajoutera à son profil."
 
-#: authorizer.php:5276
+#: src/authorizer/class-admin-page.php:209
 msgid ""
 "<strong>LDAP attribute containing last name</strong>: Enter the LDAP "
 "attribute that has the user's last name. When this user first logs in, their "
 "WordPress account will have their last name retrieved from LDAP and added to "
 "their WordPress profile."
 msgstr ""
-"<strong>Attribut LDAP contenant le nom</strong> : Indiquez l'attribut LDAP "
-"qui correspond au nom de l'utilisateur. Lorsque cet utilisateur se connecte "
-"pour la première fois, son compte WordPress retrouvera ainsi son nom à "
-"partir de LDAP et l'ajoutera à son profil."
+"<strong>Attribut LDAP contenant le nom :</strong> Indiquez l’attribut LDAP "
+"qui correspond au nom de l’utilisateur/utilisatrice. Lorsque cette personne "
+"se connectera pour la première fois, son compte WordPress obtiendra son nom "
+"à partir de LDAP et l’ajoutera à son profil."
 
-#: authorizer.php:5277
+#: src/authorizer/class-admin-page.php:210
 msgid ""
 "<strong>LDAP attribute update</strong>: Select whether the first and last "
 "names retrieved from LDAP should overwrite any value the user has entered in "
 "the first and last name fields in their WordPress profile. If this is not "
 "set, this only happens the first time they log in."
 msgstr ""
-"<strong>Mise à jour d'attribut LDAP</strong> : indiquez si les prénom et nom "
-"retrouvés à partir du LDAP doivent remplacer toute valeur saisie par "
-"l'utilisateur dans les champs « Prénom » et « Nom » de son profil WordPress. "
-"Si cette option n'est pas sélectionnée, cela n'arrive que la première fois "
-"qu'il se connecte."
+"<strong>Mise à jour d’attribut LDAP :</strong> indiquez si les prénom et nom "
+"obtenus à partir du LDAP doivent remplacer toute valeur saisie par "
+"l’utilisateur/utilisatrice dans les champs « Prénom » et « Nom » de son "
+"profil WordPress. Si cette option n’est pas sélectionnée, cela n’arrive qu’à "
+"la première connexion."
 
-#: authorizer.php:5290
+#: src/authorizer/class-admin-page.php:216
+#: src/authorizer/class-options.php:1744 src/authorizer/class-options.php:1757
+msgid "LDAP"
+msgstr "LDAP"
+
+#: src/authorizer/class-admin-page.php:223
 msgid ""
 "<strong>Limit invalid login attempts</strong>: Choose how soon (and for how "
 "long) to restrict access to individuals (or bots) making repeated invalid "
@@ -1488,48 +866,650 @@ msgid ""
 "after repeated invalid attempts; you may also set how much time must pass "
 "before the delays will be reset to normal."
 msgstr ""
-"<strong>Limiter les tentatives de connexion invalides</strong> : Indiquez à "
-"quel moment (et pour combien de temps) interdire l'accès à des individus (ou "
+"<strong>Limiter les tentatives de connexion invalides :</strong> Indiquez à "
+"quel moment (et pour combien de temps) interdire l’accès à des individus (ou "
 "des robots) effectuant des tentatives de connexion invalides répétées. Vous "
 "devriez, dans un premier, définir un délai court, puis un délai plus long "
 "après des tentatives invalides répétées. Vous pouvez également définir "
-"combien de temps doit s'écouler avant que les délais soient annulés."
+"combien de temps doit s’écouler avant que les délais soient remis à zéro."
 
-#: authorizer.php:5291
+#: src/authorizer/class-admin-page.php:224
 msgid ""
 "<strong>Hide WordPress Logins</strong>: If you want to hide the WordPress "
 "username and password fields and the Log In button on the wp-login screen, "
 "enable this option. Note: You can always access the WordPress logins by "
 "adding external=wordpress to the wp-login URL, like so:"
 msgstr ""
-"<strong>Masquer les champs de connexion WordPress</strong> : Si vous "
-"souhaitez masquer le nom d'utilisateur et le mot de passe WordPress et le "
-"bouton de connexion sur l'écran wp-login, sélectionnez cette option. "
-"Remarque : vous pouvez toujours accéder aux champs de connexion WordPress en "
-"ajoutant <code>external=wordpress</code> à l'URL <code>wp-login.php</code>, "
-"ainsi :"
+"<strong>Masquer l’authentification WordPress :</strong> Si vous souhaitez "
+"masquer les champs identifiant et le mot de passe WordPress et le bouton de "
+"connexion sur l’écran wp-login, sélectionnez cette option. Note : vous "
+"pouvez toujours accéder aux champs d’authentification WordPress en ajoutant "
+"<code>external=wordpress</code> à l’URL <code>wp-login.php</code>, de cette "
+"façon :"
 
-#: authorizer.php:5292
+#: src/authorizer/class-admin-page.php:225
+msgid ""
+"<strong>Disable WordPress Logins</strong>: If you want to prevent users from "
+"logging in with their WordPress passwords and instead only allow logins from "
+"external services, enable this option. Note: enabling this will also hide "
+"WordPress logins unless the LDAP external service is enabled."
+msgstr ""
+"<strong>Désactiver l’authentification WordPress :</strong> si vous souhaitez "
+"empêcher les utilisateurs/utilisatrices de se connecter avec leur "
+"identifiant WordPress et autoriser uniquement les connexions à partir de "
+"services externes, activez cette option. Note : l’activation de cette option "
+"masquera également l’authentification WordPress, sauf si le service externe "
+"LDAP est activé."
+
+#: src/authorizer/class-admin-page.php:226
 msgid ""
 "<strong>Custom WordPress login branding</strong>: If you'd like to use "
 "custom branding on the WordPress login page, select that here. You will need "
-"to use the `authorizer_add_branding_option` filter in your theme to add it. "
-"You can see an example theme that implements this filter in the plugin "
-"directory under sample-theme-add-branding."
+"to use the <code>authorizer_add_branding_option</code> filter in your theme "
+"to add it. You can see an example theme that implements this filter in the "
+"plugin directory under sample-theme-add-branding."
 msgstr ""
-"<strong>Style personnalisé du formulaire de conexion WordPress</strong> : si "
-"vous souhaitez modifier le style de la page de connexion WordPress, veuillez "
-"sélectionner cela ici. Vous devrez utiliser le filtre "
-"<code>authorizer_add_branding_option</code>dans votre thème. Vous pouvez "
-"découvrir un exemple qui implémente ce filtre dans le dossier <code>/ sample-"
-"theme-add-branding/</code> situé dans le dossier d'installation du plugin "
-"<code>/wp-content/plugins/authorizer/</code>."
+"<strong>Habillage personnalisé du formulaire d’authentification WordPress :</"
+"strong> si vous souhaitez modifier l’habillage de la page d’authentification "
+"WordPress, veuillez sélectionner cela ici. Vous devrez utiliser le filtre "
+"<code>authorizer_add_branding_option</code> dans votre thème pour l’ajouter. "
+"Vous pouvez voir un exemple qui implémente ce filtre dans le dossier sample-"
+"theme-add-branding du plugin."
 
-#: authorizer.php:5338
+#: src/authorizer/class-admin-page.php:226
+#: src/authorizer/options/class-advanced.php:216
+msgid ""
+"Note: you can leave this field blank and instead define this value either in "
+"wp-config.php via <code>define( 'AUTHORIZER_ADVANCED_BRANDING', '...' );</"
+"code>, or you may set it in the <code>authorizer_advanced_branding</code> "
+"filter."
+msgstr ""
+"Note : vous pouvez laisser ce champ vide et définir cette valeur soit dans "
+"wp-config.php via <code>define( 'AUTHORIZER_ADVANCED_BRANDING', '...' );</"
+"code>, soit dans le filtre <code>authorizer_advanced_branding</code>."
+
+#: src/authorizer/class-admin-page.php:231
+#: src/authorizer/class-options.php:1745 src/authorizer/class-options.php:1758
+msgid "Advanced"
+msgstr "Avancés"
+
+#: src/authorizer/class-admin-page.php:308
+msgid "Can't reach CAS server. Please provide"
+msgstr "Connexion impossible au serveur CAS. Veuillez fournir"
+
+#: src/authorizer/class-admin-page.php:308
+msgid "accurate CAS settings"
+msgstr "paramètres CAS corrects"
+
+#: src/authorizer/class-admin-page.php:308
+msgid "if you intend to use it."
+msgstr "si vous souhaitez l’utiliser."
+
+#: src/authorizer/class-admin-page.php:392
+msgid "Warning: a configured OIDC server does not require verified emails."
+msgstr ""
+"Attention : un serveur OIDC paramétré ne nécessite pas la vérification par "
+"courrier électronique."
+
+#: src/authorizer/class-admin-page.php:392
+#: src/authorizer/class-admin-page.php:460
+msgid ""
+"Email verification will be automatically performed unless explicitly "
+"disabled with the \"Skip email verification\" option."
+msgstr ""
+"La vérification par courrier électronique sera faite automatiquement sauf la "
+"fonction a été désactivée explicitement via l’option « Passer la "
+"vérification de l’adresse électronique »."
+
+#: src/authorizer/class-admin-page.php:393
+msgid ""
+"Email verification consists of a one-time email verification performed by "
+"clicking a link in an email sent to them from this WordPress server after a "
+"successful OIDC sign-in."
+msgstr ""
+"Si coché, les utilisateurs/utilisatrices doivent effectuer une vérification "
+"unique en cliquant sur le lien d’un courrier électronique envoyé par cette "
+"plateforme WordPress après une connexion OIDC réussie."
+
+#: src/authorizer/class-admin-page.php:396
+msgid "Review OIDC Server"
+msgstr "Vérifier la configuration du serveur OIDC"
+
+#: src/authorizer/class-admin-page.php:460
+msgid ""
+"Warning: a configured OAuth2 (generic) server does not require verified "
+"emails."
+msgstr ""
+"Attention : un serveur OAuth2 (générique) paramétré ne nécessite pas la "
+"vérification par courrier électronique."
+
+#: src/authorizer/class-admin-page.php:461
+msgid ""
+"Email verification consists of a one-time email verification performed by "
+"clicking a link in an email sent to them from this WordPress server after a "
+"successful OAuth2 sign-in."
+msgstr ""
+"Si coché, les utilisateurs/utilisatrices doivent effectuer une vérification "
+"unique en cliquant sur le lien d’un courrier électronique envoyé par cette "
+"plateforme WordPress après une connexion OAuth2 réussie."
+
+#: src/authorizer/class-admin-page.php:464
+#: src/authorizer/class-admin-page.php:508
+msgid "Review OAuth2 Server"
+msgstr "Vérifier la configuration du serveur OAuth2"
+
+#: src/authorizer/class-admin-page.php:505
+msgid ""
+"Warning: a configured OAuth2 Azure server does not have any Tenant ID "
+"restrictions."
+msgstr ""
+"Attention : un serveur OAuth2 Azure paramétré n’a aucune restrictions d’ID "
+"de locataire."
+
+#: src/authorizer/class-admin-page.php:505
+msgid ""
+"Email verification will be automatically performed and cannot be disabled."
+msgstr ""
+"La vérification par courrier électronique sera faite automatiquement et ne "
+"peut pas être désactivée."
+
+#: src/authorizer/class-admin-page.php:505
+#: src/authorizer/options/external/class-oauth2.php:355
+#: src/authorizer/options/external/class-oauth2.php:562
+msgid "More Info"
+msgstr "Plus d’information"
+
+#: src/authorizer/class-admin-page.php:541
+#: src/authorizer/class-dashboard-widget.php:70
+msgid "Settings"
+msgstr "Paramètres"
+
+#: src/authorizer/class-admin-page.php:556
+msgid "Network Settings"
+msgstr "Paramètres réseau"
+
+#: src/authorizer/class-admin-page.php:605
+msgid "Who can log into the site?"
+msgstr "Qui peut se connecter au site ?"
+
+#: src/authorizer/class-admin-page.php:612
+msgid "Which users should receive email notifications about pending users?"
+msgstr ""
+"Quels utilisateurs doivent recevoir les notifications par courrier "
+"électronique concernant les utilisateurs/utilisatrices en attente ?"
+
+#: src/authorizer/class-admin-page.php:619
+msgid "Which role should receive email notifications about pending users?"
+msgstr ""
+"Quel rôle devra recevoir les notifications concernant les utilisateurs/"
+"utilisatrices en attente ?"
+
+#: src/authorizer/class-admin-page.php:626
+msgid "What message should pending users see after attempting to log in?"
+msgstr ""
+"Quel message devra s’afficher aux utilisateurs/utilisatrices en attente de "
+"validation qui tentent de se connecter ?"
+
+#: src/authorizer/class-admin-page.php:633
+msgid "What message should blocked users see after attempting to log in?"
+msgstr ""
+"Quel message devra s’afficher aux utilisateurs/utilisatrices bloqués après "
+"une tentative d’authentification ?"
+
+#: src/authorizer/class-admin-page.php:640
+msgid "Send welcome email to new approved users?"
+msgstr ""
+"Envoyer un message de bienvenue pour les utilisateurs/utilisatrices "
+"approuvés ?"
+
+#: src/authorizer/class-admin-page.php:647
+msgid "Welcome email subject"
+msgstr "Objet du message de bienvenue"
+
+#: src/authorizer/class-admin-page.php:654
+msgid "Welcome email body"
+msgstr "Corps du message de bienvenue"
+
+#: src/authorizer/class-admin-page.php:669
+msgid "Who can view the site?"
+msgstr "Qui peut voir le site ?"
+
+#: src/authorizer/class-admin-page.php:676
+msgid "What pages (if any) should be available to everyone?"
+msgstr "Quelles pages (s’il y en a) devraient être disponibles pour tous ?"
+
+#: src/authorizer/class-admin-page.php:683
+msgid "What happens to people without access when they visit a private page?"
+msgstr ""
+"Qu’arrive-t-il aux personnes sans accès lorsqu’elles visitent une page "
+"privée ?"
+
+#: src/authorizer/class-admin-page.php:690
+msgid "What happens to people without access when they visit a public page?"
+msgstr ""
+"Qu’arrive-t-il aux personnes sans accès lorsqu’elles visitent une page "
+"publique ?"
+
+#: src/authorizer/class-admin-page.php:697
+msgid "What message should people without access see?"
+msgstr "Quel message devra s’afficher pour les personnes sans accès ?"
+
+#: src/authorizer/class-admin-page.php:712
+#: src/authorizer/class-admin-page.php:1627
+msgid "Default role for new users"
+msgstr "Rôle par défaut pour les nouveaux utilisateurs/utilisatrices"
+
+#: src/authorizer/class-admin-page.php:719
+#: src/authorizer/class-admin-page.php:1631
+msgid "OAuth2 Logins"
+msgstr "Identifiants OAuth2"
+
+#: src/authorizer/class-admin-page.php:726
+#: src/authorizer/class-admin-page.php:1635
+msgid "OIDC Logins"
+msgstr "Identifiants OIDC"
+
+#: src/authorizer/class-admin-page.php:733
+#: src/authorizer/class-admin-page.php:1639
+msgid "Google Logins"
+msgstr "Identifiants Google"
+
+#: src/authorizer/class-admin-page.php:740
+#: src/authorizer/class-admin-page.php:1643
+msgid "CAS Logins"
+msgstr "Identifiants CAS"
+
+#: src/authorizer/class-admin-page.php:747
+#: src/authorizer/class-admin-page.php:1647
+msgid "LDAP Logins"
+msgstr "Identifiants LDAP"
+
+#: src/authorizer/class-admin-page.php:762
+#: src/authorizer/class-admin-page.php:1655
+msgid "OAuth2 server(s)"
+msgstr "Serveur(s) OAuth2"
+
+#: src/authorizer/class-admin-page.php:770
+#: src/authorizer/class-admin-page.php:1660
+msgid "OAuth2 automatic login"
+msgstr "Connexion OAuth2 automatique"
+
+#: src/authorizer/class-admin-page.php:784
+msgid "Provider"
+msgstr "Fournisseur"
+
+#: src/authorizer/class-admin-page.php:796
+#: src/authorizer/class-admin-page.php:987
+#: src/authorizer/class-admin-page.php:1887
+msgid "Custom label"
+msgstr "Libellé personnalisé"
+
+#: src/authorizer/class-admin-page.php:806
+#: src/authorizer/class-admin-page.php:1008
+#: src/authorizer/class-admin-page.php:1697
+#: src/authorizer/class-admin-page.php:1909
+msgid "Client ID"
+msgstr "ID client"
+
+#: src/authorizer/class-admin-page.php:816
+#: src/authorizer/class-admin-page.php:1018
+#: src/authorizer/class-admin-page.php:1708
+#: src/authorizer/class-admin-page.php:1920
+msgid "Client Secret"
+msgstr "Clef secrète client"
+
+#: src/authorizer/class-admin-page.php:826
+#: src/authorizer/class-admin-page.php:1719
+msgid "Tenant ID"
+msgstr "ID de locataire"
+
+#: src/authorizer/class-admin-page.php:836
+#: src/authorizer/class-admin-page.php:1730
+msgid "OAuth2 Hosted Domain"
+msgstr "Domaine OAuth2 hébergé"
+
+#: src/authorizer/class-admin-page.php:846
+#: src/authorizer/class-admin-page.php:1741
+msgid "Authorization URL"
+msgstr "URL d’autorisation"
+
+#: src/authorizer/class-admin-page.php:856
+#: src/authorizer/class-admin-page.php:1752
+msgid "Access Token URL"
+msgstr "URL du jeton d’accès"
+
+#: src/authorizer/class-admin-page.php:866
+#: src/authorizer/class-admin-page.php:1763
+msgid "Resource Owner URL"
+msgstr "URL du propriétaire de la ressource (Resource Owner)"
+
+#: src/authorizer/class-admin-page.php:876
+#: src/authorizer/class-admin-page.php:1068
+#: src/authorizer/class-admin-page.php:1774
+#: src/authorizer/class-admin-page.php:1975
+msgid "Attribute containing username"
+msgstr "Attribut contenant l’identifiant"
+
+#: src/authorizer/class-admin-page.php:886
+#: src/authorizer/class-admin-page.php:1078
+#: src/authorizer/class-admin-page.php:1785
+#: src/authorizer/class-admin-page.php:1986
+msgid "Attribute containing email"
+msgstr "Attribut contenant l’adresse électronique"
+
+#: src/authorizer/class-admin-page.php:896
+#: src/authorizer/class-admin-page.php:1088
+#: src/authorizer/class-admin-page.php:1796
+#: src/authorizer/class-admin-page.php:1997
+msgid "Attribute containing first name"
+msgstr "Attribut contenant le prénom"
+
+#: src/authorizer/class-admin-page.php:906
+#: src/authorizer/class-admin-page.php:1098
+#: src/authorizer/class-admin-page.php:1807
+#: src/authorizer/class-admin-page.php:2008
+msgid "Attribute containing last name"
+msgstr "Attribut contenant le nom de famille"
+
+#: src/authorizer/class-admin-page.php:916
+#: src/authorizer/class-admin-page.php:1108
+#: src/authorizer/class-admin-page.php:1818
+#: src/authorizer/class-admin-page.php:2019
+msgid "Name attribute update"
+msgstr "Mise à jour des champs nom et prénom"
+
+#: src/authorizer/class-admin-page.php:926
+#: src/authorizer/class-admin-page.php:1128
+#: src/authorizer/class-admin-page.php:1829
+#: src/authorizer/class-admin-page.php:2041
+msgid "Require verified email"
+msgstr "Exiger une adresse électronique vérifiée"
+
+#: src/authorizer/class-admin-page.php:936
+#: src/authorizer/class-admin-page.php:1138
+#: src/authorizer/class-admin-page.php:1840
+#: src/authorizer/class-admin-page.php:2052
+msgid "Skip email verification"
+msgstr "Passer la vérification de l’adresse électronique"
+
+#: src/authorizer/class-admin-page.php:946
+#: src/authorizer/class-admin-page.php:1851
+msgid "OAuth2 users linked by username"
+msgstr "Utilisateurs/Utilisatrices OAuth2 liés via leur identifiant"
+
+#: src/authorizer/class-admin-page.php:965
+#: src/authorizer/class-admin-page.php:1867
+msgid "OIDC server(s)"
+msgstr "Serveur(s) OIDC"
+
+#: src/authorizer/class-admin-page.php:973
+#: src/authorizer/class-admin-page.php:1872
+msgid "OIDC automatic login"
+msgstr "Connexion OIDC automatique"
+
+#: src/authorizer/class-admin-page.php:998
+#: src/authorizer/class-admin-page.php:1898
+msgid "Issuer URL"
+msgstr "URL de l’émetteur"
+
+#: src/authorizer/class-admin-page.php:1028
+#: src/authorizer/class-admin-page.php:1931
+msgid "Scopes"
+msgstr "Scopes"
+
+#: src/authorizer/class-admin-page.php:1038
+#: src/authorizer/class-admin-page.php:1942
+msgid "Prompt parameter"
+msgstr "Paramètre prompt"
+
+#: src/authorizer/class-admin-page.php:1048
+#: src/authorizer/class-admin-page.php:1953
+msgid "Login hint parameter"
+msgstr "Paramètre d’aide à la connexion"
+
+#: src/authorizer/class-admin-page.php:1058
+#: src/authorizer/class-admin-page.php:1964
+msgid "Max age parameter"
+msgstr "Paramètre d’âge maximal"
+
+#: src/authorizer/class-admin-page.php:1118
+#: src/authorizer/class-admin-page.php:2030
+msgid "Force auth method"
+msgstr "Forcer la méthode d’authentification"
+
+#: src/authorizer/class-admin-page.php:1148
+#: src/authorizer/class-admin-page.php:2063
+msgid "OIDC users linked by username"
+msgstr "Utilisateurs/Utilisatrices OIDC liés via leur identifiant"
+
+#: src/authorizer/class-admin-page.php:1158
+#: src/authorizer/class-admin-page.php:2074
+msgid "OIDC Hosted Domain"
+msgstr "Domaine OIDC hébergé"
+
+#: src/authorizer/class-admin-page.php:1177
+#: src/authorizer/class-admin-page.php:2090
+msgid "Google Client ID"
+msgstr "ID client Google"
+
+#: src/authorizer/class-admin-page.php:1184
+#: src/authorizer/class-admin-page.php:2094
+msgid "Google Client Secret"
+msgstr "Clef secrète client Google"
+
+#: src/authorizer/class-admin-page.php:1191
+#: src/authorizer/class-admin-page.php:2098
+msgid "Google Hosted Domain"
+msgstr "Domaine hébergé par Google"
+
+#: src/authorizer/class-admin-page.php:1206
+#: src/authorizer/class-admin-page.php:2106
+msgid "CAS server(s)"
+msgstr "Serveur(s) CAS"
+
+#: src/authorizer/class-admin-page.php:1214
+#: src/authorizer/class-admin-page.php:2111
+msgid "CAS automatic login"
+msgstr "Connexion CAS automatique"
+
+#: src/authorizer/class-admin-page.php:1228
+msgid "CAS custom label"
+msgstr "Libellé personnalisé CAS"
+
+#: src/authorizer/class-admin-page.php:1239
+#: src/authorizer/class-admin-page.php:2137
+msgid "CAS server hostname"
+msgstr "Nom d’hôte du serveur CAS"
+
+#: src/authorizer/class-admin-page.php:1249
+#: src/authorizer/class-admin-page.php:2148
+msgid "CAS server port"
+msgstr "Port du serveur CAS"
+
+#: src/authorizer/class-admin-page.php:1259
+#: src/authorizer/class-admin-page.php:2159
+msgid "CAS server path/context"
+msgstr "Chemin / contexte du serveur CAS"
+
+#: src/authorizer/class-admin-page.php:1269
+#: src/authorizer/class-admin-page.php:2170
+msgid "CAS server method"
+msgstr "Méthode du serveur CAS"
+
+#: src/authorizer/class-admin-page.php:1279
+#: src/authorizer/class-admin-page.php:2181
+msgid "CAS server protocol"
+msgstr "Protocole du serveur CAS"
+
+#: src/authorizer/class-admin-page.php:1289
+msgid "CAS attribute containing email address"
+msgstr "Attribut CAS contenant l’adresse électronique"
+
+#: src/authorizer/class-admin-page.php:1299
+#: src/authorizer/class-admin-page.php:2203
+msgid "CAS attribute containing first name"
+msgstr "Attribut CAS contenant le prénom"
+
+#: src/authorizer/class-admin-page.php:1309
+#: src/authorizer/class-admin-page.php:2214
+msgid "CAS attribute containing last name"
+msgstr "Attribut CAS contenant le nom"
+
+#: src/authorizer/class-admin-page.php:1319
+#: src/authorizer/class-admin-page.php:2225
+msgid "CAS attribute update"
+msgstr "Mise à jour des attributs CAS"
+
+#: src/authorizer/class-admin-page.php:1329
+#: src/authorizer/class-admin-page.php:2236
+msgid "CAS users linked by username"
+msgstr "Utilisateurs/Utilisatrices CAS liés via leur identifiant"
+
+#: src/authorizer/class-admin-page.php:1348
+#: src/authorizer/class-admin-page.php:2252
+msgid "LDAP Host"
+msgstr "Hôte LDAP"
+
+#: src/authorizer/class-admin-page.php:1355
+#: src/authorizer/class-admin-page.php:2256
+msgid "LDAP Port"
+msgstr "Port LDAP"
+
+#: src/authorizer/class-admin-page.php:1362
+#: src/authorizer/class-admin-page.php:2260
+#: src/authorizer/options/external/class-ldap.php:107
+msgid "Use STARTTLS"
+msgstr "Utiliser STARTTLS"
+
+#: src/authorizer/class-admin-page.php:1369
+#: src/authorizer/class-admin-page.php:2264
+msgid "LDAP Search Base"
+msgstr "Base de recherche LDAP"
+
+#: src/authorizer/class-admin-page.php:1376
+#: src/authorizer/class-admin-page.php:2268
+msgid "LDAP Search Filter"
+msgstr "Filtre de recherche LDAP"
+
+#: src/authorizer/class-admin-page.php:1383
+#: src/authorizer/class-admin-page.php:2272
+msgid "LDAP attribute containing username"
+msgstr "Attribut LDAP contenant l’identifiant"
+
+#: src/authorizer/class-admin-page.php:1390
+msgid "LDAP attribute containing email address"
+msgstr "Attribut LDAP contenant l’adresse électronique"
+
+#: src/authorizer/class-admin-page.php:1397
+#: src/authorizer/class-admin-page.php:2280
+msgid "LDAP Directory User"
+msgstr "Utilisateur/Utilisatrice d’annuaire LDAP"
+
+#: src/authorizer/class-admin-page.php:1404
+#: src/authorizer/class-admin-page.php:2284
+msgid "LDAP Directory User Password"
+msgstr "Mot de passe de l’utilisateur/utilisatrice de l’annuaire LDAP"
+
+#: src/authorizer/class-admin-page.php:1411
+#: src/authorizer/class-admin-page.php:2288
+msgid "Custom lost password URL"
+msgstr "URL personnalisée pour mot de passe perdu"
+
+#: src/authorizer/class-admin-page.php:1418
+#: src/authorizer/class-admin-page.php:2292
+msgid "LDAP attribute containing first name"
+msgstr "Attribut LDAP contenant le prénom"
+
+#: src/authorizer/class-admin-page.php:1425
+#: src/authorizer/class-admin-page.php:2296
+msgid "LDAP attribute containing last name"
+msgstr "Attribut LDAP contenant le nom"
+
+#: src/authorizer/class-admin-page.php:1432
+#: src/authorizer/class-admin-page.php:2300
+msgid "LDAP attribute update"
+msgstr "Mise à jour des attributs LDAP"
+
+#: src/authorizer/class-admin-page.php:1439
+#: src/authorizer/class-admin-page.php:2304
+msgid "LDAP test connection"
+msgstr "Connexion de test LDAP"
+
+#: src/authorizer/class-admin-page.php:1454
+#: src/authorizer/class-admin-page.php:2312
+msgid "Limit invalid login attempts"
+msgstr "Limiter les tentatives de connexion invalides"
+
+#: src/authorizer/class-admin-page.php:1461
+msgid "Hide WordPress Login"
+msgstr "Masquer l’authentification WordPress"
+
+#: src/authorizer/class-admin-page.php:1468
+#: src/authorizer/class-admin-page.php:2320
+#: src/authorizer/options/class-advanced.php:105
+msgid "Disable WordPress Logins"
+msgstr "Désactiver l’authentification WordPress"
+
+#: src/authorizer/class-admin-page.php:1475
+#: src/authorizer/class-admin-page.php:2324
+msgid "Bypass Usernames"
+msgstr "Court-circuiter pour certains identifiants"
+
+#: src/authorizer/class-admin-page.php:1482
+msgid "Custom WordPress login branding"
+msgstr "Style personnalisé pour l’authentification"
+
+#: src/authorizer/class-admin-page.php:1489
+msgid "Authorizer admin menu item location"
+msgstr "Emplacement de l’élément de menu d’administration Authorizer"
+
+#: src/authorizer/class-admin-page.php:1496
+msgid "Show custom usermeta in user list"
+msgstr ""
+"Afficher des « usermeta » personnalisés dans la liste des utilisateurs/"
+"utilisatrices"
+
+#: src/authorizer/class-admin-page.php:1503
+#: src/authorizer/class-admin-page.php:2328
+msgid "Number of users per page"
+msgstr "Nombre d’utilisateurs/utilisatrices par page"
+
+#: src/authorizer/class-admin-page.php:1510
+#: src/authorizer/class-admin-page.php:2332
+msgid "Approved users sort method"
+msgstr "Tri des utilisateurs/utilisatrices approuvés"
+
+#: src/authorizer/class-admin-page.php:1517
+#: src/authorizer/class-admin-page.php:2336
+msgid "Approved users sort order"
+msgstr "Ordre de tri des utilisateurs/utilisatrices approuvés"
+
+#: src/authorizer/class-admin-page.php:1524
+#: src/authorizer/class-admin-page.php:2340
+msgid "Show usernames in approved users list"
+msgstr ""
+"Afficher les identifiants dans la liste des utilisateurs/utilisatrices "
+"approuvés"
+
+#: src/authorizer/class-admin-page.php:1531
+msgid "Show dashboard widget to admin users"
+msgstr "Afficher le widget du tableau de bord pour les administrateurs"
+
+#: src/authorizer/class-admin-page.php:1540
+msgid "Override multisite options"
+msgstr "Remplacer les options multi-site"
+
+#: src/authorizer/class-admin-page.php:1555
+#: src/authorizer/class-admin-page.php:1592
+#: src/authorizer/class-dashboard-widget.php:34
+msgid "Authorizer Settings"
+msgstr "Paramètres d’Authorizer"
+
+#: src/authorizer/class-admin-page.php:1575
 msgid "You do not have sufficient permissions to access this page."
-msgstr "Vous n'avez pas l'autorisation d'accéder à cette page."
+msgstr "Vous n’avez pas de permissions suffisantes pour accéder à cette page."
 
-#: authorizer.php:5344
+#: src/authorizer/class-admin-page.php:1593
 msgid ""
 "Most <strong>Authorizer</strong> settings are set in the individual sites, "
 "but you can specify a few options here that apply to <strong>all sites in "
@@ -1537,161 +1517,1880 @@ msgid ""
 "individual sites."
 msgstr ""
 "La plupart des paramètres <strong>Authorizer</strong> sont définis dans les "
-"sites individuels mais vous pouvez spécifier ici quelques options qui "
-"s'appliqueront à <strong>tous les sites du réseau</strong>. Ces paramètres "
-"remplaceront les paramètres définis dans les sites individuels."
+"sites individuels, mais vous pouvez spécifier ici quelques options qui "
+"s’appliqueront à <strong>tous les sites du réseau</strong>. Ces paramètres "
+"remplaceront ceux définis dans les sites individuels."
 
-#: authorizer.php:5346
+#: src/authorizer/class-admin-page.php:1595
 msgid "Override individual site settings with the settings below"
 msgstr ""
 "Remplacer les paramètres de site individuel par les paramètres ci-dessous"
 
-#: authorizer.php:5357
+#: src/authorizer/class-admin-page.php:1596
+msgid ""
+"Prevent site administrators from overriding any multisite settings defined "
+"here (via Authorizer > Advanced > Override multisite options)"
+msgstr ""
+"Empêche les administrateurs de site de surcharger les paramètres définis ici "
+"(via Authorizer > Avancés > Remplacer les options multi-site)"
+
+#: src/authorizer/class-admin-page.php:1607
 msgid "Manage who has access to all sites in the network."
 msgstr "Gérer qui peut accéder à tous les sites dans le réseau."
 
-#: authorizer.php:5361
+#: src/authorizer/class-admin-page.php:1611
 msgid "Who can log in to sites in this network?"
 msgstr "Qui peut se connecter aux sites dans ce réseau ?"
 
-#: authorizer.php:5365
+#: src/authorizer/class-admin-page.php:1615
 msgid "Who can view sites in this network?"
 msgstr "Qui peut voir les sites dans ce réseau ?"
 
-#: authorizer.php:5369
+#: src/authorizer/class-admin-page.php:1619
 msgid "Approved Users (All Sites)"
-msgstr "Utilisateurs approuvés (tous les sites)"
+msgstr "Utilisateurs/Utilisatrices approuvés (tous les sites)"
 
-#: authorizer.php:5369
+#: src/authorizer/class-admin-page.php:1619
 msgid ""
 "Note: these users will <strong>not</strong> receive welcome emails when "
 "approved. Only users approved from individual sites can receive these "
 "messages."
 msgstr ""
-"Remarque : ces utilisateurs <strong>ne</strong> seront <strong>pas</strong> "
-"destinataires du courriel de bienvenue lors de l'approbation. Seuls les "
-"utilisateurs approuvés des sites individuels peuvent obtenir ces messages."
+"Note : ces utilisateurs/utilisatrices <strong>ne</strong> recevront "
+"<strong>pas</strong> de courrier électronique de bienvenue lors de "
+"l’approbation. Seuls les utilisateurs/utilisatrices approuvés à partir de "
+"site individuel peuvent recevoir ces messages."
 
-#: authorizer.php:5401
+#: src/authorizer/class-admin-page.php:1675
+msgid "OAuth2 Provider"
+msgstr "Fournisseur OAuth2"
+
+#: src/authorizer/class-admin-page.php:1686
+msgid "Custom Label"
+msgstr "Libellé personnalisé"
+
+#: src/authorizer/class-admin-page.php:2126
 msgid "CAS Custom Label"
 msgstr "Libellé personnalisé CAS"
 
-#: authorizer.php:5417
-msgid "CAS server version"
-msgstr "Version du serveur CAS"
-
-#: authorizer.php:5421
+#: src/authorizer/class-admin-page.php:2192
 msgid "CAS attribute containing email"
-msgstr "Attribut CAS contenant le courriel"
+msgstr "Attribut CAS contenant l’adresse électronique"
 
-#: authorizer.php:5465
+#: src/authorizer/class-admin-page.php:2276
 msgid "LDAP attribute containing email"
-msgstr "Attribut LDAP contenant le courriel"
+msgstr "Attribut LDAP contenant l’adresse électronique"
 
-#: authorizer.php:6301
-msgid "This setting is overridden by a"
-msgstr "Ce paramètre est remplacé par une"
+#: src/authorizer/class-admin-page.php:2316
+#: src/authorizer/options/class-advanced.php:85
+msgid "Hide WordPress Logins"
+msgstr "Masquer l’authentification WordPress"
 
-#: authorizer.php:6301
-msgid "multisite option"
-msgstr "option multisite"
+#: src/authorizer/class-admin-page.php:2344
+#: src/authorizer/options/class-advanced.php:436
+msgid "Show Dashboard Widget"
+msgstr "Afficher le widget du tableau de bord"
 
-#: authorizer.php:7174
+#: src/authorizer/class-admin-page.php:2351
+#: src/authorizer/class-admin-page.php:2432
+msgid "Save Changes"
+msgstr "Enregistrer les modifications"
+
+#: src/authorizer/class-admin-page.php:2425
+msgid "Saved"
+msgstr "Enregistré"
+
+#: src/authorizer/class-admin-page.php:2426
+msgid "Duplicate"
+msgstr "Dupliquer"
+
+#: src/authorizer/class-admin-page.php:2427
+msgid "Failed"
+msgstr "Échoué"
+
+#: src/authorizer/class-admin-page.php:2428
+msgid "Local WordPress user"
+msgstr "Utilisateur/Utilisatrice local WordPress"
+
+#: src/authorizer/class-admin-page.php:2429
+#: src/authorizer/options/class-access-lists.php:563
+msgid "Block/Ban user"
+msgstr "Bloquer / bannir l’utilisateur/utilisatrice"
+
+#: src/authorizer/class-admin-page.php:2430
+#: src/authorizer/options/class-access-lists.php:89
+#: src/authorizer/options/class-access-lists.php:281
+#: src/authorizer/options/class-access-lists.php:558
+#: src/authorizer/options/class-access-lists.php:564
+msgid "Remove user"
+msgstr "Supprimer l’utilisateur/utilisatrice"
+
+#: src/authorizer/class-admin-page.php:2431
+msgid "No users in"
+msgstr "Aucun utilisateur/utilisatrice dans"
+
+#: src/authorizer/class-admin-page.php:2433
+msgid "Private Pages"
+msgstr "Pages privées"
+
+#: src/authorizer/class-admin-page.php:2434
+msgid "Public Pages"
+msgstr "Pages publiques"
+
+#: src/authorizer/class-admin-page.php:2435
+#: src/authorizer/options/class-access-lists.php:337
+msgid "First page"
+msgstr "Première page"
+
+#: src/authorizer/class-admin-page.php:2436
+#: src/authorizer/options/class-access-lists.php:348
+msgid "Previous page"
+msgstr "Page précédente"
+
+#: src/authorizer/class-admin-page.php:2437
+#: src/authorizer/options/class-access-lists.php:375
+msgid "Next page"
+msgstr "Page suivante"
+
+#: src/authorizer/class-admin-page.php:2438
+#: src/authorizer/options/class-access-lists.php:386
+msgid "Last page"
+msgstr "Dernière page"
+
+#: src/authorizer/class-admin-page.php:2440
+msgid "Add individual users to notify, if any"
+msgstr ""
+"Ajouter des utilisateurs/utilisatrices individuels à notifier, le cas échéant"
+
+#. TRANSLATORS: %s: number of users
+#: src/authorizer/class-ajax-endpoints.php:460
+#: src/authorizer/options/class-access-lists.php:313
+#, php-format
+msgid "%s user"
+msgid_plural "%s users"
+msgstr[0] "%s utilisateur/utilisatrice"
+msgstr[1] "%s utilisateurs/utilisatrices"
+
+#: src/authorizer/class-authentication.php:74
+msgid "<strong>ERROR</strong>: Incorrect username or password."
+msgstr "<strong>Erreur :</strong> Identifiant ou mot de passe incorrect."
+
+#. TRANSLATORS: 1: username 2: duration of lockout in seconds 3: duration of lockout as a phrase 4: lost password URL
+#: src/authorizer/class-authentication.php:112
+#: src/authorizer/class-authentication.php:130
+#, php-format
+msgid ""
+"<strong>ERROR</strong>: There have been too many invalid login attempts for "
+"the username <strong>%1$s</strong>. Please wait <strong "
+"id=\"seconds_remaining\" data-seconds=\"%2$s\">%3$s</strong> before trying "
+"again. <a href=\"%4$s\" title=\"Password Lost and Found\">Lost your "
+"password</a>?"
+msgstr ""
+"<strong>Erreur :</strong> il y a eu trop de tentatives invalides de "
+"connexion pour l’identifiant <strong>%1$s</strong>.Veuillez patienter "
+"pendant <strong id=\"seconds_remaining\" data-seconds=\"%2$s\">%3$s</strong> "
+"avant d’essayer à nouveau. <a href=\"%4$s\" title=\"Récupérer son mot de "
+"passe\">Avez-vous perdu votre mot de passe ?</a>"
+
+#: src/authorizer/class-authentication.php:285
+#: src/authorizer/class-login-form.php:870
+msgid "<strong>ERROR</strong>: The username field is empty."
+msgstr "<strong>Erreur :</strong> L’identifiant n’est pas renseigné."
+
+#: src/authorizer/class-authentication.php:289
+msgid "<strong>ERROR</strong>: The password field is empty."
+msgstr "<strong>Erreur :</strong> Le mot de passe n’est pas renseigné."
+
+#: src/authorizer/class-authentication.php:697
+#: src/authorizer/class-authentication.php:703
+#: src/authorizer/class-authentication.php:819
+#: src/authorizer/class-authentication.php:825
+#: src/authorizer/class-authentication.php:1014
+#: src/authorizer/class-authentication.php:1020
+msgid "OAuth2 server returned an Exception. Details:"
+msgstr "Le serveur OAuth2 a indiqué une erreur d’authentification. Détails :"
+
+#: src/authorizer/class-authentication.php:850
+msgid "<strong>ERROR</strong>: This Tenant ID is not allowed."
+msgstr "<strong>Erreur :</strong> Cet ID de locataire n’est pas autorisé."
+
+#: src/authorizer/class-authentication.php:856
+#: src/authorizer/class-authentication.php:911
+#: src/authorizer/class-authentication.php:1063
+#: src/authorizer/class-authentication.php:1072
+#: src/authorizer/class-authentication.php:1132
+#: src/authorizer/class-authentication.php:1496
+#: src/authorizer/class-authentication.php:1505
+#: src/authorizer/class-authentication.php:1564
+msgid "<strong>ERROR</strong>: Email address must be verified to log in."
+msgstr ""
+"<strong>Erreur :</strong> L’adresse électronique doit être vérifiée pour "
+"pouvoir se connecter."
+
+#: src/authorizer/class-authentication.php:891
+#: src/authorizer/class-authentication.php:1108
+#: src/authorizer/class-authentication.php:1540
+msgid "Action required: Verify your email address"
+msgstr "Action obligatoire : Vérifiez votre adresse électronique"
+
+#. TRANSLATORS: 1: Name of site 2: Site URL 3: Verification URL
+#: src/authorizer/class-authentication.php:894
+#: src/authorizer/class-authentication.php:1111
+#: src/authorizer/class-authentication.php:1543
+#, php-format
+msgid ""
+"Someone (hopefully you) signed into the website at:\n"
+"\n"
+"%1$s\n"
+"%2$s\n"
+"\n"
+"If this was you, please visit the following link to verify your email and "
+"finish signing in:\n"
+"%3$s\n"
+"\n"
+"If you did not just attempt to sign in, do not click this link; someone may "
+"be trying to access your account.\n"
+msgstr ""
+"Quelqu’un (vous, espérons-le) s’est connecté au site internet :\n"
+"\n"
+"%1$s\n"
+"%2$s\n"
+"\n"
+"S’il s’agit bien de vous, veuillez consulter le lien suivant pour vérifier "
+"votre adresse électronique et valider votre connexion :\n"
+"%3$s\n"
+"\r\n"
+"Si vous n’avez pas essayé de vous connecter, ne cliquez pas sur ce lien ; "
+"quelqu’un essaye peut-être d’accéder à votre compte.\r\n"
+
+#. TRANSLATORS: Email
+#: src/authorizer/class-authentication.php:905
+#: src/authorizer/class-authentication.php:1122
+#: src/authorizer/class-authentication.php:1554
+#, php-format
+msgid ""
+"<strong>Email verification required</strong>: Please check your inbox (%s) "
+"for a verification email and click the link to finish signing in."
+msgstr ""
+"<strong>Vérification par courrier électronique nécessaire :</strong> Vous "
+"devriez avoir reçu un message de vérification sur votre boite de réception "
+"(%s), veuillez cliquer sur le lien pour finaliser la connexion."
+
+#: src/authorizer/class-authentication.php:1195
+msgid "Email address does not match the allowed hosted domain"
+msgstr "L’adresse électronique ne correspond pas au domaine hébergé autorisé"
+
+#: src/authorizer/class-authentication.php:1200
+msgid "<strong>ERROR</strong>: OAuth2 provider did not return a username."
+msgstr ""
+"<strong>Erreur :</strong> Le fournisseur OAuth2 n’a pas renvoyé "
+"d’identifiant."
+
+#: src/authorizer/class-authentication.php:1488
+msgid "<strong>ERROR</strong>: OIDC provider did not return an email address."
+msgstr ""
+"<strong>Erreur :</strong> Le fournisseur OIDC n’a pas renvoyé d’adresse "
+"électronique."
+
+#: src/authorizer/class-authentication.php:1575
+msgid "<strong>ERROR</strong>: Your email domain is not allowed to log in."
+msgstr ""
+"<strong>Erreur :</strong> Votre domaine n’est pas autorisé à se connecter."
+
+#: src/authorizer/class-authentication.php:1587
+msgid "<strong>ERROR</strong>: OIDC provider did not return a username."
+msgstr ""
+"<strong>Erreur :</strong> Le fournisseur OIDC n’a pas renvoyé d’identifiant."
+
+#: src/authorizer/class-authentication.php:1621
+#: src/authorizer/class-authentication.php:1627
+msgid "OIDC authentication failed. Details:"
+msgstr "Authentification OIDC échouée. Détails :"
+
+#: src/authorizer/class-authentication.php:1633
+msgid "<strong>ERROR</strong>: OIDC authentication failed."
+msgstr "<strong>Erreur :</strong> L’authentification OIDC a échoué."
+
+#: src/authorizer/class-authentication.php:1720
+msgid "The authentication timestamp is too old, please try again."
+msgstr ""
+"L’horodatage de l’authentification est trop ancien, veuillez réessayer."
+
+#: src/authorizer/class-authentication.php:1723
+#: src/authorizer/class-authentication.php:1728
+msgid "Invalid Google credentials provided."
+msgstr "Identifiants Google fournis invalides."
+
+#: src/authorizer/class-authentication.php:1754
+msgid "Google credentials do not match the allowed hosted domain"
+msgstr ""
+"Les informations d’authentification Google ne correspondent pas au domaine "
+"hébergé autorisé"
+
+#: src/authorizer/class-authentication.php:1855
+#: src/authorizer/class-authentication.php:1861
+msgid "CAS server returned an Authentication Exception. Details:"
+msgstr "Le serveur CAS a indiqué une erreur d’authentification. Détails :"
+
+#. TRANSLATORS: Current time
+#: src/authorizer/class-authentication.php:1994
+#, php-format
+msgid "[%s] Attempting to authenticate via LDAP."
+msgstr "[%s] Tentative de connexion via LDAP."
+
+#: src/authorizer/class-authentication.php:2004
+msgid "Failed: no LDAP Host(s) specified."
+msgstr "Échec : aucun hôte LDAP renseigné."
+
+#: src/authorizer/class-authentication.php:2015
+msgid "Failed: no LDAP Search Base(s) specified."
+msgstr "Échec : aucune Base de recherche LDAP renseignée."
+
+#: src/authorizer/class-authentication.php:2054
+msgid "Failed: empty username and password."
+msgstr "Échec : identifiant et mot de passe vides."
+
+#: src/authorizer/class-authentication.php:2062
+msgid "Failed: empty username."
+msgstr "Échec : identifiant vide."
+
+#: src/authorizer/class-authentication.php:2064
+msgid "You must provide a username or email."
+msgstr "Vous devez fournir un identifiant ou adresse électronique."
+
+#: src/authorizer/class-authentication.php:2068
+msgid "Failed: empty password."
+msgstr "Échec : mot de passe vide."
+
+#: src/authorizer/class-authentication.php:2070
+msgid "You must provide a password."
+msgstr "Vous devez fournir un mot de passe."
+
+#: src/authorizer/class-authentication.php:2076
+msgid "Failed: php-ldap extension not installed."
+msgstr "Échec : l’extension php-ldap n’est pas installée."
+
+#. TRANSLATORS: LDAP Host
+#: src/authorizer/class-authentication.php:2107
+#, php-format
+msgid "Warning: could not parse host %s with wp_parse_url()."
+msgstr "Attention : impossible d’analyser l’hôte %s avec wp_parse_url()."
+
+#. TRANSLATORS: LDAP Host
+#: src/authorizer/class-authentication.php:2133
+#, php-format
+msgid "Warning: syntax check failed on host %s in ldap_connect()."
+msgstr ""
+"Attention : vérification échouée de la syntaxe de l’hôte %s dans "
+"ldap_connect()."
+
+#. TRANSLATORS: LDAP Host
+#: src/authorizer/class-authentication.php:2144
+#, php-format
+msgid "Warning: unable to start TLS on host %s:"
+msgstr "Attention : impossible de démarrer TLS sur l’hôte %s :"
+
+#. TRANSLATORS: LDAP User DN
+#: src/authorizer/class-authentication.php:2198
+#, php-format
+msgid "Performing bind as user logging in: %s."
+msgstr "Liaison avec l’utilisateur/utilisatrice se connectant : %s."
+
+#. TRANSLATORS: LDAP Host
+#: src/authorizer/class-authentication.php:2208
+#, php-format
+msgid "Warning: unable to bind on host %1$s using directory user:"
+msgstr ""
+"Attention : Impossible de se lier à l’hôte %1$s avec l’utilisateur/"
+"utilisatrice de l’annuaire :"
+
+#. TRANSLATORS: LDAP User DN
+#: src/authorizer/class-authentication.php:2222
+#, php-format
+msgid "Successful bind using LDAP user DN %s instead of directory user."
+msgstr ""
+"Lien effectué avec succès avec le DN de l’utilisateur LDAP %s au lieu d’un/"
+"une utilisateur/utilisatrice de service de l’annuaire."
+
+#. TRANSLATORS: LDAP User
+#: src/authorizer/class-authentication.php:2232
+#: src/authorizer/class-authentication.php:2379
+#, php-format
+msgid "Failed: password incorrect for LDAP user %s."
+msgstr ""
+"Échec : mot de passe incorrect pour l’utilisateur/utilisatrice LDAP %s."
+
+#. TRANSLATORS: LDAP Host
+#: src/authorizer/class-authentication.php:2245
+#, php-format
+msgid "Connected to LDAP host %s."
+msgstr "Connecté à l’hôte LDAP %s."
+
+#: src/authorizer/class-authentication.php:2253
+msgid "Failed: unable to connect to any LDAP host."
+msgstr "Échec : impossible de se connecter aux hôtes LDAP."
+
+#. TRANSLATORS: LDAP search filter
+#: src/authorizer/class-authentication.php:2314
+#, php-format
+msgid "Using LDAP search filter: %s"
+msgstr "Utilisation du filtre de recherche LDAP : %s"
+
+#. TRANSLATORS: 1: LDAP user 2: LDAP search base
+#: src/authorizer/class-authentication.php:2329
+#, php-format
+msgid "Found user %1$s in search base: %2$s"
+msgstr "Utilisateur/Utilisatrice %1$s trouvé dans la base de recherche : %2$s"
+
+#. TRANSLATORS: 1: LDAP user 2: LDAP search base
+#: src/authorizer/class-authentication.php:2334
+#, php-format
+msgid "Failed to find user %1$s in %2$s. Trying next search base."
+msgstr ""
+"Impossible de trouver l’utilisateur/utilisatrice %1$s dans %2$s. Essai avec "
+"la base de recherche suivante."
+
+#. TRANSLATORS: LDAP User
+#: src/authorizer/class-authentication.php:2342
+#, php-format
+msgid "Failed: no LDAP user %s found."
+msgstr "Échec : aucun/aucune utilisateur/utilisatrice LDAP %s trouvé."
+
+#. TRANSLATORS: 1: Current time 2: LDAP User 3: LDAP user email
+#: src/authorizer/class-authentication.php:2398
+#, php-format
+msgid "[%1$s] Successfully authenticated user %2$s (%3$s) via LDAP."
+msgstr ""
+"[%1$s] Authentification LDAP réussie de l’utilisateur/utilisatrice %2$s "
+"(%3$s)."
+
+#. TRANSLATORS: %s: Name of blog
+#: src/authorizer/class-authorization.php:149
+#: src/authorizer/class-authorization.php:759
+#, php-format
+msgid "%s - Access Restricted"
+msgstr "%s - Accès restreint"
+
+#: src/authorizer/class-authorization.php:157
+#: src/authorizer/class-authorization.php:583
+msgid "Back"
+msgstr "Retour"
+
+#: src/authorizer/class-authorization.php:161
+#: src/authorizer/class-authorization.php:591
+msgid "Invalid login attempted."
+msgstr "Tentative d’authentification invalide."
+
+#. TRANSLATORS: 1: User email 2: Name of site
+#: src/authorizer/class-authorization.php:537
+#, php-format
+msgid "Action required: Pending user %1$s at %2$s"
+msgstr "Action requise : Utilisateur/Utilisatrice %1$s en attente sur %2$s"
+
+#. TRANSLATORS: 1: Name of site 2: URL of site 3: URL of authorizer
+#: src/authorizer/class-authorization.php:543
+#, php-format
+msgid ""
+"A new user has tried to access the %1$s site you manage at:\n"
+"%2$s\n"
+"\n"
+"Please log in to approve or deny their request:\n"
+"%3$s\n"
+msgstr ""
+"Un nouvel utilisateur ou une nouvelle utilisatrice a essayé d’accéder au "
+"site %1$s que vous gérez :\n"
+"%2$s\n"
+"\n"
+"Veuillez-vous connecter pour approuver ou refuser la requête :\n"
+"%3$s\n"
+
+#: src/authorizer/class-authorization.php:767
+#: src/authorizer/class-login-form.php:57
+msgid "Log In"
+msgstr "Se connecter"
+
+#: src/authorizer/class-dashboard-widget.php:54
+#: src/authorizer/options/class-access-lists.php:40
+msgid "Pending Users"
+msgstr "Utilisateurs/Utilisatrices en attente"
+
+#: src/authorizer/class-dashboard-widget.php:59
+#: src/authorizer/options/class-access-lists.php:44
+msgid "Approved Users"
+msgstr "Utilisateurs/Utilisatrices approuvés"
+
+#: src/authorizer/class-dashboard-widget.php:64
+#: src/authorizer/options/class-access-lists.php:48
+msgid "Blocked Users"
+msgstr "Utilisateurs/Utilisatrices bloqués"
+
+#: src/authorizer/class-helper.php:289
 msgid "&mdash; No role for this site &mdash;"
 msgstr "&mdash; Aucun rôle pour ce site &mdash;"
 
-#~ msgid ""
-#~ "<strong>Pending</strong> users are users who have successfully logged in "
-#~ "to the site, but who haven't yet been approved (or blocked) by you."
-#~ msgstr ""
-#~ "Les utilisateurs en <strong>attente</strong> sont des utilisateurs qui se "
-#~ "sont connectés avec succès au site, mais qui n'ont pas encore été "
-#~ "approuvés (ou qui ont été bloqués)."
+#. TRANSLATORS: %s: Custom OAuth2 label from authorizer options
+#. TRANSLATORS: %s: Custom OIDC label from authorizer options
+#. TRANSLATORS: %s: Custom CAS label from authorizer options
+#: src/authorizer/class-login-form.php:256
+#: src/authorizer/class-login-form.php:280
+#: src/authorizer/class-login-form.php:299
+#: src/authorizer/class-login-form.php:323
+#: src/authorizer/class-login-form.php:342
+#: src/authorizer/class-login-form.php:366
+#, php-format
+msgid "Sign in with %s"
+msgstr "S’authentifier avec %s"
+
+#: src/authorizer/class-login-form.php:392
+msgid "or"
+msgstr "ou"
+
+#. TRANSLATORS: 1: duration of lockout 2: username 3: ordinal number of invalid attempts
+#: src/authorizer/class-login-form.php:630
+#, php-format
+msgid ""
+"Authorizer lockout triggered for %1$s on user %2$s after the %3$s invalid "
+"attempt."
+msgstr ""
+"Authorizer a bloqué l’utilisateur/utilisatrice %2$s pour %1$s après %3$s "
+"essais invalides."
+
+#. TRANSLATORS: 1: duration of lockout 2: username 3: ordinal number of invalid attempts
+#: src/authorizer/class-login-form.php:633
+#, php-format
+msgid ""
+"Authorizer lockout triggered for %1$s on all non-existent user names after "
+"the %3$s invalid attempt (triggered by non-existent user name: %2$s)."
+msgstr ""
+"Authorizer a bloqué la connexion pour tous les identifiants inexistants pour "
+"%1$s après %3$s essais invalides (déclenché par l’identifiant inexistant : "
+"%2$s)."
+
+#: src/authorizer/class-options.php:96
+#: src/authorizer/options/class-advanced.php:457
+msgid "This setting is overridden by a"
+msgstr "Ce paramètre est remplacé par une"
+
+#: src/authorizer/class-options.php:96
+#: src/authorizer/options/class-advanced.php:457
+msgid "multisite option"
+msgstr "option multisite"
+
+#: src/authorizer/class-options.php:418
+msgid ""
+"You're not currently allowed to view this site. Your administrator has been "
+"notified, and once he/she has approved your request, you will be able to log "
+"in. If you need any other help, please contact your administrator."
+msgstr ""
+"Vous n’êtes actuellement pas autorisé à afficher ce site. Votre "
+"administrateur⋅ice a été averti⋅e et une fois la requête approuvée, vous "
+"pourrez vous connecter. Pour de plus amples informations, veuillez contacter "
+"votre administrateur⋅ice."
+
+#: src/authorizer/class-options.php:421
+msgid ""
+"You're not currently allowed to log into this site. If you think this is a "
+"mistake, please contact your administrator."
+msgstr ""
+"Vous n’êtes actuellement pas autorisé à vous connecter à ce site. Si vous "
+"pensez que cela est une erreur, veuillez contacter votre administrateur⋅ice."
+
+#. TRANSLATORS: %s: Shortcode for name of site
+#: src/authorizer/class-options.php:429
+#, php-format
+msgid "Welcome to %s!"
+msgstr "Bienvenue sur %s !"
+
+#. TRANSLATORS: 1: Shortcode for user email 2: Shortcode for site name 3: Shortcode for site URL
+#: src/authorizer/class-options.php:436
+#, php-format
+msgid ""
+"Hello %1$s,\n"
+"Welcome to %2$s! You now have access to all content on the site. Please "
+"visit us here:\n"
+"%3$s\n"
+msgstr ""
+"Bonjour  %1$s,\n"
+"Bienvenue sur %2$s ! Vous avez désormais accès à tout le contenu du site. "
+"Venez-nous rendre visite ici :\n"
+"%3$s\n"
+
+#: src/authorizer/class-options.php:457
+msgid ""
+"Notice: You are browsing this site anonymously, and only have access to a "
+"portion of its content."
+msgstr ""
+"Note : vous naviguez sur ce site de façon anonyme et vous n’avez accès qu’à "
+"une partie de son contenu."
+
+#: src/authorizer/options/class-access-lists.php:30
+msgid "Manage who has access to this site using these lists."
+msgstr "Gérer les personnes ayant accès à ce site en utilisant ces listes."
+
+#: src/authorizer/options/class-access-lists.php:32
+msgid ""
+"<strong>Pending</strong> users are users who have successfully logged in to "
+"the site, but who haven't yet been approved (or blocked) by you."
+msgstr ""
+"Les utilisateurs/utilisatrices en <strong>attente</strong> sont des "
+"personnes qui se sont connectées avec succès au site, mais qui n’ont pas "
+"encore été approuvées (ou qui ont été bloquées)."
+
+#: src/authorizer/options/class-access-lists.php:33
+msgid ""
+"<strong>Approved</strong> users have access to the site once they "
+"successfully log in."
+msgstr ""
+"Les utilisateurs/utilisatrices <strong>approuvés</strong> sont des personnes "
+"ayant accès au site une fois connectés avec succès."
+
+#: src/authorizer/options/class-access-lists.php:34
+msgid ""
+"<strong>Blocked</strong> users will receive an error message when they try "
+"to visit the site after authenticating."
+msgstr ""
+"Les utilisateurs/utilisatrices <strong>bloqués</strong> sont des personnes "
+"qui obtiendront un message d’erreur lorsqu’elles tenteront de visiter le "
+"site après authentification."
+
+#: src/authorizer/options/class-access-lists.php:34
+msgid ""
+"Note: if you want to block all email addresses from a domain, say "
+"anyone@example.com, simply add \"@example.com\" to the blocked list."
+msgstr ""
+"Note : si vous souhaitez bloquer toutes les adresses électroniques d’un "
+"domaine, par exemple nimportequi@exemple.com, ajoutez « @exemple.com » à la "
+"liste « Utilisateur(s) bloqué(s) »."
+
+#: src/authorizer/options/class-access-lists.php:87
+#: src/authorizer/options/class-access-lists.php:227
+msgid "Approve"
+msgstr "Approuver"
+
+#: src/authorizer/options/class-access-lists.php:88
+#: src/authorizer/options/class-access-lists.php:290
+msgid "Block"
+msgstr "Bloquer"
+
+#: src/authorizer/options/class-access-lists.php:89
+msgid "Ignore"
+msgstr "Ignorer"
+
+#: src/authorizer/options/class-access-lists.php:93
+msgid "No pending users"
+msgstr "Aucun utilisateur/utilisatrice en attente"
+
+#: src/authorizer/options/class-access-lists.php:222
+#: src/authorizer/options/class-access-lists.php:286
+msgid "email address"
+msgstr "adresse électronique"
+
+#: src/authorizer/options/class-access-lists.php:230
+msgid "Toggle Dropdown"
+msgstr "Ouvrir / fermer"
+
+#: src/authorizer/options/class-access-lists.php:233
+msgid "Create a new WordPress account, and email the user an activation link."
+msgstr ""
+"Créez un nouveau compte WordPress et envoyez à l’utilisateur un lien "
+"d’activation par courrier électronique."
+
+#: src/authorizer/options/class-access-lists.php:355
+#: src/authorizer/options/class-access-lists.php:359
+msgid "Current Page"
+msgstr "Page courante"
+
+#. TRANSLATORS: 1: number of current page 2: number of total pages
+#: src/authorizer/options/class-access-lists.php:367
+#, php-format
+msgctxt "paging"
+msgid "%1$s of %2$s"
+msgstr "%1$s de %2$s"
+
+#: src/authorizer/options/class-access-lists.php:399
+msgid "Search Users"
+msgstr "Recherche d’utilisateurs/utilisatrices"
+
+#: src/authorizer/options/class-access-lists.php:401
+msgid "Search"
+msgstr "Recherche"
+
+#: src/authorizer/options/class-access-lists.php:528
+#: src/authorizer/options/class-advanced.php:263
+#: src/authorizer/options/class-external.php:126
+#: src/authorizer/options/external/class-oauth2.php:150
+msgid "-- None --"
+msgstr "-- Aucun --"
+
+#: src/authorizer/options/class-advanced.php:32
+msgid "You may optionally specify some advanced settings below."
+msgstr ""
+"Facultativement, vous pouvez spécifier ci-dessous quelques paramètres "
+"avancés."
+
+#: src/authorizer/options/class-advanced.php:51
+#: src/authorizer/options/class-advanced.php:58
+msgid "After"
+msgstr "Après"
+
+#: src/authorizer/options/class-advanced.php:54
+msgid "invalid password attempts, delay further attempts on that user for"
+msgstr ""
+"essais invalides de mot de passe, augmenter le délai des tentatives "
+"suivantes de cet/cette utilisateur/utilisatrice de"
+
+#: src/authorizer/options/class-advanced.php:56
+msgid "minute(s)."
+msgstr "minute(s)."
+
+#: src/authorizer/options/class-advanced.php:60
+msgid "more invalid attempts, increase the delay to"
+msgstr "tentatives supplémentaires, augmente le temps d’attente de"
+
+#: src/authorizer/options/class-advanced.php:62
+msgid "minutes."
+msgstr "minutes."
+
+#: src/authorizer/options/class-advanced.php:64
+msgid "Reset the delays after"
+msgstr "Remettre à zéro les délais après"
+
+#: src/authorizer/options/class-advanced.php:66
+msgid "minutes with no invalid attempts."
+msgstr "minutes sans tentatives invalides."
+
+#: src/authorizer/options/class-advanced.php:86
+msgid ""
+"Note: You can always access the WordPress logins by adding "
+"external=wordpress to the wp-login URL, like so:"
+msgstr ""
+"Note : vous pouvez toujours accéder à la fenêtre d’authentification "
+"WordPress en ajoutant à l’URL wp-login <code>external=wordpress</code>, "
+"comme cela :"
+
+#: src/authorizer/options/class-advanced.php:106
+msgid ""
+"Warning: Disabling WordPress logins means you will not be able to access "
+"WordPress administration if your external service(s) are not working. Use "
+"with caution. Note: If no external services are enabled, WordPress logins "
+"will not be disabled."
+msgstr ""
+"Attention : la désactivation de l’authentification WordPress signifie que "
+"vous ne pourrez pas accéder à l’administration WordPress si le(s) service(s) "
+"externe(s) ne fonctionne(nt) pas. À utiliser avec précaution. Note : Si "
+"aucun service externe n’est activé, les connexions WordPress ne seront pas "
+"désactivées."
+
+#: src/authorizer/options/class-advanced.php:126
+msgid ""
+"If you have specific WordPress users that need to bypass disabled WordPress "
+"logins and use their WordPress credentials to log in, list them here, one "
+"username per line. Leave this field blank to prevent all users from using "
+"their WordPress credentials to log in."
+msgstr ""
+"Si vous avez des utilisateurs/utilisatrices spécifiques qui ont besoin de "
+"court-circuiter la désactivation de la connexion WordPress et utiliser leurs "
+"identifiants WordPress pour se connecter, indiquez les ici, un identifiant "
+"par ligne. Laissez ce champ vide pour empêcher toute connexion avec des "
+"identifiants WordPress."
+
+#. TRANSLATORS: %s: filter name
+#: src/authorizer/options/class-advanced.php:153
+#: src/authorizer/options/class-login-access.php:148
+#: src/authorizer/options/class-login-access.php:210
+#: src/authorizer/options/class-login-access.php:291
+#: src/authorizer/options/class-login-access.php:344
+#: src/authorizer/options/class-public-access.php:147
+#: src/authorizer/options/external/class-google.php:85
+#: src/authorizer/options/external/class-google.php:139
+#: src/authorizer/options/external/class-ldap.php:224
+#: src/authorizer/options/external/class-ldap.php:307
+#: src/authorizer/options/external/class-oauth2.php:227
+#: src/authorizer/options/external/class-oauth2.php:283
+#: src/authorizer/options/external/class-oauth2.php:591
+#: src/authorizer/options/external/class-oidc.php:188
+#: src/authorizer/options/external/class-oidc.php:246
+#: src/authorizer/options/external/class-oidc.php:562
+#, php-format
+msgid ""
+"This setting is not editable since it has been defined in the %s filter."
+msgstr ""
+"Ce paramètre n’est pas modifiable car il a été configuré dans le filtre %s."
+
+#. TRANSLATORS: %s: defined constant name
+#: src/authorizer/options/class-advanced.php:169
+#: src/authorizer/options/class-login-access.php:164
+#: src/authorizer/options/class-login-access.php:226
+#: src/authorizer/options/class-login-access.php:307
+#: src/authorizer/options/class-login-access.php:360
+#: src/authorizer/options/class-public-access.php:163
+#: src/authorizer/options/external/class-google.php:101
+#: src/authorizer/options/external/class-google.php:155
+#: src/authorizer/options/external/class-ldap.php:240
+#: src/authorizer/options/external/class-ldap.php:323
+#: src/authorizer/options/external/class-oauth2.php:243
+#: src/authorizer/options/external/class-oauth2.php:299
+#: src/authorizer/options/external/class-oauth2.php:607
+#: src/authorizer/options/external/class-oidc.php:204
+#: src/authorizer/options/external/class-oidc.php:262
+#: src/authorizer/options/external/class-oidc.php:578
+#, php-format
+msgid ""
+"This setting is not editable since it has been defined in wp-config.php via "
+"%s"
+msgstr ""
+"Ce paramètre n’est pas modifiable car il a été configuré dans wp-config.php "
+"via %s"
+
+#: src/authorizer/options/class-advanced.php:182
+msgid "Default WordPress login screen"
+msgstr "Écran d’authentification par défaut de WordPress"
+
+#: src/authorizer/options/class-advanced.php:216
+msgid ""
+"<strong>Note for theme developers</strong>: Add more options here by using "
+"the <code>authorizer_add_branding_option</code> filter in your theme. You "
+"can see an example theme that implements this filter in the plugin directory "
+"under sample-theme-add-branding."
+msgstr ""
+"<strong>Note pour les développeurs de thèmes :</strong> Ajoutez ici "
+"davantage d’options en utilisant le filtre "
+"<code>authorizer_add_branding_option</code> dans votre thème. Un exemple "
+"implémentant ce filtre est présent dans le dossier sample-theme-add-branding "
+"du plugin."
+
+#: src/authorizer/options/class-advanced.php:240
+msgid "Show in Settings menu"
+msgstr "Afficher dans le menu « Réglages »"
+
+#: src/authorizer/options/class-advanced.php:242
+msgid "Show in sidebar (top level)"
+msgstr "Afficher dans la barre latérale (niveau principal)"
+
+#: src/authorizer/options/class-advanced.php:323
+msgid "All Usermeta:"
+msgstr "Toutes les « usermeta » :"
+
+#: src/authorizer/options/class-advanced.php:372
+msgid "Date approved"
+msgstr "Date d’approbation"
+
+#: src/authorizer/options/class-advanced.php:373
+msgid "Email"
+msgstr "Adresse électronique"
+
+#: src/authorizer/options/class-advanced.php:374
+msgid "Role"
+msgstr "Rôle"
+
+#: src/authorizer/options/class-advanced.php:375
+msgid "Date registered"
+msgstr "Date d’enregistrement"
+
+#: src/authorizer/options/class-advanced.php:396
+msgid "Ascending"
+msgstr "Ascendant"
+
+#: src/authorizer/options/class-advanced.php:397
+msgid "Descending"
+msgstr "Descendant"
+
+#: src/authorizer/options/class-advanced.php:417
+msgid "Show Usernames in Approved Users List"
+msgstr ""
+"Afficher les identifiants dans la liste des utilisateurs/utilisatrices "
+"approuvés"
+
+#: src/authorizer/options/class-advanced.php:437
+msgid ""
+"Note: Only users with the create_users capability will be able to see the "
+"dashboard widget."
+msgstr ""
+"Note : Seuls les utilisateurs/utilisatrices avec la capacité create_users "
+"seront capables de voir le widget du tableau de bord."
+
+#: src/authorizer/options/class-advanced.php:464
+msgid ""
+"Configure this site independently (don't inherit any multisite settings)"
+msgstr ""
+"Configurer ce site de manière indépendante (ne pas hériter des paramètres "
+"multi-sites)"
+
+#: src/authorizer/options/class-external.php:29
+msgid "Enter your external server settings below."
+msgstr "Indiquer ci-dessous les paramètres de votre serveur externe."
+
+#: src/authorizer/options/class-external.php:44
+msgid "Enter your OAuth2 server settings below."
+msgstr "Indiquer ci-dessous les paramètres de votre serveur OAuth2."
+
+#: src/authorizer/options/class-external.php:59
+msgid "Enter your Google server settings below."
+msgstr "Indiquer ci-dessous les paramètres de votre serveur Google."
+
+#: src/authorizer/options/class-external.php:74
+msgid "Enter your CAS server settings below."
+msgstr "Indiquer ci-dessous les paramètres de votre serveur CAS."
+
+#: src/authorizer/options/class-external.php:89
+msgid "Enter your OIDC server settings below."
+msgstr "Indiquer ci-dessous les paramètres de votre serveur OIDC."
+
+#: src/authorizer/options/class-external.php:104
+msgid "Enter your LDAP server settings below."
+msgstr "Indiquer ci-dessous les paramètres de votre serveur LDAP."
+
+#: src/authorizer/options/class-login-access.php:33
+msgid "Choose who is able to log into this site below."
+msgstr "Choisissez ci-dessous qui peut se connecter à ce site."
+
+#: src/authorizer/options/class-login-access.php:72
+msgid ""
+"All authenticated users (All external service users and all WordPress users)"
+msgstr ""
+"Tous les utilisateurs/utilisatrices authentifiés (tous les utilisateurs/"
+"utilisatrices des services externes et de WordPress)"
+
+#: src/authorizer/options/class-login-access.php:74
+msgid "Only"
+msgstr "Uniquement"
+
+#: src/authorizer/options/class-login-access.php:74
+msgid "approved users"
+msgstr "utilisateurs/utilisatrices approuvés"
+
+#: src/authorizer/options/class-login-access.php:74
+msgid "(Approved external users and all WordPress users)"
+msgstr ""
+"(Les utilisateurs/utilisatrices externes approuvés et tous les utilisateurs/"
+"utilisatrices WordPress)"
+
+#: src/authorizer/options/class-login-access.php:95
+msgid "None (Don't send notification emails to all users in a role)"
+msgstr ""
+"Aucune (ne pas envoyer de notification par courrier électronique à tous les "
+"utilisateurs/utilisatrices d’un rôle)"
+
+#: src/authorizer/options/class-login-access.php:264
+msgid "Send a welcome email when approving a new user"
+msgstr ""
+"Envoyer un courrier électronique de bienvenue lors de l’approbation d’un "
+"nouvel utilisateur ou d’une nouvelle utilisatrice"
+
+#: src/authorizer/options/class-login-access.php:317
+msgid "You can use the <b>[site_name]</b> shortcode."
+msgstr "Vous pouvez utiliser le code court <b>[site_name]</b>."
+
+#. TRANSLATORS: 1: Shortcode for site name 2: Shortcode for site URL 3: Shortcode for user email
+#: src/authorizer/options/class-login-access.php:386
+#, php-format
+msgid "You can use %1$s, %2$s, and %3$s shortcodes."
+msgstr "Vous pouvez utiliser les codes courts %1$s, %2$s et %3$s."
+
+#: src/authorizer/options/class-public-access.php:32
+msgid "Choose your public access options here."
+msgstr "Choisissez ici les options d’accès public."
+
+#: src/authorizer/options/class-public-access.php:71
+msgid "Everyone can see the site"
+msgstr "Tout le monde peut voir le site"
+
+#: src/authorizer/options/class-public-access.php:73
+msgid "Only logged in users can see the site"
+msgstr "Seuls les utilisateurs/utilisatrices authentifiés peuvent voir le site"
+
+#: src/authorizer/options/class-public-access.php:94
+msgid "Send them to the login screen"
+msgstr "Les envoyer vers la page d’authentification"
+
+#: src/authorizer/options/class-public-access.php:96
+msgid "Show them the anonymous access message (below)"
+msgstr "Leur afficher le message d’accès anonyme (ci-dessous)"
+
+#: src/authorizer/options/class-public-access.php:117
+msgid ""
+"Show them the page <strong>without</strong> the anonymous access message"
+msgstr "Leur afficher la page <strong>sans</strong> le message d’accès anonyme"
+
+#: src/authorizer/options/class-public-access.php:119
+msgid ""
+"Show them the page <strong>with</strong> the anonymous access message "
+"(marked up as a <a href=\"http://getbootstrap.com/components/#alerts-"
+"dismissible\" target=\"_blank\">Bootstrap Dismissible Alert</a>)"
+msgstr ""
+"Leur afficher la page <strong>avec</strong> le message d’accès anonyme "
+"(indiqué à la manière d’un <a href=\"http://getbootstrap.com/components/"
+"#alerts-dismissible\" target=\"_blank\">« avertissement révocable » "
+"Bootstrap</a>)"
+
+#: src/authorizer/options/class-public-access.php:206
+msgid "Home"
+msgstr "Accueil"
+
+#: src/authorizer/options/class-public-access.php:207
+msgid "Home Page"
+msgstr "Page d’accueil"
+
+#: src/authorizer/options/class-public-access.php:208
+msgid "Nonexistent (404) Pages"
+msgstr "Pages inexistantes (404)"
+
+#: src/authorizer/options/class-public-access.php:231
+msgid "Categories"
+msgstr "Catégories"
+
+#: src/authorizer/options/external/class-cas.php:34
+msgid ""
+"<a href=\"http://www.php.net//manual/en/curl.installation.php\" "
+"target=\"_blank\" style=\"color: #dc3232;\">PHP CURL extension</a> is not "
+"installed"
+msgstr ""
+"L’<a href=\"http://www.php.net//manual/en/curl.installation.php\" "
+"target=\"_blank\" style=\"color: #dc3232;\">extension PHP CURL</a> n’est pas "
+"installée"
+
+#: src/authorizer/options/external/class-cas.php:37
+msgid ""
+"<a href=\"http://stackoverflow.com/questions/23424459/enable-php-openssl-not-"
+"working\" target=\"_blank\" style=\"color: #dc3232;\">PHP openssl extension</"
+"a> is not installed"
+msgstr ""
+"L’<a href=\"http://stackoverflow.com/questions/23424459/enable-php-openssl-"
+"not-working\" target=\"_blank\" style=\"color: #dc3232;\">extension PHP "
+"openssl</a> n’est pas installée"
+
+#: src/authorizer/options/external/class-cas.php:43
+msgid "Warning"
+msgstr "Attention"
+
+#: src/authorizer/options/external/class-cas.php:52
+msgid "Enable CAS Logins"
+msgstr "Activer l’authentification CAS"
+
+#: src/authorizer/options/external/class-cas.php:73
+#: src/authorizer/options/external/class-oauth2.php:86
+#: src/authorizer/options/external/class-oidc.php:59
+msgid "Off"
+msgstr "Désactivée"
+
+#. TRANSLATORS: CAS server number
+#: src/authorizer/options/external/class-cas.php:79
+#, php-format
+msgid "Immediately redirect to CAS server #%s"
+msgstr "Rediriger immédiatement vers le serveur CAS #%s"
+
+#: src/authorizer/options/external/class-cas.php:87
+msgid ""
+"Immediately redirect to CAS login form if it's the only enabled external "
+"service and WordPress logins are hidden"
+msgstr ""
+"Rediriger immédiatement vers le formulaire d’authentification CAS s’il est "
+"le seul service externe activé et que le formulaire de connexion WordPress "
+"est masqué"
+
+#: src/authorizer/options/external/class-cas.php:89
+msgid ""
+"Note: This feature will only work if you have checked \"Hide WordPress "
+"Logins\" in Advanced settings, and if CAS is the only enabled service (i.e., "
+"no Google or LDAP). If you have enabled CAS Single Sign-On (SSO), and a user "
+"has already logged into CAS elsewhere, enabling this feature will allow "
+"automatic logins without any user interaction."
+msgstr ""
+"Note : cette fonctionnalité ne sera active que si vous avez coché l’option "
+"« Masquer l’authentification WordPress » dans les paramètres avancés et si "
+"CAS est le seul service activé (ex. : pas de Google ni de LDAP). Si vous "
+"avez activé l’authentification unique CAS (SSO) et qu’un/une utilisateur/"
+"utilisatrice s’est déjà connecté au CAS autre part, activer cette fonction "
+"permettra la connexion automatique sans aucune intervention supplémentaire "
+"de l’utilisateur."
+
+#: src/authorizer/options/external/class-cas.php:111
+msgid ""
+"Note: Save changes after increasing this value to see the options for "
+"additional CAS servers below."
+msgstr ""
+"Note : après avoir augmenté cette valeur, enregistrez les modifications afin "
+"que les options pour les serveurs CAS additionnels s’affichent ci-dessous."
+
+#: src/authorizer/options/external/class-cas.php:130
+#: src/authorizer/options/external/class-oauth2.php:173
+#: src/authorizer/options/external/class-oidc.php:116
+msgid "The button on the login page will read:"
+msgstr "Le bouton dans la page d’authentification ressemblera à ceci :"
+
+#: src/authorizer/options/external/class-cas.php:132
+#: src/authorizer/options/external/class-oauth2.php:175
+#: src/authorizer/options/external/class-oidc.php:118
+msgid "Sign in with"
+msgstr "S’authentifier avec"
+
+#: src/authorizer/options/external/class-cas.php:153
+msgid "Example:  authn.example.edu"
+msgstr "Exemple : authn.example.edu"
+
+#: src/authorizer/options/external/class-cas.php:174
+msgid "Example:  443"
+msgstr "Exemple : 443"
+
+#: src/authorizer/options/external/class-cas.php:195
+msgid "Example:  /cas"
+msgstr "Exemple : /cas"
+
+#: src/authorizer/options/external/class-cas.php:225
+msgid ""
+"\"Client\" is the most common, but use \"Proxy\" if your CAS server is "
+"behind a proxy server."
+msgstr ""
+"« Client » est le plus courant, mais utilisez « Proxy » si votre serveur CAS "
+"se trouve derrière un serveur proxy."
+
+#: src/authorizer/options/external/class-cas.php:346
+#: src/authorizer/options/external/class-ldap.php:194
+msgid "Example:  mail"
+msgstr "Exemple : mail"
+
+#: src/authorizer/options/external/class-cas.php:348
+msgid ""
+"Note: If your CAS server doesn't return an attribute containing an email, "
+"you can specify the @domain portion of the email address here, and the email "
+"address will be constructed from it and the username. For example, if user "
+"'bob' logs in and his email address should be bob@example.edu, then enter "
+"<strong>@example.edu</strong> in this field."
+msgstr ""
+"Note : si votre serveur ne renvoie pas un attribut contenant une adresse "
+"électronique, vous pouvez spécifier la partie @domaine de l’adresse "
+"électronique ici, et on construira l’adresse électronique et le nom "
+"d’utilisateur. Par exemple, si l’utilisateur/utilisatrice « bob » se "
+"connecte et son adresse adresse électronique doit être bob@example.edu, puis "
+"entrez <strong>@example.edu</strong> dans ce domaine."
+
+#: src/authorizer/options/external/class-cas.php:370
+msgid "Example:  givenName"
+msgstr "Exemple : givenName"
+
+#: src/authorizer/options/external/class-cas.php:391
+#: src/authorizer/options/external/class-ldap.php:397
+msgid "Example:  sn"
+msgstr "Exemple : sn"
+
+#: src/authorizer/options/external/class-cas.php:409
+#: src/authorizer/options/external/class-ldap.php:414
+#: src/authorizer/options/external/class-oauth2.php:528
+#: src/authorizer/options/external/class-oidc.php:469
+msgid "Do not update first and last name fields on login"
+msgstr "Ne pas mettre à jour les champs nom et prénom lors de la connexion"
+
+#: src/authorizer/options/external/class-cas.php:410
+#: src/authorizer/options/external/class-ldap.php:415
+#: src/authorizer/options/external/class-oauth2.php:529
+#: src/authorizer/options/external/class-oidc.php:470
+msgid "Update first and last name fields on login"
+msgstr "Uniquement mettre à jour les champs nom et prénom lors de la connexion"
+
+#: src/authorizer/options/external/class-cas.php:411
+#: src/authorizer/options/external/class-ldap.php:416
+#: src/authorizer/options/external/class-oauth2.php:530
+#: src/authorizer/options/external/class-oidc.php:471
+msgid "Update first and last name fields on login only if they are empty"
+msgstr ""
+"Mettre à jour les champs prénom et nom lors de l’authentification uniquement "
+"s’ils sont vides"
+
+#: src/authorizer/options/external/class-cas.php:440
+msgid ""
+"Link CAS accounts to WordPress accounts by their username (leave this off to "
+"link by email address)"
+msgstr ""
+"Lier les comptes CAS à des comptes WordPress par leur nom d’utilisateur "
+"(laisser désactivé pour lier via l’adresse électronique)"
+
+#: src/authorizer/options/external/class-cas.php:441
+msgid ""
+"Note: The default (and most secure) behavior is to associate WordPress "
+"accounts with CAS accounts by the email they have in common. However, some "
+"uncommon CAS server configurations don't contain email addresses for users. "
+"Enable this option if your CAS server doesn't have an attribute containing "
+"an email, or if you have WordPress accounts that don't have emails."
+msgstr ""
+"Note : le comportement par défaut (et le plus sécurisé) consiste à associer "
+"des comptes WordPress à des comptes CAS par l’adresse électronique qu’ils "
+"ont en commun. Cependant, certaines configurations de serveur CAS "
+"inhabituelles ne contiennent pas d’adresses électroniques pour les "
+"utilisateurs/utilisatrices. Activez cette option si votre serveur CAS ne "
+"possède pas d’attribut contenant une adresse électronique ou si vous avez "
+"des comptes WordPress sans adresse électronique."
+
+#: src/authorizer/options/external/class-google.php:38
+msgid "Enable Google Logins"
+msgstr "Activer l’authentification Google"
+
+#: src/authorizer/options/external/class-google.php:59
+msgid ""
+"If you don't have a Google Client ID and Secret, generate them by following "
+"these instructions:"
+msgstr ""
+"Si vous ne possédez pas d’ID client et de clef secrète Google, générez-les "
+"en suivant les instructions suivantes :"
+
+#: src/authorizer/options/external/class-google.php:62
+msgid ""
+"Click <strong>Create a Project</strong> on the <a href=\"https://"
+"cloud.google.com/console\" target=\"_blank\">Google Cloud Console</a>. You "
+"can name it whatever you want."
+msgstr ""
+"Cliquez sur <strong>Créer un projet</strong> sur <a href=\"https://"
+"cloud.google.com/console\" target=\"_blank\">Google Cloud Console</a>. Vous "
+"pouvez le nommer comme vous le souhaitez."
+
+#: src/authorizer/options/external/class-google.php:63
+msgid ""
+"Within the project, navigate to <em>APIs and Services</em> &gt; "
+"<em>Credentials</em>, then click <strong>+ Create Credentials &gt; OAuth "
+"client ID</strong>. Use these settings:"
+msgstr ""
+"Dans le projet, rendez-vous sur <em>API et services</em> &gt; "
+"<em>Identifiants</em>, puis cliquez sur <strong>+ Créer des identifiants</"
+"strong> et <strong>ID client OAuth. Utilisez ces paramètres :"
+
+#: src/authorizer/options/external/class-google.php:65
+msgid "Application Type: <strong>Web application</strong>"
+msgstr "Type d’application : <strong>Application Web</strong>"
+
+#: src/authorizer/options/external/class-google.php:66
+msgid "Authorized Javascript Origins:"
+msgstr "Origines JavaScript autorisées :"
+
+#: src/authorizer/options/external/class-google.php:67
+msgid "Authorized Redirect URI: <em>none</em>"
+msgstr "URI de redirection autorisés : <em>aucune</em>"
+
+#: src/authorizer/options/external/class-google.php:70
+msgid "Copy/paste your new Client ID/Secret pair into the fields below."
+msgstr ""
+"Copiez/collez votre nouvelle paire ID client/clef secrète dans les champs ci-"
+"dessous."
+
+#: src/authorizer/options/external/class-google.php:71
+msgid ""
+"<strong>Note</strong>: Navigate to <em>APIs and Services</em> &gt; <em>OAuth "
+"consent screen</em> to change the way the Google consent screen appears "
+"after a user has successfully entered their password, but before they are "
+"redirected back to WordPress."
+msgstr ""
+"<strong>Note :</strong> Aller à <em>API et services</em> &gt; <em>Écran "
+"d’autorisation OAuth</em> pour modifier l’apparence de l’écran "
+"d’autorisation de Google après qu’un/une utilisateur/utilisatrice ait "
+"indiqué son mot de passe, mais avant que la personne ne soit redirigée vers "
+"WordPress."
+
+#: src/authorizer/options/external/class-google.php:72
+msgid ""
+"Note: Google may have a more recent version of these instructions in their "
+"<a href=\"https://developers.google.com/identity/gsi/web\" "
+"target=\"_blank\">developer documentation</a>."
+msgstr ""
+"Note : Google dispose peut-être d’une version plus récente de ces "
+"instructions dans leur <a href=\"https://developers.google.com/identity/gsi/"
+"web\" target=\"_blank\">documentation développeur</a>."
+
+#: src/authorizer/options/external/class-google.php:113
+msgid ""
+"Example:  1234567890123-"
+"kdjr85yt6vjr6d8g7dhr8g7d6durjf7g.apps.googleusercontent.com"
+msgstr ""
+"Exemple : 1234567890123-"
+"kdjr85yt6vjr6d8g7dhr8g7d6durjf7g.apps.googleusercontent.com"
+
+#: src/authorizer/options/external/class-google.php:169
+msgid "Example:  sDNgX5_pr_5bly-frKmvp8jT"
+msgstr "Exemple : sDNgX5_pr_5bly-frKmvp8jT"
+
+#: src/authorizer/options/external/class-google.php:189
+msgid ""
+"Restrict Google logins to a specific Google Apps hosted domain (for example, "
+"mycollege.edu). Leave blank to allow all Google sign-ins."
+msgstr ""
+"Restreindre les connexions Google à un domaine spécifique G Suite (ex. : "
+"mycollege.edu). Laissez vide pour autoriser toutes les authentifications "
+"Google."
+
+#: src/authorizer/options/external/class-google.php:189
+#: src/authorizer/options/external/class-oauth2.php:333
+#: src/authorizer/options/external/class-oidc.php:613
+msgid "If restricting to multiple domains, add one domain per line."
+msgstr ""
+"En cas de limitation à plusieurs domaines, ajoutez un domaine par ligne."
+
+#: src/authorizer/options/external/class-ldap.php:37
+msgid ""
+"Warning: <a href=\"http://www.php.net/manual/en/ldap.installation.php\" "
+"target=\"_blank\" style=\"color: #dc3232;\">PHP LDAP extension</a> is "
+"<strong>not</strong> installed"
+msgstr ""
+"Attention : l’<a href=\"http://www.php.net/manual/fr/ldap.installation.php\" "
+"target=\"_blank\" style=\"color: red;\">extension PHP LDAP extension</a> "
+"<strong>n’</strong>est <strong>pas</strong> installée"
+
+#: src/authorizer/options/external/class-ldap.php:41
+msgid "Enable LDAP Logins"
+msgstr "Activer l’authentification LDAP"
+
+#: src/authorizer/options/external/class-ldap.php:61
+msgid ""
+"Specify either a hostname (for example, ldap.example.edu) or a full LDAP URI "
+"(for example, ldaps://ldap.example.edu:636)."
+msgstr ""
+"Spécifiez le nom d’hôte (ex : ldap.example.edu) ou une URI LDAP complète "
+"(ex : ldaps://ldap.example.edu:636)."
+
+#: src/authorizer/options/external/class-ldap.php:63
+msgid ""
+"If you have multiple LDAP servers (failover or high-availability "
+"configuration), separate them by newlines (one per line)."
+msgstr ""
+"Si vous avez plusieurs serveurs LDAP (configuration avec basculement ou "
+"haute disponibilité), séparez-les par de nouvelles lignes (un par ligne)."
+
+#: src/authorizer/options/external/class-ldap.php:85
+msgid "Example:  389"
+msgstr "Exemple : 389"
+
+#: src/authorizer/options/external/class-ldap.php:87
+msgid ""
+"If a full LDAP URI (ldaps://hostname:port) is specified above, this field is "
+"ignored."
+msgstr ""
+"Si un URI LDAP complet (ldaps://hostname:port) est mentionné plus bas, ce "
+"champ est ignoré."
+
+#: src/authorizer/options/external/class-ldap.php:108
+msgid ""
+"If an ldaps:// URL (and therefore Implicit TLS) is used, this checkbox is "
+"ignored."
+msgstr ""
+"Si vous utilisez une URL ldaps:// (et donc TLS implicite), cette case à "
+"cocher est ignorée."
+
+#: src/authorizer/options/external/class-ldap.php:128
+msgid "Example:  ou=people,dc=example,dc=edu"
+msgstr "Exemple : ou=People, o=eqtechnologic.com"
+
+#: src/authorizer/options/external/class-ldap.php:130
+msgid ""
+"If you have multiple search bases, separate them by newlines (one per line)."
+msgstr ""
+"Si vous avez de multiples bases de recherche, séparez-les par de nouvelles "
+"lignes (une par ligne)."
+
+#: src/authorizer/options/external/class-ldap.php:151
+msgid "Example:  (memberOf=cn=wp_users,ou=people,dc=example,dc=edu)"
+msgstr "Exemple: (memberOf=cn=wp_users,ou=people,dc=example,dc=edu)"
+
+#: src/authorizer/options/external/class-ldap.php:153
+msgid ""
+"If you wish to use an LDAP search filter, enter it here. Otherwise leave "
+"this field blank."
+msgstr ""
+"Si vous souhaitez utiliser un filtre de recherche LDAP, saisissez-le ici, "
+"sinon laissez ce champ vide."
+
+#: src/authorizer/options/external/class-ldap.php:174
+msgid "Example:  uid"
+msgstr "Exemple : uid"
+
+#: src/authorizer/options/external/class-ldap.php:196
+msgid ""
+"Note: If your LDAP server doesn't return an attribute containing an email, "
+"you can specify the @domain portion of the email address here, and the email "
+"address will be constructed from it and the username. For example, if user "
+"'bob' logs in and his email address should be bob@example.edu, then enter "
+"<strong>@example.edu</strong> in this field."
+msgstr ""
+"Note : si votre serveur LDAP ne renvoie pas un attribut contenant une "
+"adresse électronique, vous pouvez spécifier ici la partie @domaine de "
+"l’adresse électronique et l’adresse électronique sera construite à partie de "
+"celle-ci et de l’identifiant. Par exemple, si l’utilisateur/utilisatrice "
+"« bob » se connecte et son adresse électronique doit être bob@example.edu, "
+"alors entrez <strong>@example.edu</strong> dans ce champ."
+
+#: src/authorizer/options/external/class-ldap.php:253
+msgid "Example:  cn=directory-user,ou=specials,dc=example,dc=edu"
+msgstr "Exemple : cn=directory-user,ou=specials,dc=example,dc=edu"
+
+#. TRANSLATORS: %s: Username wildcard
+#: src/authorizer/options/external/class-ldap.php:260
+#, php-format
+msgid ""
+"Note: You can use the %s wildcard to bind as the username of the user "
+"logging in instead of a directory user service account."
+msgstr ""
+"Note : vous pouvez utiliser le paramètre générique %s pour effectuer la "
+"liaison avec le nom d’utilisateur se connectant au lieu d’un compte de "
+"service de l’annuaire."
+
+#. TRANSLATORS: %s: Username wildcard
+#: src/authorizer/options/external/class-ldap.php:272
+#, php-format
+msgid "Example: <strong>uid=%s,ou=people,dc=example,dc=edu</strong>."
+msgstr "Exemple :  <strong>uid=%s,ou=people,dc=example,dc=edu</strong>."
+
+#: src/authorizer/options/external/class-ldap.php:279
+msgid ""
+"Leave the LDAP Directory User Password field below blank, and the bind will "
+"be attempted with the user-supplied password."
+msgstr ""
+"Laisser vide le champ Mot de passe de l’utilisateur/utilisatrice de "
+"l’annuaire LDAP, et la liaison sera effectuée avec le mot de passe fourni "
+"par l’utilisateur/utilisatrice."
+
+#: src/authorizer/options/external/class-ldap.php:357
+msgid "Example:  https://myschool.example.edu:8888/am-forgot-password"
+msgstr "Exemple : https://espace.site.test:8888/mot-de-passe-perdu"
+
+#: src/authorizer/options/external/class-ldap.php:377
+msgid "Example:  givenname"
+msgstr "Exemple : givenname"
+
+#: src/authorizer/options/external/class-ldap.php:444
+msgid "username"
+msgstr "identifiant"
+
+#: src/authorizer/options/external/class-ldap.php:446
+msgid "password"
+msgstr "mot de passe"
+
+#: src/authorizer/options/external/class-ldap.php:447
+msgid "Test"
+msgstr "Test"
+
+#: src/authorizer/options/external/class-ldap.php:450
+msgid ""
+"Note: Make sure to save any changes to LDAP settings before clicking the "
+"Test button."
+msgstr ""
+"Note : assurez-vous d’enregistrer les modifications effectuées aux réglages "
+"LDAP avant de cliquer sur le bouton Test."
+
+#: src/authorizer/options/external/class-oauth2.php:65
+msgid "Enable OAuth2 Logins"
+msgstr "Activer l’authentification OAuth2"
+
+#. TRANSLATORS: OAuth2 server number
+#: src/authorizer/options/external/class-oauth2.php:92
+#, php-format
+msgid "Immediately redirect to OAuth2 server #%s"
+msgstr "Rediriger immédiatement vers le serveur OAuth2 #%s"
+
+#: src/authorizer/options/external/class-oauth2.php:100
+msgid ""
+"Immediately redirect to OAuth2 login form if it's the only enabled external "
+"service and WordPress logins are hidden"
+msgstr ""
+"Rediriger immédiatement vers le formulaire d’authentification OAuth2 s’il "
+"est le seul service externe activé et que le formulaire de connexion "
+"WordPress est masqué"
+
+#: src/authorizer/options/external/class-oauth2.php:102
+msgid ""
+"Note: This feature will only work if you have checked \"Hide WordPress "
+"Logins\" in Advanced settings, and if OAuth2 is the only enabled service "
+"(i.e., no Google, LDAP, OIDC, or CAS)."
+msgstr ""
+"Note : cette fonctionnalité ne sera active que si vous avez coché l’option "
+"« Masquer l’authentification WordPress » dans les paramètres avancés et si "
+"OAuth2 est le seul service activé (ex. : ni Google, LDAP, OIDC ou CAS)."
+
+#: src/authorizer/options/external/class-oauth2.php:124
+msgid ""
+"Note: Save changes after increasing this value to see the options for "
+"additional OAuth2 servers below."
+msgstr ""
+"Note : enregistrez les modifications après avoir augmenté cette valeur afin "
+"de voir les options relatives aux serveurs OAuth2 additionnels ci-dessous."
+
+#: src/authorizer/options/external/class-oauth2.php:144
+msgid "Other (generic OAuth2 provider)"
+msgstr "Autre (fournisseur générique OAuth2)"
+
+#: src/authorizer/options/external/class-oauth2.php:203
+msgid ""
+"Generate your Client ID and Secret for your selected provider by following "
+"their specific instructions."
+msgstr ""
+"Générez votre ID client et la clef secrète en suivant les instructions du "
+"fournisseur spécifique choisi."
+
+#: src/authorizer/options/external/class-oauth2.php:204
+#: src/authorizer/options/external/class-oidc.php:170
+msgid "If asked for a redirect or callback URL, use:"
+msgstr "Si une URL de redirection ou de rappel est demandée, utilisez :"
+
+#: src/authorizer/options/external/class-oauth2.php:208
+msgid "If using Microsoft Azure, omit the querystring; use:"
+msgstr "Pour Microsoft Azure, omettez la querystring, utilisez :"
+
+#: src/authorizer/options/external/class-oauth2.php:255
+#: src/authorizer/options/external/class-oidc.php:216
+msgid "Example:  0123456789abcdef0123"
+msgstr "Exemple : 0123456789abcdef0123"
+
+#: src/authorizer/options/external/class-oauth2.php:312
+#: src/authorizer/options/external/class-oidc.php:275
+msgid "Example:  0123456789abcdef0123456789abcdef"
+msgstr "Exemple : 0123456789abcdef0123456789abcdef"
+
+#: src/authorizer/options/external/class-oauth2.php:333
+msgid ""
+"Restrict OAuth2 logins to a specific domain (for example, mycollege.edu). "
+"Leave blank to allow all valid sign-ins."
+msgstr ""
+"Restreindre les connexions OAuth2 à un domaine spécifique (ex. : "
+"mycollege.edu). Laissez vide pour autoriser toutes les authentifications "
+"valides."
+
+#: src/authorizer/options/external/class-oauth2.php:354
+msgid "Restrict OAuth2 logins to a specific Azure Tenant ID."
+msgstr ""
+"Restreindre les connexions OAuth2 à un ID de locataire Azure spécifique."
+
+#: src/authorizer/options/external/class-oauth2.php:355
+msgid ""
+"Note: Microsoft recommends always restricting by Tenant ID and not using "
+"\"common\" (which accepts any Tenant ID). If you want to accept logins from "
+"Personal Microsoft accounts, use the following Tenant ID"
+msgstr ""
+"Note : Microsoft recommande de toujours appliquer une restriction par ID de "
+"locataire et de ne pas utiliser « common » (qui accepte n’importe quel ID de "
+"locataire). Si vous souhaitez autoriser les connexions à partir de comptes "
+"Microsoft personnels, utilisez l’ID de locataire suivant"
+
+#: src/authorizer/options/external/class-oauth2.php:376
+msgid "Example:  https://example.edu/login/oauth/authorize"
+msgstr "Exemple : https://site.test/login/oauth/authorize"
+
+#: src/authorizer/options/external/class-oauth2.php:397
+msgid "Example:  https://example.edu/login/oauth/access_token"
+msgstr "Exemple : https://site.test/login/oauth/access_token"
+
+#: src/authorizer/options/external/class-oauth2.php:418
+msgid "Example:  https://example.edu/login/oauth/userinfo"
+msgstr "Exemple : https://site.test/login/oauth/userinfo"
+
+#: src/authorizer/options/external/class-oauth2.php:440
+#: src/authorizer/options/external/class-oidc.php:381
+msgid "Example: preferred_username"
+msgstr "Exemple : preferred_username"
+
+#: src/authorizer/options/external/class-oauth2.php:442
+msgid ""
+"Leave blank to use the default username returned by the external service."
+msgstr ""
+"Laisser vide pour utiliser l’identifiant par défaut renvoyé par le service "
+"externe."
+
+#: src/authorizer/options/external/class-oauth2.php:465
+#: src/authorizer/options/external/class-oidc.php:406
+msgid "Example: email"
+msgstr "Exemple : ad"
+
+#: src/authorizer/options/external/class-oauth2.php:467
+#: src/authorizer/options/external/class-oidc.php:408
+msgid "Leave blank to use the default email returned by the external service."
+msgstr ""
+"Laisser vide pour utiliser l’adresse électronique par défaut renvoyée par le "
+"service externe."
+
+#: src/authorizer/options/external/class-oauth2.php:489
+#: src/authorizer/options/external/class-oidc.php:430
+msgid "Example:  given_name"
+msgstr "Exemple :  given_name"
+
+#: src/authorizer/options/external/class-oauth2.php:510
+#: src/authorizer/options/external/class-oidc.php:451
+msgid "Example:  family_name"
+msgstr "Exemple :  family_name"
+
+#: src/authorizer/options/external/class-oauth2.php:559
+#: src/authorizer/options/external/class-oidc.php:532
+msgid "Require verified email address"
+msgstr "Exiger une adresse électronique vérifiée"
+
+#: src/authorizer/options/external/class-oauth2.php:560
+#: src/authorizer/options/external/class-oidc.php:533
+msgid ""
+"If checked, users must have a verified email address (email_verified claim) "
+"to log in."
+msgstr ""
+"Si coché, les utilisateurs/utilisatrices doivent avoir une adresse "
+"électronique vérifiée (email_verified) pour se connecter."
+
+#: src/authorizer/options/external/class-oauth2.php:561
+#: src/authorizer/options/external/class-oidc.php:534
+msgid ""
+"If not checked, users must perform a one-time email verification by clicking "
+"a link in an email sent to them from this WordPress server after a "
+"successful sign-in."
+msgstr ""
+"Si non coché, les utilisateurs/utilisatrices doivent effectuer une "
+"vérification unique en cliquant sur le lien d’un courrier électronique "
+"envoyé par cette plateforme WordPress après une connexion réussie."
+
+#: src/authorizer/options/external/class-oauth2.php:562
+msgid ""
+"If checked, users must perform a one-time email verification by clicking a "
+"link in an email sent to them from this WordPress server after a successful "
+"Azure sign-in."
+msgstr ""
+"Si coché, les utilisateurs/utilisatrices doivent effectuer une vérification "
+"unique en cliquant sur le lien d’un courrier électronique envoyé par cette "
+"plateforme WordPress après une connexion Azure réussie."
+
+#: src/authorizer/options/external/class-oauth2.php:563
+msgid ""
+"Note: if Tenant ID is \"common\" or empty, this check is automatically "
+"performed for security reasons."
+msgstr ""
+"Note : si l’ID de locataire est « common » ou vide, cette vérification est "
+"automatiquement effectuée pour des raisons de sécurités."
+
+#: src/authorizer/options/external/class-oauth2.php:619
+#: src/authorizer/options/external/class-oidc.php:590
+msgid "Bypass email verification (unsafe)"
+msgstr "Contourner la vérification par courrier électronique (risqué)"
+
+#: src/authorizer/options/external/class-oauth2.php:620
+#: src/authorizer/options/external/class-oidc.php:591
+msgid ""
+"Warning: If checked, users may be able to log in with unverified emails. "
+"This can allow impersonation of existing accounts."
+msgstr ""
+"Attention : si coché, des utilisateurs/utilisatrices seraient capables de se "
+"connecter avec des adresses électroniques non vérifiées. Cela peut permettre "
+"l’usurpation de comptes existants."
+
+#: src/authorizer/options/external/class-oauth2.php:621
+#: src/authorizer/options/external/class-oidc.php:592
+msgid ""
+"This is not recommended unless you can confirm the user email addresses from "
+"the identify provider have already been verified."
+msgstr ""
+"Cela n’est pas recommandé, sauf si vous avez confirmation que l’adresse "
+"électronique a été déjà validée par le fournisseur d’identité."
+
+#: src/authorizer/options/external/class-oauth2.php:641
+msgid ""
+"Link OAuth2 accounts to WordPress accounts by their username (leave this off "
+"to link by email address)"
+msgstr ""
+"Lier les comptes OAuth2 aux comptes WordPress par leur nom d’utilisateur "
+"(laisser désactivé pour lier via l’adresse électronique)"
+
+#: src/authorizer/options/external/class-oauth2.php:642
+msgid ""
+"Note: The default (and most secure) behavior is to associate WordPress "
+"accounts with OAuth2 accounts by the email they have in common. However, "
+"some uncommon OAuth2 provider configurations don't contain email addresses "
+"for users. Enable this option if your OAuth2 provider doesn't have an "
+"attribute containing an email, or if you have WordPress accounts that don't "
+"have emails."
+msgstr ""
+"Note : le comportement par défaut (et le plus sécurisé) consiste à associer "
+"des comptes WordPress à des comptes OAuth2 par l’adresse électronique qu’ils "
+"ont en commun. Cependant, certaines configurations inhabituelles de "
+"fournisseurs OAuth2 ne contiennent pas d’adresses électroniques pour les "
+"utilisateurs/utilisatrices. Activez cette option si votre fournisseur OAuth2 "
+"ne possède pas d’attribut contenant une adresse électronique ou si vous avez "
+"des comptes WordPress sans adresse électronique."
+
+#: src/authorizer/options/external/class-oidc.php:38
+msgid "Enable OIDC Logins"
+msgstr "Activer l’authentification OIDC"
+
+#. TRANSLATORS: OIDC server number
+#: src/authorizer/options/external/class-oidc.php:65
+#, php-format
+msgid "Immediately redirect to OIDC server #%s"
+msgstr "Rediriger immédiatement vers le serveur OIDC #%s"
+
+#: src/authorizer/options/external/class-oidc.php:73
+msgid ""
+"Immediately redirect to OIDC login form if it's the only enabled external "
+"service and WordPress logins are hidden"
+msgstr ""
+"Rediriger immédiatement vers le formulaire d’authentification OIDC s’il est "
+"le seul service externe activé et que le formulaire de connexion WordPress "
+"est masqué"
+
+#: src/authorizer/options/external/class-oidc.php:75
+msgid ""
+"Note: This feature will only work if you have checked \"Hide WordPress "
+"Logins\" in Advanced settings, and if OIDC is the only enabled service "
+"(i.e., no Google, LDAP, OAuth2, or CAS)."
+msgstr ""
+"Note : cette fonctionnalité ne sera active que si vous avez coché l’option "
+"« Masquer l’authentification WordPress » dans les paramètres avancés et si "
+"OIDC est le seul service activé (ex. : ni Google, LDAP, OAuth2 ou CAS)."
+
+#: src/authorizer/options/external/class-oidc.php:97
+msgid ""
+"Note: Save changes after increasing this value to see the options for "
+"additional OIDC servers below."
+msgstr ""
+"Note : après avoir augmenté cette valeur, enregistrez les modifications afin "
+"que les options pour les serveurs OIDC additionnels s’affichent ci-dessous."
+
+#: src/authorizer/options/external/class-oidc.php:139
+msgid ""
+"Example:  https://login.microsoftonline.com/{tenant}/v2.0 or https://"
+"keycloak.example.com/realms/{realm}"
+msgstr ""
+"Exemple : https://login.microsoftonline.com/{tenant}/v2.0 or https://"
+"keycloak.example.com/realms/{realm}"
+
+#: src/authorizer/options/external/class-oidc.php:168
+msgid ""
+"Generate your Client ID and Secret for your OIDC provider by following their "
+"specific instructions."
+msgstr ""
+"Générez votre ID client et le Secret pour votre fournisseur OIDC en suivant "
+"leurs instructions spécifiques."
+
+#: src/authorizer/options/external/class-oidc.php:173
+msgid "If asked for a Logout redirect URI, use:"
+msgstr ""
+"Si une adresse de redirection post-déconnexion est demandée, utilisez :"
+
+#: src/authorizer/options/external/class-oidc.php:296
+msgid ""
+"Space-separated list of scopes to request. Default: openid email profile"
+msgstr ""
+"Liste séparée par des espaces des « scopes » à demander. Par défaut : openid "
+"email profile"
+
+#: src/authorizer/options/external/class-oidc.php:317
+msgid ""
+"Optional: prompt parameter (e.g., login, consent, select_account). Leave "
+"blank for default behavior."
+msgstr ""
+"Optionnel : paramètre de commande (ex. : login, consent, select_account). "
+"Laisser vide pour le comportement par défaut."
+
+#: src/authorizer/options/external/class-oidc.php:338
+msgid ""
+"Optional: login_hint parameter (e.g., user@example.com). Leave blank for "
+"default behavior."
+msgstr ""
+"Optionnel : paramètre login_hint d’aide à la connexion (ex. : "
+"user@example.com). Laisser vide pour le comportement par défaut."
+
+#: src/authorizer/options/external/class-oidc.php:359
+msgid ""
+"Optional: max_age parameter (seconds since last authentication). Leave blank "
+"for default behavior."
+msgstr ""
+"Optionnel : paramètre max_age (secondes depuis la dernière "
+"authentification). Laisser vide pour le comportement par défaut."
+
+#: src/authorizer/options/external/class-oidc.php:383
+msgid ""
+"Leave blank to use the default username returned by the external service "
+"(will fallback to sub claim)."
+msgstr ""
+"Laisser vide pour utiliser l’identifiant par défaut renvoyé par le service "
+"externe (se rabattra sur la déclaration « sub »)."
+
+#: src/authorizer/options/external/class-oidc.php:498
+msgid "Autodetect (default)"
+msgstr "Auto-détection (par défaut)"
+
+#: src/authorizer/options/external/class-oidc.php:499
+msgid "Post body (client_secret_post)"
+msgstr "Corps de la requête POST (client_secret_post)"
+
+#: src/authorizer/options/external/class-oidc.php:500
+msgid "Authorization header (client_secret_basic)"
+msgstr "Entête d’authentification HTTP (client_secret_basic)"
+
+#: src/authorizer/options/external/class-oidc.php:501
+msgid "JWT assertion (client_secret_jwt)"
+msgstr "Assertion JWT (client_secret_jwt)"
+
+#: src/authorizer/options/external/class-oidc.php:502
+msgid "JWT assertion with private key (private_key_jwt)"
+msgstr "Assertion JWT avec clef privée (private_key_jwt)"
+
+#: src/authorizer/options/external/class-oidc.php:512
+msgid ""
+"Note: If using Okta as a provider, choose Post body (client_secret_post)"
+msgstr ""
+"Note : si vous utilisez le fournisseur Okta, choisissez Corps de la requête "
+"POST (client_secret_post)"
+
+#: src/authorizer/options/external/class-oidc.php:613
+msgid ""
+"Restrict OIDC logins to a specific domain (for example, mycollege.edu). "
+"Leave blank to allow all valid sign-ins."
+msgstr ""
+"Restreindre les connexions OIDC à un domaine spécifique (ex. : "
+"mycollege.edu). Laissez vide pour autoriser toutes les authentifications "
+"valides."
+
+#: src/authorizer/options/external/class-oidc.php:633
+msgid ""
+"Link OIDC accounts to WordPress accounts by their username (leave this off "
+"to link by email address)"
+msgstr ""
+"Lier les comptes OIDC à des comptes WordPress par leur identifiant (laisser "
+"désactivé pour lier via l’adresse électronique)"
+
+#: src/authorizer/options/external/class-oidc.php:634
+msgid ""
+"Note: The default (and most secure) behavior is to associate WordPress "
+"accounts with OIDC accounts by the email they have in common. However, some "
+"uncommon OIDC provider configurations don't contain email addresses for "
+"users. Enable this option if your OIDC provider doesn't have an attribute "
+"containing an email, or if you have WordPress accounts that don't have "
+"emails."
+msgstr ""
+"Note : le comportement par défaut (et le plus sécurisé) consiste à associer "
+"des comptes WordPress à des comptes OIDC par l’adresse électronique qu’ils "
+"ont en commun. Cependant, certaines configurations de serveur OIDC "
+"inhabituelles ne contiennent pas d’adresses électroniques pour les "
+"utilisateurs/utilisatrices. Activez cette option si votre serveur OIDC ne "
+"possède pas d’attribut contenant une adresse électronique ou si vous avez "
+"des comptes WordPress sans adresse électronique."
 
 #~ msgid ""
-#~ "<strong>Approved</strong> users have access to the site once they "
-#~ "successfully log in."
+#~ "Note: Since Microsoft Azure does not support querystring parameters in "
+#~ "redirect URIs, it can only be configured here as the first OAuth2 server."
 #~ msgstr ""
-#~ "Les utilisateurs <strong>approuvés</strong> sont des utilisateurs qui ont "
-#~ "accès au site une fois qu'ils se sont connectés avec succès."
+#~ "Remarque : Microsoft Azure ne prend pas en charge les paramètres "
+#~ "querystring dans les URIs de redirection, il peut être uniquement "
+#~ "configuré ici que comme premier serveur OAuth2."
 
-#~ msgid ""
-#~ "<strong>Blocked</strong> users will receive an error message when they "
-#~ "try to visit the site after authenticating."
-#~ msgstr ""
-#~ "Les utilisateurs <strong>bloqués</strong> sont des utilisateurs qui "
-#~ "obtiendront un message d'erreur lorsqu'ils tenteront de visiter le site "
-#~ "après authentification."
+#~ msgid "Authorizer"
+#~ msgstr "Authorizer"
 
-#~ msgid ""
-#~ "Create a local WordPress <br />account instead, and email <br />the user "
-#~ "their password."
-#~ msgstr ""
-#~ "Créer un  compte local<br />WordPress à la place et envoyer<br />à "
-#~ "l'utilisateur son mot de passe."
+#~ msgid "https://github.com/uhm-coe/authorizer"
+#~ msgstr "https://github.com/uhm-coe/authorizer"
 
 #~ msgid ""
 #~ "Authorizer limits login attempts, restricts access to specified users, "
-#~ "and authenticates against external sources (e.g., Google, LDAP, or CAS)."
+#~ "and authenticates against external sources (e.g., OAuth2, Google, LDAP, "
+#~ "or CAS)."
 #~ msgstr ""
-#~ "Authorizer limite les tentatives d'identification, restreint les accès à "
-#~ "des utilisateurs spécifiques, et permet l'authentification via des "
-#~ "sources externes (Google, LDAP, ou CAS)."
+#~ "Authorizer limite les tentatives d’authentification, restreint les accès "
+#~ "à des utilisateurs spécifiques, et permet l’authentification via des "
+#~ "sources externes (ex : OAuth2, Google, LDAP, ou CAS)."
 
-#~ msgid ""
-#~ "A new user has tried to access the %1\\$s site you manage at:\\n%2\\$s\\n"
-#~ "\\nPlease log in to approve or deny their request:\\n%3\\$s\\n"
-#~ msgstr ""
-#~ "Un nouvel utilisateur a tenté d'accéder au site %1\\$s que vous gérez "
-#~ "sur :\\n%2\\$s\\n\\nVeuillez vous connecter pour approuver ou refuser sa "
-#~ "requête :\\n%3\\$s\\n"
+#~ msgid "Paul Ryan <prar@hawaii.edu>"
+#~ msgstr "Paul Ryan <prar@hawaii.edu>"
 
-#~ msgid "No Google credentials provided."
-#~ msgstr "Identifiants Google non fournis."
+#~ msgid "Example:  https://api.example.edu/user"
+#~ msgstr "Exemple : https://api.site.test/user"
 
-#~ msgid "CAS is not enabled."
-#~ msgstr "CAS n'est pas activé."
+#~ msgid "If ldaps is used, this should be unchecked"
+#~ msgstr "Si ldaps est utilisé, cela devrait être décoché"
 
-#~ msgid ""
-#~ "Unable to update outdated server certificates from http://curl.haxx.se/ca/"
-#~ "cacert.pem."
-#~ msgstr ""
-#~ "Impossible de mettre à jour les certificats de serveur caduques à partir "
-#~ "de http://curl.haxx.se/ca/cacert.pem."
-
-#~ msgid "LDAP logins are disabled because this server does not support them."
-#~ msgstr ""
-#~ "Les identifiants LDAP sont désactivés car ce serveur ne les prend pas en "
-#~ "charge."
-
-#~ msgid "Could not authenticate using LDAP."
-#~ msgstr "Authentification impossible par LDAP."
-
-#~ msgid "No LDAP user found."
-#~ msgstr "Pas d'utilisateur LDAP trouvé."
-
-#~ msgid "Moving on to WordPress authentication."
-#~ msgstr "Se rendre à l'authentification WordPress."
-
-#~ msgid ""
-#~ "Hello %1\\$s,\\nWelcome to %2\\$s! You now have access to all content on "
-#~ "the site. Please visit us here:\\n%3\\$s\\n"
-#~ msgstr ""
-#~ "Bonjour %1\\$s,\\nBienvenue sur %2\\$s ! Vous avez à présent accès à tout "
-#~ "le contenu du site. Veuillez vous rendre ici :\\n%3\\$s\\n"
-
-#~ msgid ""
-#~ "Warning: <a href=\"http://www.php.net//manual/en/curl.installation.php\" "
-#~ "target=\"_blank\" style=\"color: red;\">PHP CURL extension</a> is "
-#~ "<strong>not</strong> installed"
-#~ msgstr ""
-#~ "Avertissement : <a href=\"http://www.php.net//manual/fr/curl.installation."
-#~ "php\" target=\"_blank\" style=\"color: red;\">l'extension PHP CURL</a> "
-#~ "<strong>n'</strong>est <strong>pas</strong> installée"
-
-#~ msgid ""
-#~ "You can use <b>[site_name]</b>, <b>[site_url]</b>, and <b>[user_email]</"
-#~ "b> shortcodes."
-#~ msgstr ""
-#~ "Vous pouvez utiliser les shortcodes <b>[site_name]</b>, <b>[site_url]</b> "
-#~ "et <b>[user_email]</b>"
+#~ msgid "Sign in with Google"
+#~ msgstr "S’authentifier avec Google"
